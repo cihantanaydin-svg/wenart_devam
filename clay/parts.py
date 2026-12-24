@@ -135,12 +135,12 @@ def drape(line, width, zf, h=0.01, step=0.5, base=0.03):
 
 
 def openings(walls, z0, z1, holes):
-    """walls raised from z0 to z1 with openings. holes: [(outline, sill, head)] in absolute heights;
+    """walls raised from z0 to z1 with openings. holes: [(outline, sill, head)] in absolute heights, or (outline, solid) for an opening of any shape;
     an outline that lies in a drawn gap gets its lintel (and sill) closed by the wall"""
     g = unary_union([*S.polys(walls)] + [h[0].buffer(0.001, join_style=2) for h in holes])
     g = g.buffer(0.013, join_style=2).buffer(-0.013, join_style=2).simplify(0.003)   # hairline slits and steps between wall and column lines
     g = shapely.set_precision(g, 0.004)
-    return S.cut(S.prism(g, z0, z1), *[S.prism(_across(h[0]).buffer(0.002, join_style=2), h[1], h[2]) for h in holes])
+    return S.cut(S.prism(g, z0, z1), *[h[1] if len(h) == 2 else S.prism(_across(h[0]).buffer(0.002, join_style=2), h[1], h[2]) for h in holes])
 
 
 def _across(g, d=0.006):
@@ -166,6 +166,12 @@ def joinery(lines, rect, bar=0.055, single=0.02):
     bars = [l.buffer(single / 2, cap_style=2) for i, a in enumerate(glass) for b in glass[i + 1:] for l in getattr(a.intersection(b), "geoms", [a.intersection(b)]) if l.geom_type == "LineString" and l.length > 0.02]
     fr = unary_union([f.buffer(1e-4, join_style=2) for f in solid] + bars) & R
     return fr, R - fr
+
+
+def pane(u0, u1, z0, z1, cuts=(), bar=0.05):
+    """frame with one or more panes: (frame outline, glass outline) in (u, z); cuts: middles of the uprights"""
+    c = [u0, *cuts, u1]; g = unary_union([box(a + (bar if i == 0 else bar / 2), z0 + bar, b - (bar if i == len(c) - 2 else bar / 2), z1 - bar) for i, (a, b) in enumerate(zip(c[:-1], c[1:]))])
+    return box(u0, z0, u1, z1) - g, g
 
 
 def surround(rect, width, sides="lrtb"):
@@ -233,6 +239,20 @@ def numbered(faces, labels, last=None):
         if near:
             n = max(near); T[n] = unary_union([T[n].buffer(1e-4), f.buffer(1e-4)]).buffer(-1e-4)
     return [max(S.polys(T[n]), key=lambda q: q.area) for n in sorted(T)]
+
+
+def stair(sheet, area, last, layer="MERD.*", walls="DUVAR|KOLON", drop=(), extra=(), labels=(), tol=0.012, reach=0.0):
+    """the treads of a drawn stair whose steps carry their numbers: the stair and wall lines round `area` close into faces, the numbers name them.
+    last: number of risers (the last one is the floor above). extra: closing lines, labels: numbers the sheet forgot [(point, n)];
+    drop: handles of walking lines and break lines; reach: open ends run on to the next line if it is this near"""
+    from .sheet import noded, closings
+    x0, y0, x1, y1 = area; big = (x0 - 1.5, y0 - 1.5, x1 + 1.5, y1 + 1.5)
+    es = [e for e in sheet.ents(layer=layer, kind=["line", "poly", "arc"], box=area) if e.handle not in drop and not (e.kind == "arc" or e.kind == "poly" and not e.closed and len(e.pts) != 2)]
+    ls = noded([sheet.line(e) for e in es] + [sheet.line(e) for e in sheet.ents(layer=walls, kind=["line", "poly"], box=big)] + [LineString(l) for l in extra], tol)
+    fs = [f for f in polygonize(unary_union(ls + (closings(ls, reach, tol) if reach else []))) if f.area > 1e-4]
+    import re
+    n = [(sheet.pts(e)[0], int(e.text)) for e in sheet.ents(kind="text", box=area) if re.fullmatch(r"\d{1,2}", e.text.strip()) and int(e.text) <= last and not re.search("L[CÇ][UÜ]", e.layer)]
+    return numbered(fs, n + list(labels), last=last)
 
 
 def flight(treads, z0, rise, waist=0.15, base=None):

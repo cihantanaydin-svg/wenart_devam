@@ -4,11 +4,12 @@
 1. **Ground at the street corner: please check.** Every sheet writes "160.64" and "+0.54" for the building corner at the crossing. Both cannot be right:
    161.18 - 0.54 = 160.64. I built **+0.54**, because two facades, section A-A, the levels at the shop doors (-0.35 and +0.20) and the three steps follow it. But the
    streets and plot corners around (-1.31, -1.77) speak for -0.54. If -0.54 is true, this corner of the ground is 1.08 m too high and shop 7 needs five steps.
-2. **Steep bank.** With +0.54 the ground falls about 2.2 m on 5 m from that corner to the crossing, and 1.7 m on 2.6 m behind parking place 2. A real garden needs a wall there. No sheet shows one, so
-   I built a plain bank.
-3. **Roof over the door of terrace 5.** Two facades show only its outline (pointed door, small lean-to). The roof plan leaves it out. How it runs into the big roof is my design.
+2. **Steep bank.** With +0.54 the ground falls about 2.2 m on 5 m from that corner to the crossing. I built a level strip of 1.20 m along the walls, so that every door has a place to stand, then a bank,
+   and low walls where a parking place cuts into it (up to 1 m). No sheet shows how it should be.
+3. **Raised roof over the door of terrace 5.** Two facades show only its outline (pointed door, slope from +14.10 to +14.70, then a level line back). The roof plan leaves it out. How it runs into the big roof is my design.
 4. **Shop windows below the pavement.** At shop 7 the pavement stands up to 34 cm above the shop floor. The facades let the glass run into the ground. I put a low wall there.
-5. **Basement WC windows** (50/50) lie fully below the ground. I added two light wells.
+5. **Kerb.** Every level written on the road is 18 cm lower than the plot border beside it. That looks like a kerb, but none is drawn; the clay has a smooth fall.
+6. **Basement WC windows** (50/50) lie fully below the ground. I added two light wells.
 
 ## Where the sheets disagree, and what I took
 | what | sheets say | taken |
@@ -22,7 +23,8 @@
 | front balcony doors | label 210, front facade 220 | 220 |
 | emergency exits at the back | plan 100 wide, facade 80; they stand on the ground (+0.35, +0.40), the floor inside is +0.20 | 100 wide, sill at the ground |
 | main entrance door | plan 1.50 wide, facade 1.34 | 1.50 |
-| balcony parapets | back facade down to the slab underside, front and side only to the floor | back facade: the slab reaches the parapet |
+| balcony parapets | back facade: one face down to the slab underside; front and side facade: slab edge 20 cm behind the parapet | back facade: the slab reaches the parapet |
+| railing of the French windows | front facade a panel with a rail above, detail sheet open bars | front facade; the panel is glass in the .blend |
 | bathroom windows | section B-B 1.50 to 2.00 over the floor, facade 1.70 to 2.30 | facade (label 50/60) |
 | shop front | section A-A glass up to the slab, facades up to +2.60 | +2.60 |
 | length of section A-A | 13.09; the plan has 13.00 at the cut | plan |
@@ -34,7 +36,7 @@
 | shop stairs, inner stairs | text 27 cm treads, drawn 25 | drawn |
 
 ## What I had to infer (each part carries this note in the .blend)
-Low wall in the shop windows, light wells, small roof over the door of terrace 5, how far the window bands stand out (3 cm), top and floor of the French window frames, platform of the lift machine room (thickness),
+Level strip along the walls, low walls round the parking places, low wall in the shop windows, light wells, small roof over the door of terrace 5, how far the window bands stand out (3 cm), top and floor of the French window frames, platform of the lift machine room (thickness),
 rails of the inner stairs and the shop stair, height of the pump box (90 cm), lid of the tank, level of the parking places (street level, 2 % up), ground of the two neighbour plots (level with the border; their houses are not drawn).
 
 ## Drawn but left out

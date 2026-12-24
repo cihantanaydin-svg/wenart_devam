@@ -44,6 +44,16 @@ class Sheet:
     def line(self, e):
         return LineString(self.pts(e))
 
+    def curve(self, e, step=4.0):
+        """like pts, but arcs and circles come out round: one point every `step` degrees instead of the coarse reading"""
+        e = self.d.h(e) if isinstance(e, str) else e; q = self.pts(e)
+        if e.kind not in ("arc", "circle") or len(q) < 4:
+            return q
+        a, b, c = q[0], q[len(q) // 3], q[2 * len(q) // 3]; M = 2 * np.array([b - a, c - a]); o = np.linalg.solve(M, [b @ b - a @ a, c @ c - a @ a])
+        t = np.unwrap(np.arctan2(*(q - o).T[::-1])); n = max(len(q), int(np.ceil(abs(t[-1] - t[0]) / np.radians(step))) + 1); s = np.linspace(t[0], t[-1], n)
+        out = o + np.linalg.norm(a - o) * np.c_[np.cos(s), np.sin(s)]; out[0], out[-1] = q[0], q[-1]
+        return out
+
     def poly(self, *es):
         """the closed shape(s) of closed polylines or hatches"""
         out = []

@@ -51,8 +51,8 @@ class Hole:
         out = []; done = set()
         for e in self.ents:
             q = self.un(e)
-            if e.kind != "poly" or len(q) != 4 or e.closed or np.ptp(q[:, 0]) > .06 or np.ptp(q[:, 1]) > .2:
-                continue
+            if e.kind != "poly" or len(q) != 4 or e.closed or np.ptp(q[:, 0]) > .06 or np.ptp(q[:, 1]) > .2 or min(abs(q[:, 0] - self.u0).min(), abs(q[:, 0] - self.u1).min()) > .03:
+                continue                                         # small U shapes further in are the handles
             out.append(S.prism(LineString(self.s.pts(e)).buffer(.0075, cap_style=2, join_style=2), z0, z1))
             sd = q[0, 1] > (self.n0 + self.n1) / 2
             if sd not in done:                                   # across the head: the same profile lying
@@ -76,6 +76,11 @@ class Hole:
             a, b = (min(n), max(n)) if max(n) - min(n) > .02 else (min(n) - .025, min(n) + .025); leaf = self.quad(u0, u1, a, b); out.append(S.prism(leaf, z0 + .005, top + .005))
             if u1 - u0 > .4 and z1 - z0 > 1.9:                    # the field that sections A-A and B-B draw on every door
                 out.append(S.prism(self.quad(u0 + .13, u1 - .13, a - .02, b + .02), z0 + .235, top - .10))
+        for e in self.ents:                                      # handles: the small U of the plan, a lever 1.00 m over the floor
+            q = self.un(e)
+            if e.kind == "poly" and len(q) == 4 and max(np.ptp(q[:, 0]), np.ptp(q[:, 1])) < .06 and min(abs(q[:, 0] - self.u0).min(), abs(q[:, 0] - self.u1).min()) > .05 and z1 - z0 > 1.9:
+                k = q[0, 1] > mid; a, b = sorted((mid, q[:, 1].max() + .03 if k else q[:, 1].min() - .03)); s0 = q[:, 0].mean(); sg = 1 if s0 < (self.u0 + self.u1) / 2 else -1; lo, hi = sorted((s0 - sg * .015, s0 + sg * .11))
+                out += [S.prism(self.quad(s0 - .015, s0 + .015, a, b), z0 + 1.0, z0 + 1.03), S.prism(self.quad(lo, hi, *((b - .02, b) if k else (a, a + .02))), z0 + 1.0, z0 + 1.03)]
         out += [S.prism(self.quad(self.u0, leaves[0][0] + .01, j0, j1), z0, z1), S.prism(self.quad(leaves[-1][1] - .01, self.u1, j0, j1), z0, z1), S.prism(self.quad(self.u0, self.u1, j0, j1), top, z1)]
         return S.union(out + [self.casing(z0, z1)])
 

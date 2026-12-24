@@ -39,7 +39,7 @@ DORMER = (dict(layer="duvar-kesim", block="güvercinli"), "dormer symbol: side l
 SASH = (dict(layer="pencere", color=7, test=lambda p: len(p) in (2, 4, 5)), "profile lines inside frame and sash; the outer frame, the panes and the bands are compared")
 FRONTEDGE = "balcony: the facade draws the opening, the plan a parapet that goes 5 cm further on each side; the slab reaches the parapet (back facade), so its edge stands 20 cm further out"
 OWN = dict(
-    ground=[STEP, WALK, (dict(layer="DUVAR", handle=("C174", "C18F")), "wall line drawn through the opening of the entrance door"), (dict(layer="MERDIVEN", kind="circle"), "start of the walking line")],
+    ground=[STEP, WALK, (dict(layer="DUVAR", handle=("C174", "C18E", "C18F")), "wall line drawn through the opening of the entrance door"), (dict(layer="MERDIVEN", kind="circle"), "start of the walking line")],
     typical=[STEP, OPEN, RAIL, WALK, (dict(layer="pencere", color=202), "leaves of the French window drawn open; built closed as on the front facade")],
     third=[STEP, OPEN, RAIL, WALK, (dict(layer="pencere", color=202), "leaves of the French window drawn open; built closed as on the front facade")],
     attic=[STEP, RAIL, WALK, HIP, DORMER, (dict(layer="kapi", handle=("D03E",)), "leaf of the terrace door drawn open"), (dict(layer="DUVAR", handle=("CF8B",)), "end of the terrace wall under the raised parapet")],
