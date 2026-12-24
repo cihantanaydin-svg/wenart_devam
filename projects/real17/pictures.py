@@ -10,9 +10,9 @@ C = np.array([5.6, -8.0])
 
 def views():
     ring = [(x, y, z) for x, y, z in ((-5, .1, -1.3), (15.7, .1, .5), (16.3, -18, 0), (-2.5, -17.8, -1.8), (-5, -15.2, -1.8), (5.5, -3.1, 16), (9.4, -9.4, 16), (-1.5, 0, 13.6), (14.6, -14.4, 13), (-1.5, -14.3, 13.5), (6.4, 0, 15.7))]
-    v = {f"0{i}_site_from_{n}": ("site", *shots.fit(ring, az, el, 30, ratio=.72), 30, dict(ratio=.72)) for i, (n, az, el) in enumerate((("street_corner", 228, 30), ("3023_sokak_back", 312, 30), ("back_garden", 48, 30), ("front_street_neighbour_side", 140, 30)), 1)}
+    v = {f"0{i}_site_from_{n}": ("site", *shots.fit(ring, az, el, 30, ratio=.72), 30, dict(ratio=.72)) for i, (n, az, el) in enumerate((("street_corner", 228, 30), ("side_street_back", 312, 30), ("back_garden", 48, 30), ("front_street_neighbour_side", 140, 30)), 1)}
     v["05_site_from_above"] = ("site", (4.2, -10.5, 120), (4.2, -10.5, 0), ("ortho", 38), dict(ratio=.86))
-    v["06_front_halil_fahri_orman_cad"] = ("site", (-24, -7.2, .3), (0, -7.2, 5.9), 48, dict(ratio=.8, sun=(-.75, -.35, .75))); v["07_side_3023_sokak"] = ("site", (6.4, -40, .7), (6.4, -13, 6.0), 40, dict(ratio=.8)); v["08_back_garden_front"] = ("back", (36, -6.6, 2.0), (13, -6.8, 6.3), 44, dict(ratio=.8, fill=.5))
+    v["06_front_main_street"] = ("site", (-24, -7.2, .3), (0, -7.2, 5.9), 48, dict(ratio=.8, sun=(-.75, -.35, .75))); v["07_side_street"] = ("site", (6.4, -40, .7), (6.4, -13, 6.0), 40, dict(ratio=.8)); v["08_back_garden_front"] = ("back", (36, -6.6, 2.0), (13, -6.8, 6.3), 44, dict(ratio=.8, fill=.5))
     v["09_street_corner_eye_level"] = ("site", (-15.5, -27, -.2), (4, -9, 5.6), 52, dict(ratio=.8)); v["10_shop_entrances"] = ("site", (-8.5, -9.6, .6), (0, -7.6, 1.2), 62, dict(ratio=.6))
     v["11_main_entrance_and_exits"] = ("back", (21.5, -6.0, 2.0), (12.8, -6.0, 1.6), 66, dict(ratio=.6, fill=.6)); v["12_terraces_and_dormers"] = ("site", (-11.5, -21.5, 24), (4.5, -7.5, 13.4), 38); v["13_corner_terrace"] = ("site", (-5.2, -20.6, 18.6), (2.0, -11.8, 13.4), 34)
     v["14_roof_from_back"] = ("site", (24, 6, 25), (7, -6.5, 13.6), 36, dict(fill=.3)); v["15_balconies_and_french_windows"] = ("site", (-10.5, -17.5, 7.0), (0, -9.8, 6.6), 52, dict(ratio=.8))

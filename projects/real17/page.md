@@ -30,7 +30,7 @@
 | length of section A-A | 13.09; the plan has 13.00 at the cut | plan |
 | ground floor stair | plan 19 x 17.36, section copies the 17.64 cm steps | plan |
 | entrance doors of the flats | missing in section B-B, on all plans | plans |
-| dormer to 3023 Sokak | facade 24 cm nearer to the street | plans |
+| dormer to the side street | facade 24 cm nearer to the street | plans |
 | air shafts | north +16.22 or +16.00; south +15.13 or +14.76 | +16.00 and +14.76 (the facades that fit the plan) |
 | water tank | ground floor plan 30 cm nearer to the border | site plan |
 | shop stairs, inner stairs | text 27 cm treads, drawn 25 | drawn |
@@ -47,7 +47,7 @@ sheets of other buildings: their levels and sizes do not fit this house.
 | sheet | drawn lines not explained |
 |---|---|
 | basement, ground, 1st+2nd, 3rd, attic, roof plan | 0.0 m |
-| front, 3023 Sokak, back facade | 0.0 m |
+| front, the side street, back facade | 0.0 m |
 | section A-A, section B-B | 0.0 m |
 | site plan | 0.0 m |
 

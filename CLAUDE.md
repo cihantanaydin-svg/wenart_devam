@@ -28,7 +28,7 @@ steps: `projects.<p>.checks [name]`, `projects.<p>.pictures [name | all:01,16] [
 land in the work folder (`OUT` in `model.py`). Done: real04, real07, real17, real13, real08, real12, real14. While working: `python3 -m clay.desk` (survey, test pictures, single spots, checks, delivery). `./setup.sh` installs the tools once per machine
 (Python packages, LibreDWG with one fix). Set `CLAY_DRAWINGS` to the folder that holds `real04/deneme1.dwg` and so on.
 
-**Client drawings, overlays, renders, .blend and .glb never go into git: this repository is public.**
+**Client drawings, overlays, renders, .blend and .glb never go into git: this repository is public.** The same for what the title block says: no street, town, plot number or name in code, page or commit message.
 
 **Order.** The five test projects are done. Next the honest test, each by a fresh session with no hints: real12, real14 (both built, reviewed), real18. A gap is fixed in the method or the kit, never only in the project.
 

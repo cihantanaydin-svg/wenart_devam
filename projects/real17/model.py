@@ -17,8 +17,8 @@ X, Y = 386000.0, 4539000.0
 at = lambda x, y: Frame((X + x, Y + y), scale=100)
 region = lambda x0, y0, x1, y1: (X + x0, Y + y0, X + x1, Y + y1)
 
-# building frame = site frame: origin where the axes 1 and A cross (corner beside the neighbour on Halil Fahri Orman Cad.),
-# x to the back (axis 6), y away from 3023 Sokak (so the building lies at y < 0), z = the written levels (+-0.00 = 161.18).
+# building frame = site frame: origin where the axes 1 and A cross (corner beside the neighbour on the main street),
+# x to the back (axis 6), y away from the side street (so the building lies at y < 0), z = the written levels (+-0.00 = 161.18).
 # The plans follow each other every 2539.21 units; sections and facades have +-0.00 at 1160.
 STEP = 2539.21
 PLANS = dict(basement=0, ground=1, typical=2, third=3, attic=4, roof=5)
@@ -26,8 +26,8 @@ SHEETS = {k: (at(2846.02 + STEP * n, 2627.38), region(2252 + STEP * n, 440, 4780
 SHEETS.update(
     aa=(at(17882.91, 1160), region(17486, 440, 19600, 3280)),            # looks to the neighbour (+y): right hand = +x
     bb=(at(21336.5, 1160), region(19640, 440, 21752, 3280)),             # looks to the front street (-x): right hand = +y
-    front=(at(22125.22, 1160), region(21794, 440, 23905, 3280)),         # ön görünüş, from Halil Fahri Orman Cad.: right hand = -y
-    side=(at(24322.55, 1160), region(23947, 440, 26058, 3280)),          # sağ yan görünüş, from 3023 Sokak: right hand = +x
+    front=(at(22125.22, 1160), region(21794, 440, 23905, 3280)),         # ön görünüş, from the main street: right hand = -y
+    side=(at(24322.55, 1160), region(23947, 440, 26058, 3280)),          # sağ yan görünüş, from the side street: right hand = +x
     back=(at(27773.14, 1160), region(26101, 440, 28212, 3280)),          # arka görünüş: right hand = +y
     site=(Frame((X + 1671.20, Y + 1928.40), scale=25), region(1290, 1080, 2250, 2110)))       # the site plan is drawn at a quarter of the scale
 

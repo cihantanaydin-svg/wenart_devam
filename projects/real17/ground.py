@@ -9,7 +9,7 @@ PATH = 1.20                                   # level strip along the walls (my 
 DEEP = -4.2                                   # underside of the modelled earth
 # written levels (site plan). At the corner 1/I "160.64" and "+0.54" contradict each other: +0.54 is what facades, section and door levels follow
 WALL = dict(A1=-1.04, A6=0.32, I6=0.46, I1=0.54)
-BORDER = (-1.31, 0.56, 0.0, -1.77, -1.77)     # neighbour/front, neighbour/back, back/3023 Sokak, both ends of the cut corner
+BORDER = (-1.31, 0.56, 0.0, -1.77, -1.77)     # neighbour/front, neighbour/back, back/the side street, both ends of the cut corner
 ROAD = [((-10.027, -0.453), -1.49), ((-8.41, -17.30), -1.95), ((-2.837, -22.192), -1.95), ((16.52, -22.801), -0.18)]       # Y.K. marks
 LIMIT = box(-12.0, -25.0, 20.5, 4.0)
 
@@ -34,7 +34,7 @@ def surface(area, zf, step=.8):
 
 
 def drawn(sh):
-    s = sh["site"]; P = [e for e in s.ents(layer="DUVAR", kind="poly") if len(e.pts) == 6]; plot = s.pts(P[0])[:5]                   # five corners, clockwise from back/3023
+    s = sh["site"]; P = [e for e in s.ents(layer="DUVAR", kind="poly") if len(e.pts) == 6]; plot = s.pts(P[0])[:5]                   # five corners, clockwise from back/side street
     ring = np.array([plot[3], plot[4], plot[0], plot[1], plot[2]]); foot = max((s.pts(e) for e in s.ents(layer="DUVAR", kind="poly", color=102)), key=len)[:4]
     foot = np.array([foot[1], foot[0], foot[3], foot[2]]); park = [s.pts(e) for e in s.ents(layer="5CELIKTAR", kind="poly") if e.closed]; tank = [s.pts(e) for e in s.ents(layer="A_ÇATI", kind="line")]
     return ring, foot, sorted(park, key=lambda q: q[:, 0].min()), tank
