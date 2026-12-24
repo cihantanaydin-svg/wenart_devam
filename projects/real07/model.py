@@ -63,7 +63,7 @@ CUT_AA, CUT_BB = 3.76, (11.94, 13.46, 7.82)  # the section lines: middle of the 
 BASE = -2.2                                  # underside of the modelled earth
 SLOPE = 0.33                                 # facade lines: 8.659 - 6.721 over 5.874 m
 EAVE = dict(main=6.777, garage=3.777)        # roof surface above the drawn eaves outline (80 cm outside the walls); the ridges come out at 8.65 and 5.15 as written
-TILES, OVER = 0.105, 0.171                  # roof covering, measured vertically; the tiles run 17 cm past the eaves outline to z - 0.056 (facades, sections)
+TILES, OVER = 0.105, 0.231                  # roof covering, measured vertically; rafters and tiles run 23 cm past the eaves outline into the gutter (sections)
 GARAGE_ROOF = ("44536", "4453E", "44540", "44793", "44794", "44795")      # on the first floor plan: there it runs up to the house walls
 
 

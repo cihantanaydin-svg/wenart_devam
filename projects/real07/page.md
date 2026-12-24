@@ -9,8 +9,8 @@
    the depth is mine.
 4. **Two room texts do not fit the drawn walls:** garage 14.40 m² written, 23.5 drawn and dimensioned; dining room 16.65 written, 19.8 drawn. All other
    rooms agree within 1.2 m². The model follows the walls and dimensions.
-5. **Wall between living and dining room:** the 2.70 m wide opening is called KEMER (arch), no sheet shows its shape. I gave it the heights of the
-   other arch.
+5. **Wall between living and dining room:** the 2.70 m wide opening is called KEMER (arch), no sheet shows its shape. I made
+   it flat: straight up to +2.50, top at +2.90 like the other arch.
 
 ## Where the sheets disagree, and what I took
 | what | sheets say | taken |
@@ -35,13 +35,13 @@
 
 ## What I had to infer (each part carries this note in the .blend)
 - **Levels of the roads:** none written, so level with the plot. **Edges of the flower beds:** 10 cm high.
-- **Heights of trees and shrubs.** Their places and widths come from the site plan, the palms from the facades. The note "47 trees" is a condition of the
+- **Heights of trees and shrubs.** Their places and widths come from the site plan and the ground floor plan (flower beds), the palms from the facades. The note "47 trees" is a condition of the
   permit; the site plan draws 10 trees and 8 palms.
 - **Railing of the gallery and the stairwell** on the first floor: same rails as the stair (section A-A).
 - **Foundation walls** under all outer walls: the sections show them at the cuts only.
 - **Overflow channel** round all four sides of the pool: section B-B shows two.
 - **Air shaft window** in the bathroom: sill at +5.40, head like all others.
-- **Roof timber** stands at the two section lines, as drawn; no sheet says how many frames there are.
+- **Roof timber** stands only at the two section lines, exactly as drawn. The purlins and the frames behind are not built: no sheet says how many there are.
 - **Gates** are not drawn, so the openings in the garden wall are free.
 
 ## Drawn but left out

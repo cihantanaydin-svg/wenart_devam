@@ -69,6 +69,28 @@ def plants(s):
     return out
 
 
+def bed_plants(s):
+    """the shrubs of the long flower bed on the ground floor plan, in the villa's frame: [(x, y, radius, height)]"""
+    es = sorted(s.ents(layer="AĞAÇ", color=9, box=(-1.4, 8.8, 3.4, 19.0)), key=lambda e: e.i); out = []
+    def add(run, h):
+        P = np.vstack([s.pts(e) for e in run]); d = P.max(0) - P.min(0); out.append((*((P.min(0) + P.max(0)) / 2), float(d.mean() / 2), h))
+    ln = [e for e in es if e.kind == "line"]; so = [e for e in es if e.kind == "solid"]; ar = [e for e in es if e.kind == "arc"]; pt = {e.i for e in es if e.kind == "point"}
+    k = 0
+    while k + 91 <= len(ln):                                        # round shrub: 91 strokes
+        if ln[k + 90].i - ln[k].i == 90 and np.ptp(np.vstack([s.pts(e) for e in ln[k:k + 91]]), axis=0).max() < 1:
+            add(ln[k:k + 91], .50); k += 91
+        else:
+            k += 1
+    for k in range(0, len(so), 8):                                  # dark one: 8 filled leaves
+        P = np.vstack([s.pts(e) for e in so[k:k + 8]]); out.append((*((P.min(0) + P.max(0)) / 2), .26, .42))
+    leaf = [e for e in ar if any(j in pt for j in range(e.i - 30, e.i + 30))]; small = [e for e in ar if e not in leaf]
+    for k in range(0, len(leaf), 10):                               # leafy one: 10 arcs among many dots
+        P = np.vstack([s.pts(e) for e in leaf[k:k + 10]]); out.append((*((P.min(0) + P.max(0)) / 2), .33, .60))
+    for k in range(0, len(small), 32):
+        add(small[k:k + 32], .28)
+    return out
+
+
 def palm(x, y, turn=0.0):
     """the palm of the facades: trunk 4.40, crown up to 5.20, leaves hanging to 3.40"""
     m = [S.M.cylinder(4.45, .15, .11, 14)]
@@ -117,6 +139,8 @@ def build(w, sh, frames):
     P = plants(s); print("  plants:", {k: len(v) for k, v in P.items()})
     w.add("broad trees", S.union([crown(*q) for q in P["tree"]]), storey="plants", kind="plant", inferred="places and crowns from the site plan; heights are mine")
     w.add("palms", S.union([palm(x, y, .4 * i) for i, (x, y, r) in enumerate(P["palm"])]), storey="plants", kind="plant", inferred="places from the site plan, shape and height from the facades")
+    beds = [q for n, f in frames.items() for x, y, r, h in bed_plants(sh["ground"]) for q in [S.dome(f.out([(x, y)])[0], r, .02, h, 20)]]
+    w.add("plants of the flower beds", S.union(beds), storey="plants", kind="plant", inferred="places and widths from the ground floor plan; heights are mine")
     w.add("shrubs", S.union([S.dome((x, y), r * .92, .05, .75 if r < .95 else .95, 24) for x, y, r in P["ball"] + P["star"]]), storey="plants", kind="plant", inferred="places and widths from the site plan; heights are mine")
 
 

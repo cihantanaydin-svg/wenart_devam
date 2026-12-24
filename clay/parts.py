@@ -166,3 +166,30 @@ def surround(rect, width, sides="lrtb"):
     """the band round an opening (söve), as an outline on the facade"""
     u0, z0, u1, z1 = rect; g = box(u0 - (width if "l" in sides else 0), z0 - (width if "b" in sides else 0), u1 + (width if "r" in sides else 0), z1 + (width if "t" in sides else 0))
     return g - box(*rect)
+
+
+def bars(lines, lo=0.03, hi=0.125, least=0.08):
+    """timbers (posts, ties, braces, rafters) drawn as pairs of parallel lines: the outline between each pair, where both lines run side by side.
+    Closed shapes are not needed, so a tie that ends open at a wall is found too, and the triangle beside a brace stays open"""
+    L = [np.asarray(l.coords if hasattr(l, "coords") else l, float)[[0, -1]] for l in lines]; L = [l for l in L if np.linalg.norm(l[1] - l[0]) > least]; out = []
+    for i, a in enumerate(L):
+        d = np.linalg.norm(a[1] - a[0]); u = (a[1] - a[0]) / d; n = np.array([-u[1], u[0]])
+        for b in L[i + 1:]:
+            v = (b[1] - b[0]) / np.linalg.norm(b[1] - b[0])
+            if abs(v[0] * u[1] - v[1] * u[0]) > 0.02:
+                continue
+            h = float(((b - a[0]) @ n).mean())
+            if not lo <= abs(h) <= hi:
+                continue
+            t = np.sort((b - a[0]) @ u); s0, s1 = max(0.0, t[0]), min(d, t[1])
+            if s1 - s0 > least:
+                out.append(Polygon([a[0] + u * s0, a[0] + u * s1, a[0] + u * s1 + n * h, a[0] + u * s0 + n * h]))
+    return unary_union([q.buffer(5e-4, join_style=2) for q in out])
+
+
+def panelled(leaf, z0, z1, fields, edge=0.10, relief=0.01):
+    """a door leaf from its outline on the plan, with raised fields on both sides. fields: [(from, to)] heights above z0"""
+    c = np.asarray(leaf.minimum_rotated_rectangle.exterior.coords)[:4]; e = [np.linalg.norm(c[(k + 1) % 4] - c[k]) for k in range(4)]; k = int(np.argmax(e[:2]))
+    a, b = c[k], c[k + 1]; u = (b - a) / e[k]; w = c[(k + 3) % 4] - a; t = w / np.linalg.norm(w)
+    q = Polygon([a + u * edge - t * relief, b - u * edge - t * relief, b - u * edge + w + t * relief, a + u * edge + w + t * relief])
+    return S.prism(leaf, z0, z1) + S.union([S.prism(q, z0 + f, z0 + g) for f, g in fields if z0 + g < z1])

@@ -5,7 +5,8 @@ import numpy as np
 from shapely.geometry import Polygon, LineString, Point, box
 from shapely.ops import unary_union, polygonize
 from clay import solid as S, parts as P
-from clay.sheet import noded, thin
+from clay.roof import gutter
+from clay.sheet import noded
 from clay.solid import Plane
 from clay.world import World
 from projects.real07 import model as M
@@ -20,7 +21,7 @@ TERRACE = box(5.5, 11.7, 16, 14.7); BALCONY = box(8.7, 11.7, 12.8, 14.7)
 STAIR = box(6.45, 3.3, 9.7, 5.5); VOID = box(9.3, 0.2, 11.55, 2.0)                     # stair and gallery (GALERI) on the first floor plan
 POOL = box(6.7, 16.9, 14.7, 21.9)             # 2.20 m from the piers: written on the ground floor plan, and so in section B-B; site, roof and first floor plan have 2.10
 B, G, F, R = "0 base", "1 ground floor", "2 first floor", "3 roof"
-FACE = {"south": 11.7, "west": 0.0, "north": 0.0, "east": 16.0}
+RUN_ON = box(6.0, -.8, 9.0, 7.5)             # behind this line the garage roof runs against the house wall
 
 
 def normal(side):
@@ -47,7 +48,7 @@ def cells(cuts, z0, z1, sash, rows, bar=0.05, thin_=0.025):
 def frame_of(o, sh):
     """the joinery of an opening: as its facade draws it, or the usual pattern where the facade hides it"""
     w, h = o["u1"] - o["u0"], o["z1"] - o["z0"]; r = (o["u0"], o["z0"], o["u1"], o["z1"])
-    if o.get("facade", True):
+    if o["drawn"] and o.get("facade", True):                        # only where the facade has the opening at the place of the plan
         s = sh[o["side"]]; ls = [l for l in lines(s, "DOĞRAMA", (r[0] - .01, r[1] - .01, r[2] + .01, r[3] + .01), [2, 6]) if min(abs(np.diff(np.asarray(l.coords), axis=0)[0])) < 1e-3]
         if sum(l.length for l in ls) > 3 * (w + h):
             return (*P.joinery(ls, r), Polygon())
@@ -80,10 +81,11 @@ def storey(w, sh, k, z):
         if o["w"] < 0.8 and o["w"] > 0.75:                           # side panel of the entrance door: part of the door below
             continue
         near = [f for f in inside if f.distance(LineString([o["p"], o["q"]])) < .06]
-        lo, hi = wall_faces(o, near, op); o["to_face"] = hi - float(o["p"] @ normal(o["side"])); o["to_in"] = lo - float(o["p"] @ normal(o["side"]))
+        lo, hi = wall_faces(o, near, op, foot); o["to_face"] = hi - float(o["p"] @ normal(o["side"])); o["to_in"] = lo - float(o["p"] @ normal(o["side"]))
         u = np.array(SIDE[o["side"]], float); n = normal(o["side"]); hole = Polygon([u * a + n * b for a, b in ((o["u0"], lo), (o["u1"], lo), (o["u1"], hi), (o["u0"], hi))])
         if o["w"] > 3.4:                                             # garage door: rolling shutter behind the opening
-            holes.append((hole, z, o["z1"])); leaves.append(S.upright(box(o["u0"], z, o["u1"], o["z1"]), u, float(o["p"] @ n) - .045, float(o["p"] @ n) + .005)); continue      # 2 cm behind the wall face, so that it can be seen
+            holes.append((hole, z, o["z1"])); leaves.append(S.upright(box(o["u0"], z, o["u1"], o["z1"]), u, float(o["p"] @ n) - .045, float(o["p"] @ n) - .015))                 # roller shutter: slats of 12 cm, 2 cm behind the wall face
+            leaves += [S.upright(box(o["u0"], a, o["u1"], a + .105), u, float(o["p"] @ n) - .02, float(o["p"] @ n) + .005) for a in np.arange(z, o["z1"] - .1, .12)]; continue
         if k == "ground" and o["side"] == "west" and o["w"] > 2.6:    # garage window: 70 cm high on its label and in section A-A, 60 on the west facade
             o["z0"] = o["z1"] - 0.70; o["facade"] = False; o["cuts"] = [o["u0"], o["u0"] + .775, o["u1"] - .775, o["u1"]]
         tall = o["side"] == "east" and o["w"] < 1.3
@@ -110,7 +112,7 @@ def storey(w, sh, k, z):
             holes.append((g, z, z + h)); leaves += [S.upright(fr, (1, 0), -(y0 + y1) / 2 - .03, -(y0 + y1) / 2 + .03), S.upright(gl, (1, 0), -(y0 + y1) / 2 - .01, -(y0 + y1) / 2 + .01)]; continue
         holes.append((g, z, z + h)); bx = g.bounds; along_x = bx[2] - bx[0] > bx[3] - bx[1]
         if q["leaf"] is not None:
-            leaves.append(S.prism(q["leaf"], z + .005, z + h - .055))
+            leaves.append(P.panelled(q["leaf"], z + .005, z + h - .055, [(.14, .849), (1.042, 1.142), (1.242, 1.95)]))      # fields as section A-A draws them
         a0, a1 = (bx[0], bx[2]) if along_x else (bx[1], bx[3]); c0, c1 = (bx[1], bx[3]) if along_x else (bx[0], bx[2])
         jamb = [f for f in joints if 2 * f.area / f.length < .05 and .15 < f.length / 2 - .05 < .32 and f.distance(g) < .03 and min(f.bounds[2] - f.bounds[0], f.bounds[3] - f.bounds[1]) > .04]
         js = unary_union(jamb)
@@ -122,7 +124,7 @@ def storey(w, sh, k, z):
         if k == "ground" and abs(wd - 1.6) < .01 and y0 > 5:
             holes.append((g, z, z + BEAM, S.upright(S.arched(x0, x1, z, 2.10, 2.90), (1, 0), -y1 - .01, -y0 + .01)))
         if k == "ground" and abs(wd - 2.7) < .01:
-            holes.append((g, z, z + BEAM, S.upright(S.arched(y0, y1, z, 2.10, 2.90), (0, 1), x0 - .01, x1 + .01)))
+            holes.append((g, z, z + BEAM, S.upright(S.arched(y0, y1, z, 2.50, 2.90), (0, 1), x0 - .01, x1 + .01)))
     wall = P.openings(inside, z, z + SLAB, [h[:3] for h in holes if len(h) == 3])
     for h in holes:
         if len(h) == 4:
@@ -144,11 +146,14 @@ def storey(w, sh, k, z):
     return holes
 
 
-def wall_faces(o, near, op):
-    """inner and outer face of the wall round an opening, along the facade's normal: from the gap in the wall, else from the walls beside it"""
+def wall_faces(o, near, op, foot):
+    """inner and outer face of the wall round an opening, along the facade's normal: from the gap in the wall, else from the walls beside it and the edge of the house"""
     n = normal(o["side"]); m = (o["p"] + o["q"]) / 2; g = [g for g, wd, t in op if g.contains(Point(m)) and abs(wd - o["w"]) < .02]
     c = np.vstack([np.asarray(f.exterior.coords) for f in g or near]) @ n; m = float(m @ n)
-    return (min(c), max(c)) if g else (max(v for v in c if v < m - .02), min(v for v in c if v > m + .02))
+    if g:
+        return min(c), max(c)
+    p = (o["p"] + o["q"]) / 2; out = LineString([p, p + n * .5]).intersection(foot.boundary)
+    return max(v for v in c if v < m - .02), float(np.array([out.x, out.y]) @ n)
 
 
 def entrance(sh):
@@ -245,9 +250,9 @@ def rosette(w, sh):
 
 
 # ------------------------------------------------------------------ roofs
-def eaves(outline, house, z):
-    """roof slab with its box eaves (1:20 detail): slab 10 cm, stepped down-stand 20 wide and 30 deep, closed ceiling, kerb under the rafters"""
-    o = outline; i = lambda d: o.buffer(-d, join_style=2)
+def eaves(outline, house, z, on=None):
+    """on: ground on which the roof meets a house wall, there is no moulding on that side. roof slab with its box eaves (1:20 detail): slab 10 cm, stepped down-stand 20 wide and 30 deep, closed ceiling, kerb under the rafters"""
+    o = outline; i = lambda d: (o if on is None else o | on).buffer(-d, join_style=2)
     m = [S.prism(o, z - .10, z), S.prism(o - i(.20), z - .20, z - .05), S.prism(i(.05) - i(.20), z - .25, z - .15), S.prism(i(.10) - i(.20), z - .30, z - .20), S.prism(i(.15) - house, z - .30, z - .28)]
     return S.union(m)
 
@@ -255,29 +260,17 @@ def eaves(outline, house, z):
 def roofs(w, sh):
     main, garage = M.roofs(sh); first = FOOT["first"] | BALCONY; hole = unary_union([STAIR, VOID])
     w.add("first floor slab", S.prism((first | TERRACE) - hole, FF - .10, FF), storey=F, kind="slab")
-    w.add("garage roof slab and eaves", eaves(garage.outline, box(-0.001, 0, 11.75, 6.7), FF) - S.prism(first | box(6.2, -3, 20, 9), 0, 9), storey=R, kind="slab")
+    w.add("garage roof slab and eaves", eaves(garage.outline, box(-0.001, 0, 11.75, 6.7), FF, on=RUN_ON) - S.prism(first | box(6.2, -3, 20, 9), 0, 9), storey=R, kind="slab")
     w.add("main roof slab and eaves", eaves(main.outline, first, RF), storey=R, kind="slab")
     for n, r, z, cut in (("main", main, RF, None), ("garage", garage, FF, S.prism(first | box(6.2, -3, 20, 9), 0, 9))):
-        shell = r.shell(M.TILES, out=M.OVER); kerb = r.outline.buffer(-.01, join_style=2) - r.outline.buffer(-.10, join_style=2)
+        shell = r.shell(M.TILES, out=M.OVER); o = r.outline if n == "main" else r.outline | RUN_ON; kerb = (o.buffer(-.01, join_style=2) - o.buffer(-.10, join_style=2)) & r.outline
         kb = S.union([S.under_roof(kerb & f.buffer(1e-3), z, [p.shift(-M.TILES + .002)]) for f, p in r.faces])
-        ring = r.outline.buffer(M.OVER + .06, join_style=2, mitre_limit=5)
-        gut = gutter_ring(ring, z + .201)
+        gut = gutter(r.outline, M.OVER, z + .201)                                # 20 cm wide, 15 deep (sections and facades)
         shell = shell - S.prism(unary_union([box(*b) for b in SHAFT.values()]), 0, 12)
         if cut is not None:
             shell, kb, gut = shell - cut, kb - cut, gut - cut
         w.add(f"{n} roof", shell, storey=R, kind="roof"); w.add(f"{n} roof kerb", kb, storey=R, kind="slab"); w.add(f"{n} roof gutter", gut, storey=R, kind="roof")
     return main, garage
-
-
-def gutter_ring(ring, z, r=.10, wall=.015):
-    """half round gutter outside `ring`: 20 cm wide, 15 deep, a lip on the outside (sections and facades)"""
-    out = []; n = 8
-    for k in range(n):
-        x0, x1 = 2 * r * k / n, 2 * r * (k + 1) / n; m = (x0 + x1) / 2 - r; d = .05 + np.sqrt(max(r * r - m * m, 0))
-        strip = ring.buffer(x1, join_style=2, mitre_limit=5) - ring.buffer(x0, join_style=2, mitre_limit=5)
-        edge = k in (0, n - 1); dn = .05 + np.sqrt(max(r * r - (abs(m) + r / n) ** 2, 0)) if not edge else 0
-        out.append(S.prism(strip, z - d, z if edge else z - min(d - wall, dn)))
-    return S.union(out)
 
 
 SHAFT = dict(main=(12.8, 5.5, 13.4, 6.2), kitchen=(11.65, 1.85, 12.25, 2.25), garage=(3.7, 1.5, 4.3, 2.1))      # chimneys on the roof plan
@@ -292,7 +285,7 @@ def chimneys(w, main, garage):
         c = ((x0 + x1) / 2, (y0 + y1) / 2); q = np.asarray(e(.10).exterior.coords)[:4]
         m.append(S.M.hull_points(np.array([(*p, plate + .05) for p in q] + [(*c, plate + .45)])))
         r = main if top > 6 else garage                                                                        # flashing round the foot, lying on the tiles
-        fl = e(.15); m.append(S.union([S.under_roof(fl & f, z0, [p.shift(.02)]) - S.under_roof((fl & f).buffer(.01), z0 - 1, [p.shift(-.05)]) for f, p in r.faces if f.intersects(fl)]))
+        fl = e(.15); m.append(S.union([S.under_roof(fl & f, z0, [p.shift(.05)]) - S.under_roof((fl & f).buffer(.01), z0 - 1, [p.shift(-.05)]) for f, p in r.faces if f.intersects(fl)]))
         w.add(f"chimney {n}", S.union(m), storey=R, kind="wall")
 
 
@@ -315,8 +308,8 @@ def pool(w):
     p = POOL; o = lambda d: p.buffer(d, join_style=2)
     shell = S.prism(o(.20), -1.75, WALK) - S.prism(p, -1.40, 1); rim = S.prism(o(.60) - o(.20), -.15, WALK) - S.prism(o(.40) - o(.20), 0, 1)
     st = [S.prism(box(6.7, 16.9, 6.95 + .25 * k, 21.9), -1.40, WALK - (k + 1) * (WALK + 1.40) / 5) for k in range(4)]
-    w.add("pool shell", S.union([shell, rim] + st), storey="4 garden", kind="wall")
-    w.add("pool overflow grating", S.prism(o(.39) - o(.21), .05, WALK - .04), storey="4 garden", kind="paving")
+    w.add("pool shell", S.union([shell] + st), storey="4 garden", kind="wall"); w.add("pool rim with channel", rim, storey="4 garden", kind="paving")
+    w.add("pool overflow grating", S.prism(o(.39) - o(.21), WALK - .08, WALK), storey="4 garden", kind="paving")
     w.add("pool water", S.prism(p, -1.40, WALK - .01) - S.union(st), storey="4 garden", kind="water")
 
 
@@ -343,8 +336,9 @@ def timber(w, sh, main, garage):
     out = []
     for k, bx, u, d, r, z in (("aa", (6.0, 6.5, 16.2, 8.6), (1, 0), -M.CUT_AA, main, RF), ("aa", (0, 3.5, 6.2, 5.2), (1, 0), -M.CUT_AA, garage, FF),
                               ("bb", (-14.8, 6.5, -M.CUT_BB[2], 8.7), (0, -1), -M.CUT_BB[0], main, RF), ("bb", (-M.CUT_BB[2], 6.5, -1.6, 8.7), (0, -1), -M.CUT_BB[1], main, RF)):
-        s = sh[k]; ls = lines(s, "DUVAR|MB", bx, [2]); fs = [f for f in polygonize(unary_union(noded(ls, .004))) if 2 * f.area / f.length < .11 and f.area > .002]
-        m = S.upright(unary_union([f.buffer(1e-3) for f in fs]) & box(-20, z, 20, 9), u, d - .12, d - .02)
+        s = sh[k]; ls = lines(s, "DUVAR|MB", bx, [2]); flat = lambda l: abs(l.coords[0][1] - l.coords[-1][1]) < 1e-3
+        foot = [box(l.bounds[0], z, l.bounds[2], z + .09) for l in ls if flat(l) and abs(l.coords[0][1] - z - .09) < .012 and .12 < l.length < .45]      # sole plates on the slab
+        m = S.upright(unary_union([P.bars(ls)] + foot) & box(-20, z, 20, 9), u, d - .12, d - .02)
         out.append(m ^ r.body(z, drop=M.TILES + .005))
     w.add("roof timber at the section lines", S.union(out), storey=R, kind="timber")
 

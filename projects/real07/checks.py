@@ -48,7 +48,7 @@ SECTION = COMMON + [
     (dict(layer="DOĞRAMA", color=9), "sign how a window or door opens"), FACADE[-1], (dict(layer="MB", color=9), "battens seen behind the roof timber"), (dict(layer="MB", kind="circle"), "bolts"),
 ]
 OWN_S = dict(
-    aa=[(dict(layer="DUVAR|MB", color=2, box=(3.2, 5.0, 6.2, 5.2)), "garage ridge drawn at the cut (+5.15); the cut stands 41 cm beside the ridge, the roof is at +5.01 there"), (dict(layer="DUVAR|MB", color=2, box=(-1.2, 3.55, 6.3, 5.2)), TIMBER), (dict(layer="DUVAR|MB", color=2, box=(5.0, 6.55, 17.2, 8.7)), TIMBER),
+    aa=[(dict(layer="DUVAR|MB", color=2, box=(3.2, 5.0, 6.2, 5.2)), "garage ridge drawn at the cut (+5.15); the cut stands 41 cm beside the ridge, the roof is at +5.01 there"), (dict(layer="DUVAR|MB", color=2, box=(-1.2, 3.55, 6.3, 5.2)), TIMBER), (dict(layer="DUVAR|MB", color=2, box=(5.0, 6.55, 17.2, 8.7)), TIMBER), (dict(handle=("58B94",)), "end of the stair rail, 14 cm"),
         (dict(box=(3.5, 5.2, 4.5, 6.2)), "garage chimney: it stands behind the viewer, drawn for information"), (dict(layer="DOĞRAMA|BLK-DOG|MB", box=(9.95, 3.5, 10.95, 5.65)), "bedroom door seen closed; inner doors are built half open as the plan draws them"),
         (dict(layer="DOĞRAMA", color=(2, 6), box=(4.5, .5, 5.5, 2.95)), "laundry door drawn 5 cm to the right of its place on the plan; handle"),
         (dict(handle=("58F1D", "58F1F", "58F20", "58F21")), "plaster of the eaves seen behind the cut"), (dict(handle=("58A5C",)), "wall under the landing 10 cm here, 25 written on the plan")],
@@ -56,7 +56,7 @@ OWN_S = dict(
         (dict(handle=("59D86", "59DB2")), "water line, 4 cm of finish above the deck"), (dict(handle=("5944D", "76E04", "5944A")), "pool wall and rim: the plan has 5.00 m of water and 80 cm of deck")],
 )
 EXTRA = [("*surrounds*", "band and sill of the windows"), ("*porch columns*", "bases of the columns, on three facades"), ("*gutter", "gutter: sections and facades, not on the plans"), ("*roof", "the tiles run 17 cm past the outline of the plan (sections, facades)"),
-         ("*pool overflow*", "overflow channel: section B-B"), ("*pool shell", "rim and channel: section B-B; steps: ground floor plan"), ("*chimney*", "bands, plate, cap and flashing: facades"), ("*foundation*", "foundation walls: sections"), ("*timber", "roof timber: sections"),
+         ("*pool overflow*", "overflow channel: section B-B"), ("*pool rim*", "channel: section B-B"), ("*pool shell", "rim and channel: section B-B; steps: ground floor plan"), ("*chimney*", "bands, plate, cap and flashing: facades"), ("*foundation*", "foundation walls: sections"), ("*timber", "roof timber: sections"),
          ("*doors", "door leaves and panels"), ("*door frames", "door frames of the plans"), ("*window frames", "window seen behind"), ("*glass", "window seen behind"), ("*steps at the laundry*", ""), ("*roof kerb", "kerb under the rafters: sections"), ("*eaves", "eaves box"), ("*walls, columns and beams", "wall or beam seen behind the cut"),
          ("*raised walk*", "deck"), ("*gazebo*", "gazebo"), ("*stair*", "parts of the stair seen behind the cut"), ("*slab*", "slab edge"), ("*terrace*", "arch or parapet seen behind the cut"), ("*balcony*", "arch or parapet seen behind the cut"), ("*lean-to*", "lean-to roof seen behind"), ("*flower beds", ""), ("*porch*", "porch seen behind"), ("*garage ramp", "ramp: ground floor plan"),
          ("*garden wall", "coping of the garden wall: wall detail"), ("site/land/*", "edge of the model, joints under the houses"), ("*drives and paths", "end of the paving at the house")]
@@ -72,6 +72,7 @@ def hidden(sh):
     main, garage = M.roofs(sh); f = V.FOOT; ring = lambda g: [LineString(q.exterior.coords) for q in S.polys(g)]
     return dict(main=[l for a, _ in main.faces for l in ring(a)], garage=[l for a, _ in garage.faces for l in ring(a)], ground=ring(f["ground"]) + ring(V.TERRACE), first=ring(f["first"]) + ring(V.BALCONY),
                 porch=[LineString([(9.0, 0), (9.0, -2.1), (11.8, -2.1), (11.8, 0)])], porch_roof=ring(bx(8.6, -2.5, 12.2, 0)) + [LineString([(10.4, -2.5), (10.4, 0)])], gazebo=ring(bx(-.3, 20.6, 3.7, 24.6)),
+                under=ring(bx(5.3, 11.7, 8.7, 14.9)) + ring(bx(12.8, 11.7, 16.2, 14.9)) + ring(bx(0, -2.8, 3.7, 0)) + [LineString([(16.8, .9), (16.8, 22.7)]), LineString([(4.2, 7.5), (4.2, 22.7)])],      # last bits that run under the edge of the tiles
                 flues=ring(bx(12.9, 5.6, 13.3, 6.1)) + ring(bx(11.75, 1.95, 12.15, 2.15)) + ring(bx(3.8, 1.6, 4.2, 2.0)) + ring(bx(12.8, 5.5, 13.4, 6.2)) + ring(bx(11.65, 1.85, 12.25, 2.25)) + ring(bx(3.7, 1.5, 4.3, 2.1)))
 
 
@@ -141,7 +142,7 @@ def run(only=None, out=None):
         cmp("ground floor plan", sh["ground"], w.parts, C.View.plan(2.25), B, PLAN + off, known=upper + H["garage"] + H["main"], out=png("ground_floor_plan"))
     if want("first"):
         off = [(dict(layer="MB", box=(4, 14.9, 17, 25.4)), ten("pool and deck")), (dict(handle=("49A02", "447A5")), "edge of the walk below drawn 10 cm further out"), (dict(layer="DOĞRAMA", box=(13.2, 5.6, 13.4, 6.1)), "small window to the air shaft, above the cut"), (dict(handle=("499F4",)), "end of the stair rail: a post 10 x 10 stands there (section A-A)")]
-        cmp("first floor plan", sh["first"], w.parts, C.View.plan(5.25), B, PLAN + off, known=H["main"] + H["garage"] + H["ground"] + H["porch"] + H["gazebo"], out=png("first_floor_plan"))
+        cmp("first floor plan", sh["first"], w.parts, C.View.plan(5.25), B, PLAN + off, known=H["main"] + H["garage"] + H["ground"] + H["porch"] + H["gazebo"] + H["under"], out=png("first_floor_plan"))
     if want("roof"):
         off = [(dict(layer="MB", box=(4, 14.9, 17, 25.4)), ten("pool and deck")), (dict(handle=("504F2", "504F3")), "edge of the walk below drawn 10 cm further out")]
         cmp("roof plan", sh["roof"], w.parts, C.View.plan(30), B, PLAN + off, known=[l for k in H for l in H[k]] + [LineString([(5.5, 11.7), (5.5, 14.7), (16, 14.7), (16, 11.7)])], out=png("roof_plan"))

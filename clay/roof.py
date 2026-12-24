@@ -72,12 +72,21 @@ class Roof:
         return a - far
 
 
-def gutter(path, z, r=0.08, wall=0.012, side=1, n=10):
-    """a half round gutter along a plan path (closed ring or line), its rim at height z; side: +1 = the gutter lies left of the path"""
-    ring = LineString(path); out = []
-    for k in range(n):                                          # the half round as steps of a few mm: plan strips of the right depth
-        a0, a1 = np.pi * k / n, np.pi * (k + 1) / n
-        x0, x1 = r - r * np.cos(a0), r - r * np.cos(a1); d = r * np.sin((a0 + a1) / 2)
-        strip = ring.buffer(side * x1, single_sided=True, join_style=2) - ring.buffer(side * x0, single_sided=True, join_style=2) if x0 > 0 else ring.buffer(side * x1, single_sided=True, join_style=2)
-        out.append(S.prism(strip, z - d, z - d + wall if 0 < k < n - 1 else z))
+def corners(poly, d):
+    """the corners of an outline moved out by d along the mitre: corner k stays corner k (a buffer may lose or reorder them)"""
+    from shapely.geometry.polygon import orient
+    c = np.asarray(orient(poly).exterior.coords)[:-1]; u = np.roll(c, -1, 0) - c; u /= np.linalg.norm(u, axis=1)[:, None]
+    n = np.c_[u[:, 1], -u[:, 0]]; m = np.roll(n, 1, 0)                     # outward normals of the side after and before each corner
+    return c + d * (n + m) / (1 + np.einsum("ij,ij->i", n, m))[:, None]
+
+
+def gutter(outline, d0, z, r=0.10, up=0.05, wall=0.015, n=20):
+    """a half round gutter all round an outline: its inner edge d0 outside it, its rim at height z; r: radius, up: straight part of the sides"""
+    t = np.linspace(np.pi, 2 * np.pi, n + 1); prof = [(-r, 0.0)] + [(r * np.cos(a), -up + r * np.sin(a)) for a in t] + [(r, 0.0)]
+    q = r - wall; inner = [(-q, 0.0)] + [(q * np.cos(a), -up + q * np.sin(a)) for a in t] + [(q, 0.0)]; out = []
+    P = [(corners(outline, d0 + r + x), z + h) for x, h in prof]; Q = [(corners(outline, d0 + r + x), z + h) for x, h in inner]
+    for k in range(len(prof) - 1):
+        for i in range(len(P[0][0])):
+            j = (i + 1) % len(P[0][0])
+            out.append(S.M.hull_points(np.array([(*c[e], h) for c, h in (P[k], P[k + 1], Q[k], Q[k + 1]) for e in (i, j)])))
     return S.union(out)
