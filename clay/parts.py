@@ -172,7 +172,8 @@ def joinery(lines, rect, bar=0.055, single=0.02):
 
 def fields(outline, lines, bar=0.062, step=0.012):
     """frame, sash and glass of an opening of any shape: the drawn lines cut the outline into fields, wide ones are glass. Narrow ones that touch each other
-    get a small step in depth, so that every drawn profile line is an edge. Returns ([(field, depth step)], glass outline)"""
+    get a small step in depth, so that every drawn profile line is an edge. Give all lines of the window, the short strokes too: without them two panes run together.
+    Returns ([(field, depth step)], glass outline)"""
     from .sheet import noded
     ls = [l.intersection(outline.buffer(2e-3)) for l in lines]; ls = [q for l in ls for q in getattr(l, "geoms", [l]) if q.geom_type == "LineString" and q.length > 1e-3]
     fs = [f for f in polygonize(unary_union(noded(ls + [LineString(outline.exterior.coords)], 0.004))) if f.area > 1e-6]

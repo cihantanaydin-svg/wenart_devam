@@ -140,13 +140,13 @@ def _loose(ls, tol):
     return out
 
 
-def caps(ls, width, tol=0.003, skew=0.02):
-    """the end lines of walls that stay open where a door frame or window stands: two parallel lines that stop side by side"""
+def caps(ls, width, tol=0.003, skew=0.02, least=0.04):
+    """the end lines of walls that stay open where a door frame or window stands: two parallel lines that stop side by side. least: thinnest wall (cabin boards: 0.015)"""
     E = _loose(ls, tol); out, used = [], set(); c = []
     for i, (p, u) in enumerate(E):
         for j in range(i + 1, len(E)):
             q, v = E[j]; d = np.subtract(q, p); L = np.linalg.norm(d)
-            if 0.04 < L <= width and np.dot(u, v) > 0.99 and abs(np.dot(d, u)) < skew:
+            if least < L <= width and np.dot(u, v) > 0.99 and abs(np.dot(d, u)) < skew:
                 c.append((L, i, j))
     for L, i, j in sorted(c):
         if i not in used and j not in used:
