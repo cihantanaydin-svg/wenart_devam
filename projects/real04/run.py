@@ -34,5 +34,5 @@ if __name__ == "__main__":
     bad += together([("projects.real04.checks", k) for k in ("roof", "sec", "site")])
     bad += together([("projects.real04.sheets",), ("projects.real04.run", "files")])
     from projects.real04 import pictures
-    pictures.main("all", *(a or ("2400", "48")))
+    pictures.main("all", *(a or ("2400", "16")))
     print(f"done in {time.time() - t:.0f} s, {bad} steps failed; everything is in {M.OUT}")

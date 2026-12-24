@@ -12,7 +12,8 @@ def views():
     L = lambda fr, x, y, z: (*fr.out([(x, y)])[0], z)          # a point in a block's own frame, absolute level
     c = H.L / 2
     p = [tuple(q) for q in site.pts("2F894")[:4]]; ring, on_edge, land = M.edge_levels(site)
-    hold = [(*q, on_edge(*q)) for q in p] + [L(f, x, y, z + H.EAVES) for f, z in ((lo, M.LOW), (up, M.MID)) for x in (0, H.L) for y in (0, H.D)]   # what the corner views must hold
+    hold = [(*q, on_edge(*q)) for q in p] + [L(f, x, y, z + H.EAVES) for f, z in ((lo, M.LOW), (up, M.MID)) for x in (0, H.L) for y in (0, H.D)]
+    hold += [L(f, x, y, z + H.BREAK) for f, z in ((lo, M.LOW), (up, M.MID)) for x in (1.5, H.L - 1.5) for y in (1.7, H.D - 1.7)]        # what the corner views must hold
     v = {f"0{i}_site_from_{n}": ("site", *shots.fit(hold, az, 30, 30), 30) for i, (n, az) in
          enumerate((("southwest", 225), ("southeast", 315), ("northeast", 45), ("northwest", 135)), 1)}
     v["05_site_from_above"] = ("site", (21.6, 18.9, 150), (21.6, 18.9, 40), ("ortho", 47))
