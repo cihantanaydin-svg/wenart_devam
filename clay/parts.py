@@ -333,6 +333,24 @@ def walking(lines, end=0.08, tread=(0.18, 0.42), least=2):
     return [i for i, l in enumerate(lines) if any(l.equals_exact(b, 2e-3) or l.reverse().equals_exact(b, 2e-3) for b in bad)]
 
 
+def bridged(lines, others, most=0.6):
+    """risers and strings that a break line interrupts: two strokes on one line whose facing ends both stand on slanting strokes -> (the missing pieces, the strokes of the break line)"""
+    out, cut = [], []; L = [np.asarray(l.coords)[[0, -1]] for l in lines if len(l.coords) == 2 and l.length > 0.05]
+    def slant(p, u):
+        for i, o in enumerate(others):
+            c = np.asarray(o.coords)[[0, -1]]; v = c[1] - c[0]; n = np.linalg.norm(v)
+            if n > 0.3 and 0.17 < abs(float(v @ u)) / n < 0.985 and o.distance(Point(p)) < 0.02: return i + 1
+    for i, a in enumerate(L):
+        u = (a[1] - a[0]) / np.linalg.norm(a[1] - a[0]); w = np.array([-u[1], u[0]])
+        for b in L[i + 1:]:
+            if np.abs((b - a[0]) @ w).max() > 0.004: continue
+            s, t = np.sort((a - a[0]) @ u), np.sort((b - a[0]) @ u); lo, hi = (s[1], t[0]) if s[1] < t[0] else (t[1], s[0])
+            if 0.003 < hi - lo < most:
+                p, q = slant(a[0] + u * lo, u), slant(a[0] + u * hi, u)
+                if p and q: out.append(LineString([a[0] + u * lo, a[0] + u * hi])); cut += [others[p - 1], others[q - 1]] if p != q else []
+    return out, cut
+
+
 def stair(sheet, area, last, layer="MERD.*", walls="DUVAR|KOLON", drop=(), extra=(), labels=(), tol=0.012, reach=0.0):
     """the treads of a drawn stair whose steps carry their numbers: the stair and wall lines round `area` close into faces, the numbers name them.
     last: number of risers (the last one is the floor above). extra: closing lines, labels: numbers the sheet forgot [(point, n)];
@@ -340,12 +358,14 @@ def stair(sheet, area, last, layer="MERD.*", walls="DUVAR|KOLON", drop=(), extra
     from .sheet import noded, closings
     x0, y0, x1, y1 = area; big = (x0 - 1.5, y0 - 1.5, x1 + 1.5, y1 + 1.5)
     es = [e for e in sheet.ents(layer=layer, kind=["line", "poly", "arc"], box=area) if e.handle not in drop and not (e.kind == "arc" or e.kind == "poly" and not e.closed and len(e.pts) != 2)]
-    own = [sheet.line(e) for e in es]; w = set(walking([l for l in own])); own = [l for i, l in enumerate(own) if i not in w]
+    own = [sheet.line(e) for e in es]; w = set(walking([l for l in own])); own = [l for i, l in enumerate(own) if i not in w]; add, cut = bridged(own, [sheet.line(e) for e in sheet.ents(kind=["line", "poly"], box=area) if len(e.pts) == 2]); own = [l for l in own if not any(l.equals_exact(c, 1e-6) or l.reverse().equals_exact(c, 1e-6) for c in cut)] + add
     ls = noded(own + [sheet.line(e) for e in sheet.ents(layer=walls, kind=["line", "poly"], box=big)] + [LineString(l) for l in extra], tol)
     fs = [f for f in polygonize(unary_union(ls + (closings(ls, reach, tol) if reach else []))) if f.area > 1e-4]
     import re
     n = [(sheet.pts(e)[0], int(e.text)) for e in sheet.ents(kind="text", box=area) if re.fullmatch(r"\d{1,2}", e.text.strip()) and int(e.text) <= last and not re.search("L[CÇ][UÜ]", e.layer)]
-    T = numbered(fs, n + list(labels), last=last); U = unary_union([t.buffer(2e-3) for t in T])
+    T = numbered(fs, n + list(labels), last=last); one = [(i + 1, j + 1) for i in range(len(T)) for j in range(i + 1, len(T)) if T[i].intersection(T[j]).area > .02]
+    if one: raise ValueError(f"{sheet.name}: the steps {one} are one piece: a riser between them is open or ends short (see reach, extra)")
+    U = unary_union([t.buffer(2e-3) for t in T])
     for f in fs:                                               # a piece of a step that carries no number is a hole in the stair: say so
         r = f - U; touch = [t for t in T if t.buffer(4e-3).intersection(f.exterior).length > .10]
         if r.area > .02 and len(touch) and f.area < .5 and 2 * f.area / f.length > .06 and any(f.equals_exact(g, 1e-6) for g in fs if g.buffer(1e-3).within(unary_union(T).convex_hull.buffer(.02))):
@@ -353,11 +373,27 @@ def stair(sheet, area, last, layer="MERD.*", walls="DUVAR|KOLON", drop=(), extra
     return T
 
 
-def flight(treads, z0, rise, waist=0.15, base=None):
+def _edge(a, b):
+    """the edge of outline a that lies against b: (end, end, direction into b)"""
+    l = a.simplify(0.002).exterior; c = np.asarray(l.coords); e = [LineString(c[i:i + 2]) for i in range(len(c) - 1)]; e = max(e, key=lambda q: q.intersection(b.buffer(0.02)).length); p, q = np.asarray(e.coords); u = (q - p) / np.linalg.norm(q - p); n = np.array([-u[1], u[0]]); m = (p + q) / 2
+    return p, q, n if b.distance(Point(m + n * 0.05)) < b.distance(Point(m - n * 0.05)) or a.contains(Point(m - n * 0.05)) else -n
+
+
+def flight(treads, z0, rise, waist=0.15, base=None, landing=0.15, above=0.0):
     """a stair from its tread outlines in climbing order with a smooth sloping underside, `waist` below the inner corners of the steps.
-    Tread k has its top at z0 + (k+1) rise. base: nothing below this level (the floor it stands on)"""
-    out = []; n = len(treads)
+    Tread k has its top at z0 + (k+1) rise. base: nothing below this level (the floor it stands on).
+    A tread much larger than the others is a landing: a level slab `landing` thick, into which the slope of the flight below runs.
+    above: thickness of the floor slab at the upper end; the slope runs on until it meets its underside"""
+    out = []; n = len(treads); mid = float(np.median([g.area for g in treads]))
+    def wedge(p, q, u, depth, top, thick):
+        L = (rise + waist - thick) * depth / rise
+        return S.M.hull_points(np.array([(*a, z) for a in (p, q) for z in (top - thick, top - rise - waist)] + [(*(a + u * L), top - thick) for a in (p, q)])) if L > 0.02 else S.EMPTY
+    if above and n > 1:
+        p, q, u = _edge(treads[-2], treads[-1]); d = treads[-1].area / np.linalg.norm(q - p); out.append(wedge(p + u * d, q + u * d, u, d, z0 + (n + 1) * rise, above))
     for k, g in enumerate(treads):
+        if landing and 0 < k < n - 1 and g.area > 2.2 * mid and 2 * g.area / g.length > 0.4:
+            top = z0 + (k + 1) * rise; p, q, u = _edge(treads[k - 1], g); m = S.prism(g, top - landing, top) + (wedge(p, q, u, treads[k - 1].area / np.linalg.norm(q - p), top, landing) ^ S.prism(g, top - 3, top))
+            out.append(m if base is None else m.trim_by_plane((0, 0, 1), base)); continue
         top = z0 + (k + 1) * rise; c = np.asarray(g.simplify(0.002).exterior.coords)[:-1]; lo = []
         for p in c:
             P = Point(p); before = k > 0 and treads[k - 1].distance(P) < 0.02; after = k < n - 1 and treads[k + 1].distance(P) < 0.02

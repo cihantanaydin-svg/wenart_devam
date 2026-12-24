@@ -231,6 +231,19 @@ def skins(world, thick=5e-4):
     return out
 
 
+def steps(world, kinds=("wall", "slab"), least=5e-4, most=0.012, tall=0.3):
+    """hairline steps in walls: upright strips a few mm wide; they show as stray lines on a plain face -> {part: [(place, width in mm, height)]}"""
+    from .world import mesh
+    out = {}
+    for p in world.parts:
+        if p.kind not in kinds: continue
+        v, f = mesh(p.solid); q = v[f]; n = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); l = np.linalg.norm(n, axis=1); d = np.ptp(q, axis=1); w = np.hypot(d[:, 0], d[:, 1])
+        for i in np.nonzero((np.abs(n[:, 2]) < 0.1 * l) & (w > least) & (w < most) & (d[:, 2] > tall))[0]:
+            k = tuple(np.round(q[i].mean(0), 1).tolist())
+            if k not in [r[0] for r in out.setdefault(p.full, [])]: out[p.full].append((k, round(float(w[i]) * 1000, 1), round(float(d[i, 2]), 2)))
+    return out
+
+
 def buried(world, reach=0.15, kinds=("glass", "door"), earth=("ground", "paving"), share=0.3):
     """windows and doors that stand against earth or another solid ground: every pane is moved `reach` to both sides and must meet air there -> [(part, place, side)]"""
     E = [p for p in world.parts if p.kind in earth and p.group == "site"]; B = [np.array(p.solid.bounding_box()) for p in E]; out = []
@@ -245,6 +258,24 @@ def buried(world, reach=0.15, kinds=("glass", "door"), earth=("ground", "paving"
             ax = int(np.argmin(d[:2])) if min(d[:2]) < 0.3 * max(d[:2]) else None; ways = [np.eye(3)[ax] * s for s in (1, -1)] if ax is not None else [np.array(w) / 2 ** .5 for w in ((1, 1, 0), (1, -1, 0), (-1, 1, 0), (-1, -1, 0))]
             bad = [w for w in ways if sum((c.translate(tuple(w * reach)) ^ e.solid).volume() for e in k) > share * v]
             if len(bad) and (ax is not None or len(bad) >= 2): out.append((p.full, tuple(np.round((b[:3] + b[3:]) / 2, 2).tolist()), [k[0].name]))
+    return out
+
+
+def flooded(world, over=0.06, least=0.4):
+    """earth inside a building: places where earth stands on a floor that has a ceiling over it (a pit or a room that nobody dug out) -> [(floor, area, place)]"""
+    from . import solid as S
+    E = [p for p in world.parts if p.group == "site" and p.kind in ("ground", "paving")]; F = [p for p in world.parts if p.group != "site" and p.kind == "slab"]; out = []
+    B = [np.array(p.solid.bounding_box()) for p in F]
+    for p, b in zip(F, B):
+        near = [e.solid for e in E if (np.array(e.solid.bounding_box())[:3] < b[3:] + over).all() and (np.array(e.solid.bounding_box())[3:] > b[:3]).all()]
+        if not near: continue
+        roof = [q.solid for q in world.parts if q.group != "site" and q.kind in ("slab", "roof") and q is not p]
+        m = S.union(near) ^ (p.solid.translate((0, 0, over)) - p.solid)
+        for c in m.decompose():
+            q = np.array(c.bounding_box()); a = c.volume() / over
+            if a < least or min(q[3:5] - q[:2]) < 0.3: continue
+            pin = S.prism(__import__("shapely").geometry.box(*(q[:2] * .5 + q[3:5] * .5 - .05), *(q[:2] * .5 + q[3:5] * .5 + .05)), q[5] + .5, q[5] + 90)
+            if any(not (r ^ pin).is_empty() for r in roof): out.append((p.full, round(a, 2), tuple(np.round((q[:3] + q[3:]) / 2, 2).tolist())))
     return out
 
 

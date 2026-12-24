@@ -25,6 +25,8 @@ def files(project):
         print("   ! skin of no thickness: %s at %s, %s m" % r)
     for r in check.buried(w)[:12]:
         print("   ! stands against earth: %s at %s (%s)" % (r[0], r[1], ", ".join(r[2])))
+    for r in check.flooded(w)[:12]:
+        print("   ! earth inside: on %s, %.1f m2 at %s" % r)
     render.save(w, f"{M.OUT}/{name}.blend", f"{M.OUT}/{name}.glb")
     print(f"  saved {name}.blend and {name}.glb")
 

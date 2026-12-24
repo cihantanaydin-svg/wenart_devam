@@ -112,7 +112,7 @@ def storey(X):
     """one floor of the tower, level 0 = floor. Slab, walls to the slab above, windows, doors, stairs, railings"""
     w = World(); add = lambda n, m, kind, why="": w.add(n, m, "tower", "x", kind, why); holes, fr, gl, sill = windows(X); D = [((X.gap(*p),) + (0,), h) for p, h in DOORS]
     ho = holes + [(g[0], 0.0, h) for g, h in D] + [(X.gap(2.52, 11.77), 0.0, 2.10)]; ho = ho + [(fg(h[0]), *h[1:]) for h in ho]; lift = X.gap(1.87, 8.65); ho.append((lift, 0.0, 2.10))
-    W = join(*X.W) - unary_union([p.buffer(.07) for p in X.flues]); add("walls and columns", P.openings(W, 0, 3 - SLAB, ho), "wall")
+    W = join(*X.W) - unary_union([p.buffer(.07) for p in X.flues]); add("walls and columns", P.openings(W, 0, 3 - SLAB, ho) + S.prism(unary_union(X.W) & box(6.9, 7.36, 7.53, 9.94), 0, 3), "wall")          # the slanted walls of the stair hall run through the floors
     wid = lambda g: max(np.ptp(np.asarray(g.exterior.coords), axis=0)); slide = X.gap(2.52, 11.77); it = lambda h: [(g[0], wid(g[0]), "") for g, k in D if k == h]
     leaf = [P.doors(it(h), 0, h, fields=((.10, .85), (.98, h - .22))) for h in (2.10, 2.20, 2.40)] + [P.doors([(slide, wid(slide), "")], 0, 2.10)]; add("doors", both(leaf), "door")
     f, t = P.casement(1.30, 0, 2.10, [("o", 1), ("o", 1)], sash=.012); f, t = P.set_in((1.88, 8.0), (1.88, 9.30), f, t, depth=.05, pane=.02); add("lift door", f + t, "door")
@@ -128,10 +128,10 @@ def stairs(X, w, F, up=True, escape=True):
     """main stair and escape stair from this floor to the next"""
     r = 3.0 / 18; st = ST[F]; y0, y1 = 8.525, 8.775
     if up:
-        w.add("main stair", P.flight(X.main, F, r, waist=.185), "tower", st, "stair"); p = [(3.80, y0), (6.25, y0), (6.25, y1), (3.80, y1)]; z = [F + .153, F + 1.514, F + 1.66, F + 3.0]
-        w.add("railing of the main stair", S.balustrade(p, z, RAIL, ends=0, wide=.04), "tower", st, "guard")
+        w.add("main stair", P.flight(X.main, F, r, waist=.185, above=HALL), "tower", st, "stair"); p = [(3.86, y0), (6.25, y0), (6.25, y1), (3.86, y1)]; z = [F + .153, F + 1.514, F + 1.66, F + 3.0]
+        w.add("railing of the main stair", S.balustrade(p, z, RAIL, ends=.04, wide=.04), "tower", st, "guard")
     if escape:
-        w.add("escape stair", P.flight(X.escape, F, r, waist=.18), "tower", st, "stair"); w.add("railing of the escape stair", S.balustrade([(8.80, 8.575), (10.85, 8.575), (10.85, 8.725), (8.80, 8.725)], [F + .15, F + 1.516, F + 1.65, F + 3.0], RAIL, ends=0, wide=.04), "tower", st, "guard")
+        w.add("escape stair", P.flight(X.escape, F, r, waist=.18, above=SLAB), "tower", st, "stair"); w.add("railing of the escape stair", S.balustrade([(8.86, 8.575), (10.85, 8.575), (10.85, 8.725), (8.86, 8.725)], [F + .15, F + 1.516, F + 1.65, F + 3.0], RAIL, ends=.04, wide=.04), "tower", st, "guard")
         w.add("parapet of the escape stair", S.prism(box(11.825, 7.60, 12.025, 9.70), F + 1.5 - HALL, F + 2.40), "tower", st, "wall", "two lines on the plan; height 90 cm over the landing as at the technical storey")
 
 
@@ -141,7 +141,7 @@ def top(X, w):
     room = box(-.10, 5.50, 2.83, 9.80); core = box(2.0, 7.15, 7.775, 10.15); lobby = box(2.63, 6.45, 4.23, 7.35); block = unary_union([room, core, lobby, box(1.75, 9.75, 2.05, 10.15)])
     full = X.out - X.lift.buffer(.001) - unary_union([X.stair, *X.air, *flues]); ring = X.full - X.full.buffer(-.20, quad_segs=10); band = unary_union([g & ring for g in X.balc]); band = band | fg(band)
     add("roof slab", S.prism(full - X.hall - band, ROOF - SLAB, ROOF) + S.prism(full & X.hall.buffer(.01), ROOF - HALL, ROOF), "slab")
-    edge, rail = balconies(X); add("corner edges", both([m.translate((0, 0, ROOF)) for m in edge]), "slab"); add("corner railings", both([m.translate((0, 0, ROOF)) for m in rail]), "guard"); add("ornament railings", both([ornament(X).translate((0, 0, ROOF))]), "guard", "the north and south facades draw them once more in front of the parapet")
+    edge, rail = balconies(X); add("corner edges", both([m.translate((0, 0, ROOF)) for m in edge]), "slab"); add("corner railings", both([m.translate((0, 0, ROOF)) for m in rail]), "guard"); add("ornament railings", both([(ornament(X) + S.prism(box(-1.951, 10.075, -1.80, 12.675), -.10, 0)).translate((0, 0, ROOF))]), "guard", "the north and south facades draw them once more in front of the parapet")
     par = (X.out - X.inner) - band - block; par = unary_union([q for q in S.polys(par) if q.area > .05]); add("parapet", S.prism(par, ROOF, ROOF + .85) + S.prism(par.buffer(.015, join_style=2) - band.buffer(.02) - block, ROOF + .85, ROOF + .90), "wall")
     fs = [f for f in s.faces(s.ents(layer="DUVAR|KOLON", kind=["line", "poly"], box=(-1, 5.3, 8, 10.95)), tol=.006, cap=.32) if 2 * f.area / f.length < .32]
     W = (join(*fs) & (block | box(1.75, 9.80, 4.3, 10.16))) - box(4.231, 5, 6.2, 7.149) - box(-1, 9.5, -.1, 9.9) | box(-.10, 5.50, .10, 9.80) | box(4.13, 6.45, 4.23, 7.20); door, mdoor, win = box(2.825, 9.95, 3.825, 10.15), box(2.63, 6.85, 2.83, 7.65), box(.86, 5.50, 1.86, 5.70)
@@ -154,7 +154,7 @@ def top(X, w):
     for y0, y1 in ((10.15, 10.75), (6.55, 7.15)):                                      # chimneys over the air shafts: 60 cm deep, slot of 10 cm under the cap (facades, section B-B); written 50 + 10
         o = box(4.23, y0, 5.83, y1); i = o.buffer(-.10, join_style=2); slot = unary_union([box(4.33, y0 - 1, 5.73, y1 + 1), box(4, y0 + .10, 6, y1 - .10)]); cap = box(4.18, y0 - (.05 if y0 < 8 else 0), 5.88, y1 + (.05 if y0 > 8 else 0)); ch.append(S.prism(o - i, ROOF, 30.75) - S.prism(slot, 30.65, 30.75) + S.prism(cap, 30.75, 30.80))
     add("chimneys", S.union(ch), "wall"); fl = unary_union([box(3.83, 10.15, 4.23, 10.35), box(4.03, 6.95, 4.23, 7.15)]); add("flues", S.prism(box(3.83, 10.15, 4.23, 10.35) - unary_union(flues), ROOF, 30.80), "wall", "drawn on the terrace plan; height as the chimneys")
-    add("guard at the stair head", S.guard([(3.80, 7.40), (3.80, 8.50)], ROOF, h=.90) , "guard", "open edge of the landing over the last flight")
+    add("guard at the stair head", S.balustrade([(3.80, 7.40), (3.80, 8.50)], ROOF, RAIL, ends=.04, wide=.04), "guard", "open edge of the landing over the last flight")
 
 
 def lift_glass(X, w):
@@ -171,7 +171,7 @@ def build(sh):
         for p in f.parts:
             w.add(p.name, p.solid.translate((0, 0, F)), "tower", ST[F], p.kind, p.inferred)
         stairs(X, w, F, True, k < 6)
-    ring = (X.out - X.inner) - unary_union([X.narrow, X.wide, fg(X.narrow), fg(X.wide), box(11.9, 7.6, 12.4, 9.7)]); w.add("lower edge of the tower", S.prism(ring, FLOORS[0] - EDGE, FLOORS[0] - SLAB), "tower", ST[FLOORS[0]], "slab")          # +6.90 on all facades
-    w.add("guard at the escape stair", S.guard([(8.80, 7.62), (8.80, 8.55)], FLOORS[-1], h=.90), "tower", ST[FLOORS[-1]], "guard", "the escape stair ends here; open edge of its last flight")
+    ring = (X.out - X.inner) - unary_union([X.narrow, X.wide, fg(X.narrow), fg(X.wide), box(11.9, 7.6, 12.4, 9.7), box(-.2, 7.70, .4, 9.60)]); w.add("lower edge of the tower", S.prism(ring, FLOORS[0] - EDGE, FLOORS[0] - SLAB), "tower", ST[FLOORS[0]], "slab")          # +6.90 on all facades
+    w.add("guard at the escape stair", S.balustrade([(8.80, 7.62), (8.80, 8.55)], FLOORS[-1], RAIL, ends=.04, wide=.04), "tower", ST[FLOORS[-1]], "guard", "the escape stair ends here; open edge of its last flight")
     top(X, w); lift_glass(X, w)
     return w, X
