@@ -371,7 +371,7 @@ def swings(sheet, parts, level, layer=".*", at=1.0, r=(.55, 1.35), kinds=("door"
     """every door leaf that swings on a plan needs a door in the model: quarter circles are leaves; at `level` + `at` a part of these kinds must fill the closed leaf (one of the two straight
     sides of the quarter circle) -> [(handle, hinge, width)] of the swings without a door. A line check does not see a forgotten door: its lines are few and look like furniture.
     view: where the sheet does not lie straight over the model (compare calls this for every plan)"""
-    from shapely.geometry import LineString, Polygon
+    from shapely.geometry import LineString, Polygon, Point
     from shapely.ops import unary_union
     z = level + at; put = (lambda c: view(np.c_[c, np.full(len(c), z)])[:, :2]) if view else (lambda c: c)
     g = [Polygon(put(c)).buffer(0) for p in parts if p.kind in kinds for bb in [p.solid.bounding_box()] if bb[2] < z < bb[5] for c in p.solid.slice(z).to_polygons() if len(c) > 2]
@@ -381,7 +381,9 @@ def swings(sheet, parts, level, layer=".*", at=1.0, r=(.55, 1.35), kinds=("door"
         if abs(np.linalg.det(k)) < 1e-9: continue
         c = np.linalg.solve(k, [m @ m - a @ a, b @ b - a @ a]); w = np.linalg.norm(a - c)
         if not r[0] <= w <= r[1] or abs(np.linalg.norm(b - a) / w - 2 ** .5) > .12: continue
-        if not any(D.intersection(l).length > .7 * l.length for l in (LineString([c, a]), LineString([c, b]))): out.append((e.handle, tuple(np.round(c, 2).tolist()), round(float(w), 2)))
+        near = D.buffer(-.12).intersection(Polygon([c, *q]).buffer(.15))                            # a leaf built half open fills neither side: one piece from the hinge outwards will do as well
+        if any(D.intersection(l).length > .7 * l.length for l in (LineString([c, a]), LineString([c, b]))) or any(n.distance(Point(c)) < .3 * w and max(np.linalg.norm(np.array(v) - c) for v in n.exterior.coords) > .7 * w for n in getattr(near, "geoms", [near]) if n.geom_type == "Polygon" and not n.is_empty): continue
+        out.append((e.handle, tuple(np.round(c, 2).tolist()), round(float(w), 2)))
     return out
 
 
