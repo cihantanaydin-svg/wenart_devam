@@ -1,0 +1,63 @@
+"""The model of a whole site: named solids in one coordinate system (metres, absolute levels)."""
+from __future__ import annotations
+import fnmatch, os
+from dataclasses import dataclass, replace
+import numpy as np
+from . import solid as S
+
+
+@dataclass
+class Part:
+    name: str           # what it is, e.g. "outer walls"
+    group: str          # building or "site"
+    storey: str         # storey name, or the kind of ground
+    solid: object
+    kind: str = ""      # wall, slab, roof, glass, stair, guard, ground, water, plant ...
+    inferred: str = ""  # why it is there when no line draws it
+
+    @property
+    def full(self):
+        return f"{self.group}/{self.storey}/{self.name}"
+
+
+class World:
+    def __init__(self):
+        self.parts: list[Part] = []
+
+    def add(self, name, solid, group="site", storey="ground", kind="", inferred=""):
+        if solid is None or solid.is_empty():
+            print(f"  ! empty part left out: {group}/{storey}/{name}")
+            return None
+        p = Part(name, group, storey, solid, kind, inferred)
+        self.parts.append(p)
+        return p
+
+    def place(self, other: "World", frame, group):
+        """a building modelled once, placed at its position, rotation, mirroring and level"""
+        for p in other.parts:
+            self.parts.append(replace(p, solid=frame.solid(p.solid), group=group))
+
+    def pick(self, group="*", storey="*", name="*", kind="*", skip=()):
+        return [p for p in self.parts if fnmatch.fnmatch(p.group, group) and fnmatch.fnmatch(p.storey, storey)
+                and fnmatch.fnmatch(p.name, name) and fnmatch.fnmatch(p.kind, kind) and p.kind not in skip]
+
+    def solid(self, parts=None):
+        return S.union([p.solid for p in (self.parts if parts is None else parts)])
+
+    def bounds(self, parts=None):
+        b = np.array([p.solid.bounding_box() for p in (self.parts if parts is None else parts)])
+        return tuple(b[:, :3].min(0)) + tuple(b[:, 3:].max(0))
+
+    def report(self):
+        import collections
+        g = collections.Counter((p.group, p.storey) for p in self.parts)
+        for k, n in g.items():
+            print(f"  {k[0]:14s} {k[1]:14s} {n} parts")
+        bad = [p.full for p in self.parts if p.solid.volume() < 1e-6]
+        if bad:
+            print("  ! parts without volume:", bad)
+
+
+def mesh(m):
+    q = m.to_mesh64()
+    return np.asarray(q.vert_properties)[:, :3].astype(float), np.asarray(q.tri_verts).astype(int)

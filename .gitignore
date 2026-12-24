@@ -1,0 +1,14 @@
+# The repository is public: client drawings and everything that shows them stay out of git.
+*.dwg
+*.dxf
+*.pkl
+*.blend
+*.blend1
+*.glb
+*.png
+*.jpg
+*.jpeg
+*.pdf
+work/
+out/
+__pycache__/
