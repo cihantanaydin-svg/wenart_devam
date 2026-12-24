@@ -254,10 +254,7 @@ def eaves(outline, house, z):
 
 def roofs(w, sh):
     main, garage = M.roofs(sh); first = FOOT["first"] | BALCONY; hole = unary_union([STAIR, VOID])
-    house = first; gfoot = FOOT["ground"]
-    slab_first = (FOOT["ground"] | TERRACE)
-    # first floor slab, over the garage with its eaves
-    w.add("first floor slab", S.prism((slab_first & (first | TERRACE | box(5.5, 0, 6.3, 6.7))) - hole, FF - .10, FF), storey=F, kind="slab")
+    w.add("first floor slab", S.prism((first | TERRACE) - hole, FF - .10, FF), storey=F, kind="slab")
     w.add("garage roof slab and eaves", eaves(garage.outline, box(-0.001, 0, 11.75, 6.7), FF) - S.prism(first | box(6.2, -3, 20, 9), 0, 9), storey=R, kind="slab")
     w.add("main roof slab and eaves", eaves(main.outline, first, RF), storey=R, kind="slab")
     for n, r, z, cut in (("main", main, RF, None), ("garage", garage, FF, S.prism(first | box(6.2, -3, 20, 9), 0, 9))):
@@ -265,6 +262,7 @@ def roofs(w, sh):
         kb = S.union([S.under_roof(kerb & f.buffer(1e-3), z, [p.shift(-M.TILES + .002)]) for f, p in r.faces])
         ring = r.outline.buffer(M.OVER + .06, join_style=2, mitre_limit=5)
         gut = gutter_ring(ring, z + .201)
+        shell = shell - S.prism(unary_union([box(*b) for b in SHAFT.values()]), 0, 12)
         if cut is not None:
             shell, kb, gut = shell - cut, kb - cut, gut - cut
         w.add(f"{n} roof", shell, storey=R, kind="roof"); w.add(f"{n} roof kerb", kb, storey=R, kind="slab"); w.add(f"{n} roof gutter", gut, storey=R, kind="roof")
@@ -282,10 +280,13 @@ def gutter_ring(ring, z, r=.10, wall=.015):
     return S.union(out)
 
 
+SHAFT = dict(main=(12.8, 5.5, 13.4, 6.2), kitchen=(11.65, 1.85, 12.25, 2.25), garage=(3.7, 1.5, 4.3, 2.1))      # chimneys on the roof plan
+
+
 def chimneys(w, main, garage):
     """shaft, two bands, a plate and a pyramid (four facades); places from the roof plan"""
-    for n, b, top, z0 in (("main", (12.8, 5.5, 13.4, 6.2), 8.80, RF), ("kitchen", (11.65, 1.85, 12.25, 2.25), 8.80, RF), ("garage", (3.7, 1.5, 4.3, 2.1), 5.325, FF)):
-        x0, y0, x1, y1 = b; g = box(*b); k = .10 if top > 6 else .075; e = lambda d: g.buffer(d, join_style=2)
+    for n, top, z0 in (("main", 8.80, RF), ("kitchen", 8.80, RF), ("garage", 5.325, FF)):
+        b = x0, y0, x1, y1 = SHAFT[n]; g = box(*b); k = .10 if top > 6 else .075; e = lambda d: g.buffer(d, join_style=2)
         z = [top, top + k, top + (.2 if top > 6 else .2), top + (.3 if top > 6 else .275)]; plate = top + (.35 if top > 6 else .325)
         m = [S.prism(g, z0, plate), S.prism(e(.05), z[0], z[1]), S.prism(e(.05), z[2], z[3]), S.prism(e(.10), plate, plate + .05)]
         c = ((x0 + x1) / 2, (y0 + y1) / 2); q = np.asarray(e(.10).exterior.coords)[:4]
@@ -314,7 +315,7 @@ def pool(w):
     shell = S.prism(o(.20), -1.75, WALK) - S.prism(p, -1.40, 1); rim = S.prism(o(.60) - o(.20), -.15, WALK) - S.prism(o(.40) - o(.20), 0, 1)
     st = [S.prism(box(6.7, 16.9, 6.95 + .25 * k, 21.9), -1.40, WALK - (k + 1) * (WALK + 1.40) / 5) for k in range(4)]
     w.add("pool shell", S.union([shell, rim] + st), storey="4 garden", kind="wall")
-    w.add("pool overflow grating", S.prism(o(.39) - o(.21), .10, WALK - .01), storey="4 garden", kind="paving")
+    w.add("pool overflow grating", S.prism(o(.39) - o(.21), .05, WALK - .04), storey="4 garden", kind="paving")
     w.add("pool water", S.prism(p, -1.40, WALK - .01) - S.union(st), storey="4 garden", kind="water")
 
 
@@ -333,7 +334,7 @@ def gazebo(w):
 def beds(w):
     """two square beds for the palms and the long flower bed: outlines on the plans, a low edge so that they can be seen"""
     q = [box(6.7, 23.7, 8.1, 25.1), box(13.3, 23.7, 14.7, 25.1), box(-.8, 9.1, 2.8, 18.5)]
-    w.add("flower beds", S.prism(unary_union([g - g.buffer(-.08, join_style=2) for g in q]), 0, .05), storey="4 garden", kind="garden", inferred="outline on the plans; the 5 cm high edge is mine")
+    w.add("flower beds", S.prism(unary_union([g - g.buffer(-.08, join_style=2) for g in q]), 0, .10), storey="4 garden", kind="garden", inferred="outline on the plans; the 10 cm high edge is mine")
 
 
 def timber(w, sh, main, garage):

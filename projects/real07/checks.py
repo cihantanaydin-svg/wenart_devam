@@ -58,7 +58,8 @@ OWN_S = dict(
 EXTRA = [("*surrounds*", "band and sill of the windows"), ("*porch columns*", "bases of the columns, on three facades"), ("*gutter", "gutter: sections and facades, not on the plans"), ("*roof", "the tiles run 17 cm past the outline of the plan (sections, facades)"),
          ("*pool overflow*", "overflow channel: section B-B"), ("*pool shell", "rim and channel: section B-B; steps: ground floor plan"), ("*chimney*", "bands, plate, cap and flashing: facades"), ("*foundation*", "foundation walls: sections"), ("*timber", "roof timber: sections"),
          ("*doors", "door leaves and panels"), ("*door frames", "door frames of the plans"), ("*window frames", "window seen behind"), ("*glass", "window seen behind"), ("*steps at the laundry*", ""), ("*roof kerb", "kerb under the rafters: sections"), ("*eaves", "eaves box"), ("*walls, columns and beams", "wall or beam seen behind the cut"),
-         ("*raised walk*", "deck"), ("*gazebo*", "gazebo"), ("*stair*", "parts of the stair seen behind the cut"), ("*slab*", "slab edge"), ("*terrace*", "arch or parapet seen behind the cut"), ("*balcony*", "arch or parapet seen behind the cut"), ("*lean-to*", "lean-to roof seen behind"), ("*flower beds", ""), ("*porch*", "porch seen behind"), ("*garage ramp", "ramp: ground floor plan")]
+         ("*raised walk*", "deck"), ("*gazebo*", "gazebo"), ("*stair*", "parts of the stair seen behind the cut"), ("*slab*", "slab edge"), ("*terrace*", "arch or parapet seen behind the cut"), ("*balcony*", "arch or parapet seen behind the cut"), ("*lean-to*", "lean-to roof seen behind"), ("*flower beds", ""), ("*porch*", "porch seen behind"), ("*garage ramp", "ramp: ground floor plan"),
+         ("*garden wall", "coping of the garden wall: wall detail"), ("site/land/*", "edge of the model, joints under the houses"), ("*drives and paths", "end of the paving at the house")]
 
 
 def world():
@@ -74,9 +75,64 @@ def hidden(sh):
                 flues=ring(bx(12.9, 5.6, 13.3, 6.1)) + ring(bx(11.75, 1.95, 12.15, 2.15)) + ring(bx(3.8, 1.6, 4.2, 2.0)) + ring(bx(12.8, 5.5, 13.4, 6.2)) + ring(bx(11.65, 1.85, 12.25, 2.25)) + ring(bx(3.7, 1.5, 4.3, 2.1)))
 
 
+SITE = [
+    (dict(layer="ARAZİ", handle=("72E18", "72E34", "72E36")), "road edge that goes on beyond the edge of the model"), (dict(layer="ARAZİ", color=2), "last half metre of the path edge, under the porch steps"),
+    (dict(layer="AĞAÇ"), "plant symbols (built from their middle points and widths)"), (dict(layer="YAKLASMA"), "setback line, a legal line"),
+    (dict(layer="OLÇÜ|ÖLÇÜ İZİ|AKS|TEXT|DEFPOINTS"), SYMB), (dict(layer="0"), "dots of the dimension lines"), (dict(layer="KİREMİT|ÇATI TARAMA"), "roof tile pattern"),
+    (dict(layer="DUVAR|DOĞRAMA|SıVA|MB|Standard", color=(3, 6), box=(-10, -40, 90, -3.6)), "small copy of the sections in a frame of their own"),
+    (dict(layer="MB", color=6), "house corners of the setting out (dimension helper)"),
+]
+
+
+def site(sh, H, cmp, png):
+    """the site plan: both villas at their places, plot, wall, drives, roads; then the written level marks"""
+    from projects.real07 import ground as Gd
+    from shapely.ops import unary_union
+    w = M.build(); fr = M.places(sh); w.parts = [p for p in w.parts if p.kind not in ("plant", "water")]; off = []; known = []
+    for n, f in fr.items():
+        for k in H:
+            known += [f.geom(l) for l in H[k]]
+        known += [f.geom(l) for l in [LineString([(5.5, 11.7), (5.5, 14.7), (16, 14.7), (16, 11.7)])]]
+        test = lambda p, f=f: (lambda q: q[:, 1].min() > 14.9 and q[:, 1].max() < 23 and 4 < q[:, 0].min() and q[:, 0].max() < 17)(f.into(p))
+        off.append((dict(layer="TERTUVAR", test=test), "pool and deck edge stand 10 cm nearer to the house here than on the ground floor plan, where 2.20 m is written"))
+    plot = Gd.plot_of(sh["site"]); gaps = unary_union([Gd.strip_gap(sh["site"], g[n], f) for g in (Gd.DRIVE, Gd.PATH) for n, f in fr.items()])
+    known += [LineString(plot.exterior.coords), plot.buffer(-Gd.WALL, join_style=2).exterior.difference(gaps)]            # both faces of the garden wall, under its coping
+    cmp("site plan", sh["site"], w.parts, C.View.plan(80), (-12, -13, 88, 66), off + SITE, known=known, joints=True, out=png("site_plan"))
+    lv = levels(w, sh)
+    print("  level marks:", sum(o for *_, o in lv), "of", len(lv), "agree within 4 cm"); [print("   level", *l[:-1], "<<<") for l in lv if not l[-1]]
+
+
+def levels(w, sh):
+    """every written level against the model: on plans the surface at the middle of the mark, on sections and facades the pointed line
+    must lie on an edge of the model"""
+    out = []; sym = lambda s, p: min(((s.pts(e).min(0) + s.pts(e).max(0)) / 2 for e in s.ents(layer="TEXT", kind="circle")), key=lambda q: np.hypot(*(q - p)), default=None)
+    fr = M.places(sh); v = M.villa(sh); from clay.world import World
+    vw = World(); vw.parts = [p for p in v.parts if p.kind != "water"]; cutw = {}
+    for k in ("site", "ground", "first", "roof"):
+        s = sh[k]
+        for e in s.ents(kind="text"):
+            m = re.fullmatch(r"[+±\-]\d+[.,]\d\d", e.text)
+            if not m:
+                continue
+            want = float(e.text.replace("±", "").replace(",", ".")); c = sym(s, s.pts(e)[0])
+            if c is None or np.hypot(*(c - s.pts(e)[0])) > (4 if k == "site" else 1.6):
+                continue
+            if k in ("ground", "first") and k not in cutw:
+                from clay import shots
+                cutw[k] = shots.cut(vw, (0, 0, 2.25 if k == "ground" else 5.25), (0, 0, 1))
+            W = w if k == "site" else cutw.get(k, vw)
+            zs = [C.height(W, *(c + r * np.array([np.cos(t), np.sin(t)])), skip=("plant", "guard", "door")) for r in ((0, .3) if k != "site" else (0, .5, 1.0, 1.5, 2.0, 2.4)) for t in np.arange(0, 6.28, .8)] + ([0.0] if k == "ground" else [])      # outside the villa's own parts lies the garden, +-0.00
+            z = min((z for z in zs if z is not None), key=lambda z: abs(z - want), default=None); out.append((k, e.text, None if z is None else round(z, 2), tuple(np.round(c, 1).tolist()), z is not None and abs(z - want) <= .04))
+    for k, u in dict(south=(-1, 0, 0), north=(1, 0, 0), west=(0, -1, 0), east=(0, 1, 0)).items():
+        s = sh[k]; P, *_ = C.edges(vw.parts, C.View(u, (0, 0, 1))); Z = np.unique(P[:, 1].round(3))
+        for t in sorted({e.text for e in s.ents(kind="text") if re.fullmatch(r"[+±\-]\d+[.,]\d\d", e.text)}):
+            want = float(t.replace("±", "")); d = float(np.abs(Z - want).min()); out.append((k, t, round(float(Z[np.abs(Z - want).argmin()]), 2), "", d <= .04))
+    return out
+
+
 def run(only=None, out=None):
     out = out or M.OUT; os.makedirs(out + "/overlays", exist_ok=True); d, sh, w = world(); R = []; H = hidden(sh)
-    png = lambda n: f"{out}/overlays/{n}.png"; want = lambda k: only in (None, k); cmp = lambda *a, **k: R.append(C.compare(*a, EXTRA, joints=False, **k))
+    png = lambda n: f"{out}/overlays/{n}.png"; want = lambda k: only in (None, k); cmp = lambda *a, **k: R.append(C.compare(*a, EXTRA, **{"joints": False, **k}))
     U = dict(south=(-1, 0, 0), north=(1, 0, 0), west=(0, -1, 0), east=(0, 1, 0)); Z = (0, 0, 1); B = (-1.4, -3.3, 17.4, 25.4)
     ten = lambda what: f"{what} stand 10 cm nearer to the house here than on the ground floor plan, where 2.20 m is written"
     if want("ground"):
@@ -92,6 +148,8 @@ def run(only=None, out=None):
     for k, b in (("south", (-17.5, -.3, 2.2, 9.8)), ("north", (-3, -.3, 17.6, 9.8)), ("west", (-25.6, -.3, 3.4, 9.8)), ("east", (-3.4, -.3, 25.6, 9.8))):
         if want(k):
             cmp(f"{k} facade", sh[k], w.parts, C.View(U[k], Z), b, OWN[k] + FACADE, out=png(f"{k}_facade"))
+    if want("site"):
+        site(sh, H, cmp, png)
     if want("aa"):
         cmp("section A-A", sh["aa"], w.parts, C.View((1, 0, 0), Z, near=-M.CUT_AA), (-1.6, -.6, 17.6, 9.8), OWN_S["aa"] + SECTION, out=png("section_AA"))
     if want("bb"):

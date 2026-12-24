@@ -87,7 +87,7 @@ def block_model():
           *[S.prism(box(x, y, x + .3, y + .3), 0, 2.6) for x in (-.3, 3.4) for y in (20.6, 24.3)]]))
     v.add("portico", S.prism(box(8.6, -2.5, 12.2, 0), 3.4, 3.55) + S.prism(box(9, -2.1, 9.3, -1.8) | box(11.5, -2.1, 11.8, -1.8), 0, 3.5))
     v.add("entrance steps", S.prism(box(8.6, -2.5, 12.2, 0), 0, .5))
-    plot = s.poly(*[]) if False else Polygon(plot_ring(s))
+    plot = Polygon(plot_ring(s))
     earth = S.prism(plot.buffer(12), -2.2, 0)
     for n, f in places(sh).items():
         w.place(v, f, n); q = f.geom(box(6.7, 16.8, 14.7, 21.8)); deck = f.geom(box(4.2, 7.5, 16.8, 22.6) | box(-.8, -.8, 8.6, 7.5) | box(12, .9, 16.8, 8))
@@ -106,5 +106,26 @@ def plot_ring(s):
     return np.asarray(r[0].exterior.coords)
 
 
+_V = {}
+
+
+def villa(sh):
+    """the villa in its own frame, built once"""
+    if "v" not in _V:
+        from projects.real07 import villa as V
+        _V["v"] = V.build(sh)
+    return _V["v"]
+
+
+def build():
+    """the whole site: the villa modelled once, placed twice, on the flat plot"""
+    from projects.real07 import ground
+    d, sh = load(); w = World(); fr = places(sh)
+    ground.build(w, sh, fr)
+    for n, f in fr.items():
+        w.place(villa(sh), f, n)
+    return w
+
+
 if __name__ == "__main__":
-    d, sh = load(); places(sh, True)
+    places(load()[1], True); w = build(); w.report(); print([round(float(v), 2) for v in w.bounds()])
