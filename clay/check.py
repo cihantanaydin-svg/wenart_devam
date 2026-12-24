@@ -146,7 +146,8 @@ def compare(name, sheet, parts, view, box, rules=(), extra=(), known=(), kinds=N
     railing): seen on its own, compared like the rest.
     moved: [(box, function, reason)] things that two sheets draw at slightly different places: the lines in the box are carried by the function (the same
     that the model used) and then compared, so only the place is excused, never the shape. A leftover shorter than `bit` metres per drawn line is ignored.
-    hard: layers of walls, columns and concrete. A line there that is only excused is counted on its own and drawn violet: look at every one of them. Returns a report dict"""
+    hard: layers of walls, columns and concrete. A line there that is only excused is counted on its own and drawn violet: look at every one of them.
+    A sheet without such layers is judged on the layers most of whose lines were built. Returns a report dict"""
     import collections, fnmatch
     from . import look
     from shapely.geometry import LineString
@@ -167,11 +168,17 @@ def compare(name, sheet, parts, view, box, rules=(), extra=(), known=(), kinds=N
     miss = np.bincount(do, ~ok, len(es)) * 0.02
     why = [reason(e, sheet, rules) if miss[k] > 0 else None for k, e in enumerate(es)]
     un, lo = collections.defaultdict(lambda: [0, 0.0, []]), collections.defaultdict(lambda: [0, 0.0]); soft = collections.Counter()
+    by = collections.defaultdict(lambda: [0, 0])                             # layer -> points, points in the model
+    for e, n, m in zip(es, np.bincount(do, minlength=len(es)), np.bincount(do, ok, len(es))):
+        if e.kind not in ("hatch", "text", "point"): by[e.layer][0] += n; by[e.layer][1] += m
+    lead = {y for y in by if re.fullmatch(hard, y)}; told = ""
+    if sum(by[y][0] for y in lead) < 0.05 * len(dp):                         # the sheet has no layer of walls (one layer for everything): the layers most of whose lines were built take its place
+        lead |= {y for y, (n, m) in by.items() if n > 0.05 * len(dp) and m > 0.5 * n}; told = " (no wall layer here, counted on: " + (", ".join(sorted(lead)) or "nothing, give hard=") + ")"
     spots = []; state = np.where(ok, 0, 1)                                    # 0 in the model, 1 left out with a reason or a bit, 2 unexplained, 3 wall or concrete, only excused
     for k, e in enumerate(es):
         if why[k]:
             lo[why[k]][0] += 1; lo[why[k]][1] += miss[k]
-            if miss[k] > bit and e.kind not in ("hatch", "text", "point") and re.fullmatch(hard, e.layer): soft[why[k]] += miss[k]; state[(do == k) & ~ok] = 3
+            if miss[k] > bit and e.kind not in ("hatch", "text", "point") and e.layer in lead: soft[why[k]] += miss[k]; state[(do == k) & ~ok] = 3
         elif miss[k] > bit:
             u = un[(e.layer, e.path[0] if e.path else "", e.color)]; u[0] += 1; u[1] += miss[k]; u[2].append((e.handle, round(float(miss[k]), 2), tuple(dp[(do == k) & ~ok].mean(0).round(2).tolist())))
             state[(do == k) & ~ok] = 2; q = dp[(do == k) & ~ok]; spots.append((round(float(miss[k]), 2), e.layer, e.handle, *np.round(np.r_[q.min(0), q.max(0)], 2).tolist()))
@@ -192,7 +199,7 @@ def compare(name, sheet, parts, view, box, rules=(), extra=(), known=(), kinds=N
         print(f"== {name}: drawn lines {tot:.0f} m, in the model {rep['in_model_m']} m, unexplained {rep['unexplained_m']:.1f} m")
         for k, v in sorted(rep["unexplained"].items(), key=lambda t: -t[1][1])[:14]:
             print("   ? drawn, not in the model:", k, v)
-        if soft: print(f"   % walls and concrete not in the model, only excused: {sum(soft.values()):.1f} m (violet): " + "; ".join(f"{m:.1f} m {t[:90]}" for t, m in soft.most_common(6)))
+        if soft: print(f"   % walls and concrete not in the model, only excused: {sum(soft.values()):.1f} m (violet){told}: " + "; ".join(f"{m:.1f} m {t[:90]}" for t, m in soft.most_common(6)))
         for x in sorted({x for x, _ in shift}):
             print(f"   ~ compared after moving: {x} ({sum(m for y, m in shift if y == x):.1f} m fit)")
         for k, v in rep["left_out"].items():
