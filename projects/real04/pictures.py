@@ -4,8 +4,6 @@ import numpy as np
 from projects.real04 import model as M, house as H
 from clay import shots
 
-B = (0, 0, 38, 43, 37.5, 53)                                   # what the corner views look at
-F = {k: None for k in ("lower block", "upper block")}
 
 
 def views():
@@ -13,8 +11,10 @@ def views():
     lo, up = f["lower block"], f["upper block"]
     L = lambda fr, x, y, z: (*fr.out([(x, y)])[0], z)          # a point in a block's own frame, absolute level
     c = H.L / 2
-    v = {f"0{i}_site_from_{n}": ("site", *shots.corner(B, az, 30, 1.32, 34)[:2], 34) for i, (n, az) in
-         enumerate((("southwest", 225), ("southeast", 135), ("northeast", 45), ("northwest", 315)), 1)}
+    p = [tuple(q) for q in site.pts("2F894")[:4]]; ring, on_edge, land = M.edge_levels(site)
+    hold = [(*q, on_edge(*q)) for q in p] + [L(f, x, y, z + H.EAVES) for f, z in ((lo, M.LOW), (up, M.MID)) for x in (0, H.L) for y in (0, H.D)]   # what the corner views must hold
+    v = {f"0{i}_site_from_{n}": ("site", *shots.fit(hold, az, 30, 30), 30) for i, (n, az) in
+         enumerate((("southwest", 225), ("southeast", 315), ("northeast", 45), ("northwest", 135)), 1)}
     v["05_site_from_above"] = ("site", (21.6, 18.9, 150), (21.6, 18.9, 40), ("ortho", 47))
     v["06_garden_front_lower_block"] = ("site", L(lo, c, -15, 42.6), L(lo, c, 0, 44.2), 58)
     v["07_garden_front_upper_block_lower_block_hidden"] = ("no lower", L(up, c, -16, 44.7), L(up, c, 0, 47.0), 58)
@@ -33,6 +33,12 @@ def views():
     v["21_ground_floor"] = ("f1", (c, -4.5, 23.5), (c, 5.6, 3), 46)
     v["22_attic"] = ("f2", (c, -4.5, 26.6), (c, 5.6, 6), 46)
     v["23_roof"] = ("f3", (c, -4.5, 29.8), (c, 5.6, 8), 46)
+    for i, n in enumerate(("basement", "ground_floor", "attic", "roof")):                  # straight from above, to lay beside the plan sheets
+        v[f"3{i}_{n}_straight_from_above"] = (f"f{i}", (c, 6, 60), (c, 6, 0), ("ortho", 18.5))
+    v["34_section_straight"] = ("h_cut", (c, -30, 4.6), (c, 6, 4.6), ("ortho", 19))
+    v["35_garden_front_straight"] = ("f3", (c, -30, 4.6), (c, 6, 4.6), ("ortho", 19))
+    v["36_entrance_front_straight"] = ("f3", (c, 40, 4.6), (c, 6, 4.6), ("ortho", 19))
+    v["37_pool_side_straight"] = ("f3", (45, 6, 4.6), (c, 6, 4.6), ("ortho", 19))
     return v, lo
 
 
@@ -40,6 +46,8 @@ def world(kind, lo):
     if kind.startswith("f"):
         h = H.build(M.load()[0]); z = (1.40, H.GF + 1.40, H.AF + 1.30, 99)[int(kind[1])]
         return shots.cut(h, (0, 0, z), (0, 0, 1))
+    if kind == "h_cut":
+        return shots.cut(H.build(M.load()[0]), (0, 5.98, 0), (0, -1, 0))
     w = M.build()
     n = lo.out([(0, 1)])[0] - lo.out([(0, 0)])[0]; e = lo.out([(1, 0)])[0] - lo.out([(0, 0)])[0]
     skip = ("water",)                                          # basins stay empty so that the pools read as pools

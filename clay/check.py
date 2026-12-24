@@ -8,6 +8,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 from . import solid as S
 from .world import mesh
+from .rays import Rays
 
 
 class View:
@@ -45,7 +46,7 @@ def edges(parts, view, step=0.03, angle=12.0, delta=0.004, eps=0.006):
         V.append(t.vertices); F.append(t.faces + n); n += len(t.vertices)
     if not E:
         return np.zeros((0, 2)), np.zeros(0, int), np.zeros(0, int), []
-    me = trimesh.Trimesh(np.vstack(V), np.vstack(F), process=False)
+    me = Rays(np.vstack(V), np.vstack(F))
     P, own, seg = [], [], []; D = []
     for j, (a, b, k) in enumerate(E):
         L = np.linalg.norm((b - a)[:2])
@@ -57,14 +58,11 @@ def edges(parts, view, step=0.03, angle=12.0, delta=0.004, eps=0.006):
     P = np.vstack(P); own, seg, D = np.array(own), np.array(seg), np.array(D)
     if view.far is not None:
         i = P[:, 2] > view.far; P, own, seg, D = P[i], own[i], seg[i], D[i]
-    vis = np.zeros(len(P), bool); top = me.vertices[:, 2].max() + 1
+    vis = np.zeros(len(P), bool); top = me.V[:, 2].max() + 1
     for s in (1, -1):
         o = np.c_[P[:, :2] + s * delta * D, np.full(len(P), top)]
         d = np.repeat([[0.0, 0.0, -1.0]], len(P), 0)
-        tri = me.ray.intersects_first(o, d); z = np.full(len(P), -1e9); h = tri >= 0
-        nrm = me.face_normals[tri[h]]; p0 = me.triangles[tri[h]][:, 0]
-        nz = np.where(np.abs(nrm[:, 2]) < 1e-9, 1e-9, nrm[:, 2])
-        z[h] = p0[:, 2] - ((o[h, :2] - p0[:, :2]) * nrm[:, :2]).sum(1) / nz
+        z = top - me.hit(o, d)[1]
         vis |= z <= P[:, 2] + eps
     return P[vis, :2], own[vis], seg[vis], [(a[:2], b[:2], k) for a, b, k in E]
 
@@ -195,12 +193,11 @@ def compare(name, sheet, parts, view, box, rules=(), extra=(), known=(), kinds=N
 
 def height(world, x, y, zmax=1000.0, skip=("plant", "guard", "water", "garden")):
     """the top of the model at a point"""
-    import trimesh
     if not hasattr(world, "_top"):
         ms = [mesh(p.solid) for p in world.parts if p.kind not in skip]
         n, V, F = 0, [], []
         for v, f in ms:
             V.append(v); F.append(f + n); n += len(v)
-        world._top = trimesh.Trimesh(np.vstack(V), np.vstack(F), process=False)
-    z = world._top.ray.intersects_location([[x, y, zmax]], [[0, 0, -1.0]])[0]
-    return float(z[:, 2].max()) if len(z) else None
+        world._top = Rays(np.vstack(V), np.vstack(F))
+    f, z = world._top.hit(np.array([[x, y, zmax]], float), np.array([[0, 0, -1.0]]))
+    return float(zmax - z[0]) if f[0] >= 0 else None

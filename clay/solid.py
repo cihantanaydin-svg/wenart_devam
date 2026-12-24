@@ -98,18 +98,20 @@ def tin(area, zf, z_base, step=None):
     return union([surface_prism([t], z_base) for t in ts]) if step else surface_prism(ts, z_base)
 
 
-def ribbon(area, zf, z_base, direction, breaks, step=1.0):
+def ribbon(area, zf, z_base, direction, breaks, step=1.0, lane=1.3):
     """like tin, for a long sloping strip (drive, ramp): cut across its direction, also at every change of slope, so that the
-    creases run across the strip. direction: (point, unit vector); breaks: distances along it where the slope changes"""
+    creases run across the strip; and into lanes, so that a twisted surface has no long diagonal fold. direction: (point, unit vector); breaks: distances along it where the slope changes"""
     o, u = np.asarray(direction[0], float), np.asarray(direction[1], float); n = np.array([-u[1], u[0]])
     P = np.vstack([np.asarray(p.exterior.coords) for p in polys(area)]); s = (P - o) @ u
     ks = sorted({round(float(v), 4) for v in [*np.arange(s.min(), s.max(), step), *breaks, s.min() - 1, s.max() + 1]})
     ks = [k for i, k in enumerate(ks) if i == 0 or k - ks[i - 1] > 0.05 or k in {round(float(b), 4) for b in breaks}]
+    t = (P - o) @ n; m = max(1, round((t.max() - t.min()) / lane)); ts = np.linspace(t.min(), t.max(), m + 1); ts[0] -= 1; ts[-1] += 1
     out = []
     for a, b in zip(ks[:-1], ks[1:]):
-        cell = Polygon([o + u * a - n * 200, o + u * b - n * 200, o + u * b + n * 200, o + u * a + n * 200])
-        for q in polys(area.intersection(cell)):
-            out.append(tin(q, zf, z_base))
+        for c, d in zip(ts[:-1], ts[1:]):
+            cell = Polygon([o + u * a + n * c, o + u * b + n * c, o + u * b + n * d, o + u * a + n * d])
+            for q in polys(area.intersection(cell)):
+                out.append(tin(q, zf, z_base))
     return union(out)
 
 

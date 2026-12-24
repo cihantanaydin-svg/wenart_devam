@@ -14,6 +14,7 @@ OUT = os.environ.get("CLAY_OUT", "/home/user/work") + "/real04"
 
 # ---- levels, absolute metres (see understanding.md)
 LOW, MID, TOP = 40.00, 43.00, 46.00          # the three platforms: finished level marks on the site plan
+POOLS = ("2F8D0", "2F8CD", "2FA20", "2F88D")
 BASE = 34.0                                  # underside of the modelled earth
 
 
@@ -91,7 +92,7 @@ def drive_level(a, on_edge):
     u = (e - w) / np.linalg.norm(e - w)
     s = lambda p: float(np.dot(np.asarray(p) - w, u))
     inner = ([0, s(m1), s(court), s(e), 100], [LOW, MID, MID, TOP, TOP])
-    n = np.array([-u[1], u[0]])
+    n = np.array([-u[1], u[0]]); ease = np.linspace(-1, 1, 9)  # the change of slope is rounded over 2 m, as any drive is built
 
     def z(x, y):
         p = np.array([x, y]); t = float(np.dot(w - p, n))      # distance outwards from the wall line
@@ -99,7 +100,7 @@ def drive_level(a, on_edge):
         L = 5.05                                               # the strip is about 5 m wide
         o = p - n * (L - t)
         k = min(max(t / L, 0), 1)
-        return (1 - k) * float(np.interp(s(p), *inner)) + k * on_edge(*o)
+        return (1 - k) * float(np.mean(np.interp(s(p) + ease, *inner))) + k * on_edge(*o)
     z.direction, z.breaks = (w, u), [0, s(m1), s(court), s(e), s(np.array([22.3, 1.7]))]
     return z
 
@@ -119,7 +120,7 @@ def block_model():
               (((-.5, 0), (-.5, 1)), ((L + .5, 0), (L + .5, 1)), ((0, -.5), (1, -.5)), ((0, 12.5), (1, 12.5)))]
         top = [Plane.from_edge((1.5, 0), (1.5, 1), 8.35, 1.4386 / 6.086, (L / 2, 6)), Plane.from_edge((L - 1.5, 0), (L - 1.5, 1), 8.35, 1.4386 / 6.086, (L / 2, 6))]
         w.add("roof", f.solid(S.under_roof(eave, 6.0, pl + top)), n, "mass")
-    for h in ("2F8D0", "2F8CD", "2FA20", "2F88D"):
+    for h in POOLS:
         lv = LOW if h in ("2F8D0", "2F8CD") else MID
         for p in w.parts:
             if p.group == "site":
