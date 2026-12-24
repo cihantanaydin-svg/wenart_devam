@@ -12,3 +12,4 @@
 work/
 out/
 __pycache__/
+.claude/worktrees/
