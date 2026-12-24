@@ -22,7 +22,7 @@ def build(w, site, footprints):
     xy = lambda *p: g.out(np.asarray(p, float).reshape(-1, 2) * [1, -1])
     strip = lambda s0, t0, s1, t1: Polygon(xy((s0, t0), (s1, t0), (s1, t1), (s0, t1)))
     drive = M.drive_level(a, on_edge)
-    foot = unary_union(footprints).buffer(0.002, join_style=2)
+    foot = unary_union(footprints).buffer(0.004, join_style=2).buffer(-0.004, join_style=2)
     F1, F2 = 14.909, 33.482                                    # entrance fronts of both blocks on the grid (villa outlines)
 
     # ---------------------------------------------------------------- drawn surfaces
@@ -59,7 +59,7 @@ def build(w, site, footprints):
     for n, area, lv in (("earth and lawn 40.00", a["low"], LOW), ("earth and lawn 43.00", a["mid"], MID), ("earth 46.00", a["top"], TOP)):
         m = S.union([S.prism(area - foot - pool - solidwalls, BASE, lv - 0.03), S.prism(area & foot, BASE, lv - 0.15), S.prism((area & pool) - foot, BASE, lv - 1.40)])
         w.add(n, m, storey="earth", kind="ground")
-    w.add("drive and parking along the road 40-46", S.tin(a["drive"], drive, BASE, step=1.0), storey="paving", kind="ground")
+    w.add("drive and parking along the road 40-46", S.ribbon(a["drive"], drive, BASE, drive.direction, drive.breaks), storey="paving", kind="ground")
 
     # ---------------------------------------------------------------- paving, each drawn surface on its own
     keep = plot - foot - pool - solidwalls

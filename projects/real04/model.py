@@ -100,6 +100,7 @@ def drive_level(a, on_edge):
         o = p - n * (L - t)
         k = min(max(t / L, 0), 1)
         return (1 - k) * float(np.interp(s(p), *inner)) + k * on_edge(*o)
+    z.direction, z.breaks = (w, u), [0, s(m1), s(court), s(e), s(np.array([22.3, 1.7]))]
     return z
 
 
@@ -108,7 +109,8 @@ def block_model():
     d, site = load(); w = World(); a = site_areas(site); ring, on_edge, land = edge_levels(site)
     for n, lv in (("low", LOW), ("mid", MID), ("top", TOP)):
         w.add(f"platform {lv:.2f}", S.prism(a[n], BASE, lv), kind="ground")
-    w.add("drive", S.tin(a["drive"], drive_level(a, on_edge), BASE, step=1.0), kind="ground")
+    z = drive_level(a, on_edge)
+    w.add("drive", S.ribbon(a["drive"], z, BASE, z.direction, z.breaks), kind="ground")
     for n, f in blocks(site).items():
         L = 15.172
         w.add("basement and ground floor", f.solid(S.prism(box(0, 0, L, 12), -0.15, 6.0)), n, "mass")

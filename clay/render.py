@@ -138,7 +138,7 @@ def _lines(sc, out, size):
         return tri, D
     tri, D = cast(d)
     # a ray can slip through the joint of two triangles: a second one, a hair beside it, closes these holes
-    hair = 0.04 / W * (2 * math.tan(c.angle / 2) if c.type != "ORTHO" else 0.001)
+    hair = 0.25 / W * (2 * math.tan(c.angle / 2) if c.type != "ORTHO" else 0.001)
     tri2, D2 = cast(d + hair * (R[:, 0] + 0.7 * R[:, 1]))
     m = D2 < D - 0.01; tri = np.where(m, tri2, tri); D = np.where(m, D2, D)
     I = np.concatenate(I); K = np.where(tri >= 0, I[np.maximum(tri, 0)], -1).reshape(H, W)      # which part a pixel shows

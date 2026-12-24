@@ -17,18 +17,18 @@ def views():
          enumerate((("southwest", 225), ("southeast", 135), ("northeast", 45), ("northwest", 315)), 1)}
     v["05_site_from_above"] = ("site", (21.6, 18.9, 150), (21.6, 18.9, 40), ("ortho", 47))
     v["06_garden_front_lower_block"] = ("site", L(lo, c, -15, 42.6), L(lo, c, 0, 44.2), 58)
-    v["07_garden_front_upper_block"] = ("site", L(up, c + 1.5, -9.2, 44.7), L(up, c, 0, 46.6), 84)
-    v["08_entrance_front_lower_block"] = ("site", L(lo, c - 1.0, 22.5, 44.7), L(lo, c, 12, 45.4), 82)
+    v["07_garden_front_upper_block_lower_block_hidden"] = ("no lower", L(up, c, -16, 44.7), L(up, c, 0, 47.0), 58)
+    v["08_entrance_front_lower_block_upper_block_hidden"] = ("no upper", L(lo, c, 28, 44.7), L(lo, c, 12, 46.0), 58)
     v["09_entrance_front_upper_block"] = ("site", L(up, c, 27, 47.6), L(up, c, 12, 49.0), 62)
-    v["10_street_front"] = ("site", (27.0, -13.0, 44.8), (21.8, 8.0, 45.6), 78)
+    v["10_street_front"] = ("site", (23.5, -9.0, 45.0), (21.8, 8.0, 47.2), 88)
     v["11_from_the_site_entrance"] = ("site", (45.5, 1.5, 48.2), (28.0, 14.0, 46.0), 66)
     v["12_garden_stairs_north_side"] = ("site", (6.0, 47.0, 45.5), (18.5, 28.0, 43.0), 66)
     v["13_court_and_pergola"] = ("site", (22.6, 11.6, 44.7), (15.6, 30.0, 43.9), 70)
-    v["14_pool_and_deck"] = ("site", L(lo, 17.9, 13.6, 45.6), L(lo, 15.4, 2.0, 41.6), 78)
+    v["14_pool_and_deck"] = ("site", L(lo, 19.6, -7.0, 44.6), L(lo, 16.2, 6.5, 41.4), 60)
     v["15_attic_terrace"] = ("site", L(lo, 21.5, 15.5, 51.0), L(lo, 13.6, 7.5, 47.0), 42)
     n1 = lo.out([(0, 6.0), (0, 5.0)]); n = n1[0] - n1[1]
     v["16_cut_as_the_section_sheet"] = ("cut_a", L(lo, c, -17, 45.5), L(lo, c, 6, 44.4), 52)
-    v["17_cut_along_the_slope"] = ("cut_b", L(lo, 40, 19.5, 50.0), L(lo, 3.6, 19.5, 44.4), 56)
+    v["17_cut_along_the_slope"] = ("cut_b", L(lo, 42, 16.5, 49.0), L(lo, 6.2, 16.5, 44.8), 56)
     v["20_basement"] = ("f0", (c, -4.5, 20.5), (c, 5.6, 0), 46)
     v["21_ground_floor"] = ("f1", (c, -4.5, 23.5), (c, 5.6, 3), 46)
     v["22_attic"] = ("f2", (c, -4.5, 26.6), (c, 5.6, 6), 46)
@@ -47,6 +47,8 @@ def world(kind, lo):
         return shots.cut(w, (*lo.out([(0, 5.98)])[0], 0), (*(-n), 0), skip)
     if kind == "cut_b":                                        # along the slope through one villa of each block
         return shots.cut(w, (*lo.out([(6.2, 0)])[0], 0), (*e, 0), skip)
+    if kind.startswith("no "):                                 # the blocks stand 6.6 m apart: the other one is taken away for a front view
+        w.parts = [p for p in w.parts if not p.group.startswith(kind[3:])]
     w.parts = [p for p in w.parts if p.kind not in skip]
     return w
 

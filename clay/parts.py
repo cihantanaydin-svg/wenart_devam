@@ -1,6 +1,7 @@
 """Building parts made from drawn lines: windows, doors, stairs. Metres."""
 from __future__ import annotations
 import numpy as np
+import shapely
 from shapely.geometry import Polygon, LineString, Point, box
 from shapely.ops import unary_union, polygonize
 from . import solid as S
@@ -137,7 +138,8 @@ def openings(walls, z0, z1, holes):
     """walls raised from z0 to z1 with openings. holes: [(outline, sill, head)] in absolute heights;
     an outline that lies in a drawn gap gets its lintel (and sill) closed by the wall"""
     g = unary_union([*S.polys(walls)] + [h[0].buffer(0.001, join_style=2) for h in holes])
-    g = g.buffer(0.013, join_style=2).buffer(-0.013, join_style=2)          # hairline slits between wall and column lines
+    g = g.buffer(0.013, join_style=2).buffer(-0.013, join_style=2).simplify(0.003)   # hairline slits and steps between wall and column lines
+    g = shapely.set_precision(g, 0.004)
     return S.cut(S.prism(g, z0, z1), *[S.prism(h[0].buffer(0.002, join_style=2), h[1], h[2]) for h in holes])
 
 
