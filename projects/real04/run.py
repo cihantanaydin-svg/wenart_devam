@@ -11,13 +11,15 @@ def together(jobs):
     bad = 0
     for j, p in live:
         t = p.communicate()[0]; bad += p.returncode != 0
-        print("\n".join(l for l in t.splitlines() if l.startswith(("==", "   ?", "   level", "   +", "Trace", "  saved")) or p.returncode), flush=True)
+        print("\n".join(l for l in t.splitlines() if l.startswith(("==", "   ?", "   level", "   +", "   shared", "Trace", "  saved")) or p.returncode), flush=True)
     return bad
 
 
 def files():
-    from clay import render
+    from clay import render, check
     w = M.build(); w.report()
+    for r in check.shared(w)[:6]:
+        print("   shared space %.2f m3: %s | %s" % r)
     render.save(w, M.OUT + "/real04.blend", M.OUT + "/real04.glb")
     print("  saved real04.blend and real04.glb")
 

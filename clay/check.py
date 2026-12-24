@@ -192,6 +192,18 @@ def compare(name, sheet, parts, view, box, rules=(), extra=(), known=(), kinds=N
     return rep
 
 
+def shared(world, least=2e-3, skip=("plant", "glass", "water")):
+    """parts that take up the same space, largest first: where their faces lie in one plane the render flickers or smears"""
+    P = [p for p in world.parts if p.kind not in skip]; B = [np.array(p.solid.bounding_box()) for p in P]; out = []
+    for i, a in enumerate(P):
+        for j in range(i + 1, len(P)):
+            if (B[i][:3] < B[j][3:]).all() and (B[j][:3] < B[i][3:]).all():
+                v = (a.solid ^ P[j].solid).volume()
+                if v > least:
+                    out.append((v, a.full, P[j].full))
+    return sorted(out, reverse=True)
+
+
 def height(world, x, y, zmax=1000.0, skip=("plant", "guard", "water", "garden")):
     """the top of the model at a point"""
     if not hasattr(world, "_top"):

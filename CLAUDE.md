@@ -34,7 +34,7 @@ land in the work folder (`OUT` in `model.py`). `./setup.sh` installs the tools o
 - Text has `\U+0130` codes; some entities are broken: load one by one and print how many were skipped.
 - Wall lines stop 1 to 50 cm short of each other: close them and print each closing. A door can sit on a wall that was never cut.
 - Columns a few mm off the wall face give hairline steps: outlines are joined, simplified and snapped before they are raised.
-- Faces that share a plane flicker in the render: cut one solid out of the other. Long sloping strips: cut across the slope (`ribbon`).
+- Faces that share a plane flicker in the render: cut one solid out of the other (`check.shared` lists such parts). Long sloping strips: cut across the slope (`ribbon`).
 - Level marks may stand on the top of one slab and on the underside of another: measure from slab top to slab top.
 - Old schemes stay in the file next to the final one: choose by title, frame and fit to the site outline (cm).
 - Rendering: light at half size, edge lines by rays at double size. The embree default lets rays slip between triangles: use `clay/rays.py`.

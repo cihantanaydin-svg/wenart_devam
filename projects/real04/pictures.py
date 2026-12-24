@@ -50,7 +50,7 @@ def world(kind, lo):
         return shots.cut(H.build(M.load()[0]), (0, 5.98, 0), (0, -1, 0))
     w = M.build()
     n = lo.out([(0, 1)])[0] - lo.out([(0, 0)])[0]; e = lo.out([(1, 0)])[0] - lo.out([(0, 0)])[0]
-    skip = ("water",)                                          # basins stay empty so that the pools read as pools
+    skip = ("water",)                                          # empty basins: with water 12 cm below the deck the pools vanish from above
     if kind == "cut_a":                                        # like the section sheet: across both villas, looking from the garden
         return shots.cut(w, (*lo.out([(0, 5.98)])[0], 0), (*(-n), 0), skip)
     if kind == "cut_b":                                        # along the slope through one villa of each block
@@ -69,7 +69,7 @@ def main(name="all", width=2200, samples=40):
     kind, eye, target, fov = v[name]; width = int(width)
     o = fov[1] if isinstance(fov, tuple) else None
     ratio = 0.82 if o else 0.72 if kind.startswith("f") else 0.62
-    shots.picture(world(kind, lo), f"{out}/{name}.png", eye, target, fov if not o else 30, o, (width, int(width * ratio)), int(samples))
+    shots.picture(world(kind, lo), f"{out}/{name}.png", eye, target, fov if not o else 30, o, (width, int(width * ratio)), int(samples), fill=1.1 if "cut" in kind else 0)
 
 
 if __name__ == "__main__":

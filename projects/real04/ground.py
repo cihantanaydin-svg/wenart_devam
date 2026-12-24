@@ -48,26 +48,27 @@ def build(w, site, footprints):
     ue = (e2 - e1) / np.linalg.norm(e2 - e1); wdir = c[3] - c[2]; lw = np.linalg.norm(wdir)
     west = [tuple(c[2] + wdir / lw * q) for q in (0.0, 24.95)]
     edges = [("west 40", LOW, LineString(west), None), ("north 40", LOW, LineString(xy((0.0, 0.0), (8.0, 0.0))), None),
-             ("north 43", MID, LineString(xy((F1 + 0.02, 0.0), (26.58, 0.0))), None),
-             ("north 46", TOP, LineString(xy((F2 + 0.02, 0.0), (np.linalg.norm(c[1] - c[2]), 0.0))), None),
+             ("north 43", MID, LineString(xy((stairs[0][1][-1], 0.0), (26.58, 0.0))), None),
+             ("north 46", TOP, LineString(xy((stairs[1][1][-1], 0.0), (np.linalg.norm(c[1] - c[2]), 0.0))), None),
              ("east 46", TOP, LineString([tuple(e1), tuple(e1 + ue * 25.0)]), None)]
     strips = {n: l.buffer(0.20, cap_style=2, join_style=2) & plot for n, _, l, _ in edges}
-    stair_area = unary_union([strip(s[0], -0.2, s[-1] + 0.02, 1.0) for _, s, _ in stairs])
-    kerbs = {n: (LineString([tuple(p), tuple(q)]).buffer(0.20, cap_style=2) & plot) - wall_area
+    stair_area = unary_union([strip(s[0], -0.2, s[-1], 1.0) for _, s, _ in stairs])
+    lap = lambda p, q: tuple(np.asarray(p) + (p - q) / np.linalg.norm(p - q) * 0.03)      # the kerb runs 3 cm into the wall it continues
+    kerbs = {n: (LineString([lap(p, q), tuple(q)]).buffer(0.20, cap_style=2) & plot)
              for n, p, q in (("west", c[2] + wdir / lw * 24.95, c[3]), ("east", e1 + ue * 25.0, e2))}
-    solidwalls = unary_union([wall_area, stair_area] + list(strips.values())) - foot   # everything that goes down to the base by itself
+    solidwalls = unary_union([wall_area, stair_area] + list(strips.values()) + list(kerbs.values())) - foot   # everything that goes down to the base by itself
 
     # ---------------------------------------------------------------- earth: one level per platform, lawn 3 cm below the paving
     for n, area, lv in (("earth and lawn 40.00", a["low"], LOW), ("earth and lawn 43.00", a["mid"], MID), ("earth 46.00", a["top"], TOP)):
         m = S.union([S.prism(area - foot - pool - solidwalls, BASE, lv - 0.03), S.prism(area & foot, BASE, lv - 0.15), S.prism((area & pool) - foot, BASE, lv - 1.40)])
         w.add(n, m, storey="earth", kind="ground")
-    w.add("drive and parking along the road 40-46", S.ribbon(a["drive"] - unary_union(list(kerbs.values())), drive, BASE, drive.direction, drive.breaks), storey="paving", kind="ground")
+    w.add("drive and parking along the road 40-46", S.ribbon(a["drive"] - unary_union(list(kerbs.values()) + list(strips.values())), drive, BASE, drive.direction, drive.breaks), storey="paving", kind="ground")
 
     # ---------------------------------------------------------------- paving, each drawn surface on its own
     keep = plot - foot - pool - solidwalls
 
     def pave(name, area, lv, th=0.10):
-        w.add(name, S.prism(area & keep, lv - th, lv), storey="paving", kind="paving")
+        w.add(name, S.prism((area & keep) - a["drive"], lv - th, lv), storey="paving", kind="paving")
     for n, (h, lv) in decks.items():
         pave(n, site.poly(h), lv)
     pave("path NW", (site.poly("2F8CE") & a["low"]) - site.poly("2FA31"), LOW)      # the fill runs a little under the garden outline
@@ -84,8 +85,12 @@ def build(w, site, footprints):
         ts = sorted({round(float(st(np.array(q.exterior.coords))[:, 1].min()), 2) for q in own}, reverse=True)[:k - 1]
         rise = lambda q: next((lv + dz * (k - 1 - i) / k for i, t in enumerate(ts) if abs(st(np.array(q.exterior.coords))[:, 1].min() - t) < 0.02), lv)
         w.add(n, S.union([S.prism(q & keep, lv - 0.10, rise(q)) for q in own]), storey="paving", kind="paving")
-        bed = [S.prism(strip(s0, t, s1, u) & keep, BASE, lv + dz * (k - 1 - i) / k - 0.03) for i, (t, u) in enumerate(zip(ts, [t1] + ts[:-1]))]
+        bed = [S.prism((strip(s0, t, s1, u) & keep) - a["drive"], BASE, lv + dz * (k - 1 - i) / k - 0.03) for i, (t, u) in enumerate(zip(ts, [t1] + ts[:-1]))]
         w.add(f"steps to the drive {lv:.0f}", S.union(bed), storey="paving", kind="ground", inferred=f"the path ends {dz:.2f} m below the drive: {k} risers in the last slabs")
+    laid = S.union([p.solid for p in w.parts if p.storey == "paving" and not p.name.startswith("drive and")])
+    for p in w.parts:                                          # the paving lies in the earth, it does not share its space
+        if p.storey == "earth":
+            p.solid = p.solid - laid
     for n, (h, lv) in pools.items():
         w.add(n + " water", S.prism(site.poly(h), lv - 1.40, lv - 0.12), storey="pools", kind="water")
 
@@ -95,7 +100,8 @@ def build(w, site, footprints):
     bays = [LineString(site.pts(h)) for h in ("2F89D", "2F89E", "2F89F", "2F8A0", "2F8A1", "2FB42", "2F8A2", "2F8A4")]
     seg = unary_union([LineString([p, q]) for l in bays for p, q in zip(l.coords[:-1], l.coords[1:]) if Point(p).distance(Point(q)) > .3])
     inside = plot.buffer(-0.05, join_style=2)
-    marks = [P.drape(q, 0.10, level, h=0.012, base=0.02, step=1.0) for q in getattr(seg.intersection(inside), "geoms", [seg]) if q.length > 0.2]
+    seg = seg & (inside - unary_union([strip(s[-1] - 0.1, 0, s[-1] + 0.2, 1.1) for _, s, _ in stairs]))      # no paint across the head of a stair
+    marks = [P.drape(q, 0.10, level, h=0.012, base=0.02, step=1.0) for q in getattr(seg, "geoms", [seg]) if q.length > 0.2]
     w.add("parking bay lines", S.union(marks), storey="paving", kind="paving")
 
     # ---------------------------------------------------------------- outdoor stairs: 10 risers, landing, 10 risers
@@ -141,14 +147,14 @@ def build(w, site, footprints):
               inferred="open drop of 1 to 3 m, no line")
 
     # ---------------------------------------------------------------- plot line: the platforms stand above the land outside
+    m = [S.prism(strips[n] - stair_area - wall_area, BASE, lv + UP) for n, lv, _, _ in edges]
+    m += [P.wall_along(k - wall_area, None, BASE, lambda x, y: drive(x, y) + UP, step=0.5) for k in kerbs.values()]    # the drive ends up to 0.6 m above the land: a kerb runs out to the corner
+    w.add("boundary walls and kerbs", S.union(m), storey="retaining walls", kind="wall", inferred=why)
     for n, lv, l, _ in edges:
-        w.add(f"boundary wall {n}", S.prism(strips[n] - stair_area, BASE, lv + UP), storey="retaining walls", kind="wall", inferred=why)
         o = l.parallel_offset(0.05, "right" if n.startswith("north") or n.startswith("east") else "left")
         o = o if plot.contains(o.interpolate(0.5, True)) else l.parallel_offset(0.05, "left" if n.startswith("north") or n.startswith("east") else "right")
         q = o.intersection(plot.buffer(-0.045))
         w.add(f"boundary railing {n}", S.guard(list(q.coords), lv + UP, RAIL, every=1.5), storey="retaining walls", kind="guard", inferred=why)
-    for n, k in kerbs.items():                                 # the drive ends up to 0.6 m above the land: a kerb runs out to the corner
-        w.add(f"kerb of the drive {n}", P.wall_along(k, None, BASE, lambda x, y: drive(x, y) + UP, step=0.5), storey="retaining walls", kind="wall", inferred=why)
     for (name, s, z0) in stairs:                               # the outer edge of both stairs is the plot line
         w.add(f"railing {name}", S.guard(xy(*[(v, 0.04) for v in (s[0], s[9], s[10], s[19])]), lambda x, y, z0=z0: pitch[z0](st((x, y))[0]), 1.0, every=1.5),
               storey="outdoor stairs", kind="guard", inferred=why)
@@ -162,11 +168,11 @@ def build(w, site, footprints):
     for e in site.ents(layer="BS_09.*", kind="circle"):
         p = site.pts(e); m = (p.min(0) + p.max(0)) / 2; r = (p.max(0) - p.min(0)).max() / 2
         lv = LOW if a["low"].contains(Point(m)) else MID
-        # where the circle touches the plot line or a stair, the bush is a little smaller and stands clear of the railing
-        near = min(((clear.boundary.distance(Point(m)) if clear.contains(Point(m)) else 0.0), r)); e = (r - near) / 2
+        # where the circle touches the plot line or a stair, the bush is a little flatter on that side and stands clear of the railing
+        near = clear.boundary.distance(Point(m)) if clear.contains(Point(m)) else 0.0; e, turn = max(0.0, (r - near) / 2), 0.0
         if e > 0:
-            q = np.array(nearest_points(clear.boundary, Point(m))[0].coords[0]); m = m + (m - q) / np.linalg.norm(m - q) * e; r -= e
-        hedge.append(S.M.sphere(r, 32).scale((1, 1, 0.45 / r)).translate((*m, lv + 0.40)))
+            v = m - np.array(nearest_points(clear.boundary, Point(m))[0].coords[0]); v = v / np.linalg.norm(v); m = m + v * e; turn = np.degrees(np.arctan2(v[1], v[0]))
+        hedge.append(S.M.sphere(r, 32).scale(((r - e) / r, 1, 0.45 / r)).rotate((0, 0, turn)).translate((*m, lv + 0.40)))
     w.add("hedges", S.union(hedge), storey="planting", kind="plant", inferred="height 0.85 m")
     pergola(w, site, MID)
     q = site.ents(block="2FA2D|.*", kind="circle", box=(16.0, 29.5, 18.0, 31.5))

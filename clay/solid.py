@@ -57,7 +57,7 @@ def surface_prism(tris, z_base):
     edges = {}
     for t in tris:
         t = np.asarray(t, float)
-        a = np.cross(t[1][:2] - t[0][:2], t[2][:2] - t[0][:2]) if False else (t[1][0] - t[0][0]) * (t[2][1] - t[0][1]) - (t[1][1] - t[0][1]) * (t[2][0] - t[0][0])
+        a = (t[1][0] - t[0][0]) * (t[2][1] - t[0][1]) - (t[1][1] - t[0][1]) * (t[2][0] - t[0][0])
         if abs(a) < 1e-9:
             continue
         if a < 0:
@@ -74,6 +74,8 @@ def surface_prism(tris, z_base):
                 edges[(e[0], e[1])] = e
     for a, b, c, d in edges.values():
         F.append([a, c, d]); F.append([a, d, b])
+    if not F:                                                  # only hairline triangles
+        return M()
     me = m3.Mesh64(vert_properties=np.asarray(V, np.float64), tri_verts=np.asarray(F, np.uint64))
     m = M(me)
     if m.is_empty() and len(F):

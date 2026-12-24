@@ -55,7 +55,8 @@ def save(world, blend, glb):
     bpy.ops.export_scene.gltf(filepath=os.path.abspath(glb), export_format="GLB", export_extras=True)
 
 
-def lights(sc, sun=(-0.55, -0.65, 0.75), strength=2.2, sky=0.85):
+def lights(sc, sun=(-0.55, -0.65, 0.75), strength=2.2, sky=0.85, fill=None):
+    """soft sun and sky. fill: (direction towards the light, strength) of a second, wide light, e.g. from the camera into a cut"""
     bpy = _bpy()
     w = bpy.data.worlds.new("sky"); sc.world = w; w.use_nodes = True
     w.node_tree.nodes["Background"].inputs[0].default_value = (0.93, 0.96, 1.0, 1)
@@ -64,6 +65,10 @@ def lights(sc, sun=(-0.55, -0.65, 0.75), strength=2.2, sky=0.85):
     o = bpy.data.objects.new("sun", l); sc.collection.objects.link(o)
     import mathutils
     o.rotation_euler = mathutils.Vector(sun).to_track_quat("Z", "Y").to_euler()
+    if fill:
+        l = bpy.data.lights.new("fill", "SUN"); l.energy = fill[1]; l.angle = math.radians(50)
+        o = bpy.data.objects.new("fill", l); sc.collection.objects.link(o)
+        o.rotation_euler = mathutils.Vector(fill[0]).to_track_quat("Z", "Y").to_euler()
 
 
 def camera(sc, eye, target, fov=45, ortho=None, up=None):
@@ -144,22 +149,22 @@ def _lines(sc, out, size):
     K = np.where(tri >= 0, I[np.maximum(tri, 0)], -1).reshape(h_, w_); N = np.where(tri[:, None] >= 0, me.normals[np.maximum(tri, 0)], 0).reshape(h_, w_, 3)
     thin = (tri >= 0) & me.sliver[np.maximum(tri, 0)]; thin = thin.reshape(h_, w_)
     D, P = D.reshape(h_, w_), P.reshape(h_, w_, 3); E = np.zeros((h_, w_), np.float32)
-    # where two parts touch, a ray may pass between them: a pixel behind the plane that both its neighbours share is such a crack
+    # where two parts touch, a ray may pass between them or meet a hidden face edge-on: both neighbours share a plane and the pixel is not in front of it
     q = lambda a, b: np.s_[a, b]; mid, lo, hi, al = slice(1, -1), slice(0, -2), slice(2, None), slice(None)
     for m, l, r in ((q(mid, al), q(lo, al), q(hi, al)), (q(al, mid), q(al, lo), q(al, hi))):
         near = 0.02 + 0.001 * np.minimum(D[l], 200); dot = lambda u, v: np.einsum("ijk,ijk->ij", u, v)
         same = (np.abs(dot(P[r] - P[l], N[l])) < near) & (dot(N[l], N[r]) > 0.999) & (D[l] < 9e3)
-        crack = same & (dot(P[m] - P[l], N[l]) < -near)
+        crack = same & (dot(P[m] - P[l], N[l]) < 0.004) & ((dot(P[m] - P[l], N[l]) < -near) | (dot(N[m], N[l]) < 0.985))
         for A in (K, D, P, N):
             B = A[m]; B[crack] = A[l][crack]
     for s1, s2 in (((slice(None, -1), slice(None)), (slice(1, None), slice(None))), ((slice(None), slice(None, -1)), (slice(None), slice(1, None)))):
         off = np.abs(np.einsum("ijk,ijk->ij", P[s2] - P[s1], N[s1]))
         turn = np.einsum("ijk,ijk->ij", N[s1], N[s2]); far = np.minimum(D[s1], 200)
-        j = (off > 0.012 + 0.0012 * far) | (turn < 0.985) | ((turn > 0.99999) & (off > 0.010 + 0.0001 * far))    # parallel faces: 1 cm apart is a line
+        j = (off > 0.012 + 0.0012 * far) | (turn < 0.985) | ((turn > np.where(K[s1] == K[s2], 0.9995, 0.98)) & (off > 0.010 + 0.0003 * far))    # near parallel faces: 1 to 3 cm apart is a line
         j |= fill[K[s1]] != fill[K[s2]]                       # glass, frames and doors against the wall
         j &= ~((D[s1] > 9e3) & (D[s2] > 9e3)) & ~thin[s1] & ~thin[s2]
         j &= ~((K[s1] == K[s2]) & soft[K[s1]])                # no facet lines on plants
-        joint = (K[s1] != K[s2]) & flat[K[s1]] & flat[K[s2]]  # joints between drawn ground surfaces that lie in one plane
+        joint = (K[s1] != K[s2]) & flat[K[s1]] & flat[K[s2]] & (N[s1][..., 2] > 0.5)      # joints between drawn ground surfaces, seen from above
         E[s1] = np.maximum(E[s1], np.maximum(j * 0.75, joint * 0.5))
     E = cv2.GaussianBlur(E, (0, 0), 0.45 * k)
     im = np.asarray(Image.open(out).convert("RGB")).astype(np.float32)

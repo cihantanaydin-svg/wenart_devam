@@ -8,7 +8,8 @@
    terrace 19.5 inside the parapet, 22 written. All other rooms agree. The model follows the walls.
 3. **No sheet shows a facade.** So the heights of windows and doors, the railings and the look of the garden glass are mine (list below).
 4. **Garden doors of the paths.** Both stepping-stone paths end at the drive, which is about half a metre higher there. No sheet gives a
-   level or a step. I made the last slabs into 3 and 4 risers and left the railing open.
+   level or a step. I made the last slabs into 3 and 4 risers and left the railing open. At the lower path the two wall lines run on across the
+   path, only in a lighter grey; I read that as a flush threshold, not as a closed wall.
 
 ## Where the sheets disagree, and what I took
 | what | sheets say | taken |
@@ -18,12 +19,13 @@
 | wall thickness | section 15 cm, party wall 30; plans 20 and 40 | plans |
 | basement, two versions | closed kitchen, open kitchen "(açık mutfak)" | closed for all four villas (your answer) |
 | ground floor, two versions | one is 15.17 m wide and fits the site to 0.03 cm, one is 17.17 m | the one that fits |
-| storey height | 3.15 m between the marks in the section | 3.00 m: one mark stands on top of its slab, the other under its slab |
+| storey height | 3.15 m between the marks in the section | 3.00 m from floor to floor: one mark stands on top of its slab, the other under its slab. So the upper block stands exactly 3.00 m higher |
 | basement floor and garden | section puts the garden line under the basement slab, site plan gives both 40.00 | same level, no step |
 
 ## What I had to infer (each part carries this note in the .blend)
 - **Roof above the break:** four faces that meet in one point. The section shows the slope at the sides; no sheet shows front and back.
-- **Windows and doors:** inner doors 2.10 m, window heads 2.30 m, kitchen sill 1.00 m, garden glass to the ceiling, terrace doors 2.00 m.
+- **Windows and doors:** inner doors 2.10 m, window heads 2.30 m, kitchen sill 1.00 m, garden glass to the ceiling in five panes, terrace doors 2.00 m,
+  play room glass down to the floor.
 - **A window for each back bedroom**, in the outer wall, as you said. No sheet draws it. Size 1.80 x 1.30 m.
 - **Entrance doors** closed, in a wall whose lines were never cut.
 - **Railings** at balconies, terraces, stairs and every drop over 1 m: 0.90 to 1.00 m high.
@@ -31,7 +33,8 @@
   Also the last metre of the wall beside the north-west pool, which stops short of the building, and low kerbs where the drive meets the plot corners.
 - **Attic columns in the terrace parapet** stop at the parapet (0.50 m). The eaves edge beside the terraces is a closed box, 0.65 m high as in the section.
 - **Heights** of hedges 0.85, garden dividers 0.85, pergola 2.40, fire pit 0.40, pool depth 1.40 m.
-- **Drive:** straight slopes between the marks 40, 43 and 46, rounded over 2 m. Land outside: a plane through the red marks. No road is drawn, so none is built.
+- **Drive:** straight slopes between the marks 40, 43 and 46, rounded over 2 m, flat in front of the court. So the parking is slightly
+  twisted between the drive and the plot line. Land outside: a plane through the red marks. No road is drawn, so none is built.
 
 ## Drawn but left out
 Furniture and fittings, plant symbols (built as hedges), the setback line, one single line across the north-west pool, the two white
