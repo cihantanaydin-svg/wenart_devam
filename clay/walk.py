@@ -163,6 +163,10 @@ def plan(r, level, out, scale=5, up=1.1, band=(-.6, 1.2)):
 def say(world, most=14, **o):
     r = walk(world, **o); print(f"== walk: {r['reached']} of {r['all']} m2 can be reached from the street")
     for k, t in (("rooms", "! nobody can get to: %s at %s, %s m2"), ("terraces", "+ in the open air, no way there (roofs, ledges, terraces): %s at %s, %s m2"), ("glass", "+ reached only through glass, is there a door: %s at %s, %s m2"), ("drops", "! open edge: %s at %s, %s m long, %s m deep")):
-        for x in r[k][:most]: print("   " + t % (x if k == "drops" else x[:3]) + (f" (pane at {x[3]})" if k == "glass" and len(x) > 3 else ""))
-        if len(r[k]) > most: print(f"     .. and {len(r[k]) - most} more")
+        L, more = [], {}
+        for x in r[k]:                                                                                  # the same place on many storeys once
+            q = (round(x[1][0]), round(x[1][1]), round(x[2])); more[q] = more.get(q, 0) + 1
+            if more[q] == 1: L.append(x)
+        for x in L[:most]: print("   " + t % (x if k == "drops" else x[:3]) + (f" (pane at {x[3]})" if k == "glass" and len(x) > 3 else "") + (f"  [{n} times, one over the other]" if (n := more[(round(x[1][0]), round(x[1][1]), round(x[2]))]) > 1 else ""))
+        if len(L) > most: print(f"     .. and {len(L) - most} more")
     return r
