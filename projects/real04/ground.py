@@ -22,7 +22,7 @@ def build(w, site, footprints):
     xy = lambda *p: g.out(np.asarray(p, float).reshape(-1, 2) * [1, -1])
     strip = lambda s0, t0, s1, t1: Polygon(xy((s0, t0), (s1, t0), (s1, t1), (s0, t1)))
     drive = M.drive_level(a, on_edge)
-    foot = unary_union(footprints).buffer(0.004, join_style=2).buffer(-0.004, join_style=2)
+    foot = unary_union(footprints)
     F1, F2 = 14.909, 33.482                                    # entrance fronts of both blocks on the grid (villa outlines)
 
     # ---------------------------------------------------------------- drawn surfaces
@@ -53,13 +53,15 @@ def build(w, site, footprints):
              ("east 46", TOP, LineString([tuple(e1), tuple(e1 + ue * 25.0)]), None)]
     strips = {n: l.buffer(0.20, cap_style=2, join_style=2) & plot for n, _, l, _ in edges}
     stair_area = unary_union([strip(s[0], -0.2, s[-1] + 0.02, 1.0) for _, s, _ in stairs])
-    solidwalls = unary_union([wall_area, stair_area] + list(strips.values())) - foot
+    kerbs = {n: (LineString([tuple(p), tuple(q)]).buffer(0.20, cap_style=2) & plot) - wall_area
+             for n, p, q in (("west", c[2] + wdir / lw * 24.95, c[3]), ("east", e1 + ue * 25.0, e2))}
+    solidwalls = unary_union([wall_area, stair_area] + list(strips.values())) - foot   # everything that goes down to the base by itself
 
     # ---------------------------------------------------------------- earth: one level per platform, lawn 3 cm below the paving
     for n, area, lv in (("earth and lawn 40.00", a["low"], LOW), ("earth and lawn 43.00", a["mid"], MID), ("earth 46.00", a["top"], TOP)):
         m = S.union([S.prism(area - foot - pool - solidwalls, BASE, lv - 0.03), S.prism(area & foot, BASE, lv - 0.15), S.prism((area & pool) - foot, BASE, lv - 1.40)])
         w.add(n, m, storey="earth", kind="ground")
-    w.add("drive and parking along the road 40-46", S.ribbon(a["drive"], drive, BASE, drive.direction, drive.breaks), storey="paving", kind="ground")
+    w.add("drive and parking along the road 40-46", S.ribbon(a["drive"] - unary_union(list(kerbs.values())), drive, BASE, drive.direction, drive.breaks), storey="paving", kind="ground")
 
     # ---------------------------------------------------------------- paving, each drawn surface on its own
     keep = plot - foot - pool - solidwalls
@@ -74,8 +76,16 @@ def build(w, site, footprints):
     pave("drive 46.00", a["top"], TOP)
     slats = [site.poly(e) for e in site.ents(layer="_P2_D_4_Ç", kind="poly") if e.closed]
     slats = [q for q in slats if 0.15 < q.area < 0.25]
+    # both rows of slabs run to the drive, which lies about half a metre higher there: the last slabs rise as steps
+    MOUTH = {LOW: (1.88, 2.90, 24.95), MID: (20.45, 21.48, 25.20)}       # s from, s to, t of the edge of the drive
     for n, lv, m in (("stepping slabs 40.00", LOW, a["low"]), ("stepping slabs 43.00", MID, a["mid"])):
-        w.add(n, S.union([S.prism(q & keep, lv - 0.10, lv) for q in slats if m.contains(q.centroid)]), storey="paving", kind="paving")
+        own = [q for q in slats if m.buffer(0.2).contains(q.centroid)]; s0, s1, t1 = MOUTH[lv]
+        dz = drive(*xy(((s0 + s1) / 2, t1))[0]) - lv; k = int(np.ceil(dz / 0.17))
+        ts = sorted({round(float(st(np.array(q.exterior.coords))[:, 1].min()), 2) for q in own}, reverse=True)[:k - 1]
+        rise = lambda q: next((lv + dz * (k - 1 - i) / k for i, t in enumerate(ts) if abs(st(np.array(q.exterior.coords))[:, 1].min() - t) < 0.02), lv)
+        w.add(n, S.union([S.prism(q & keep, lv - 0.10, rise(q)) for q in own]), storey="paving", kind="paving")
+        bed = [S.prism(strip(s0, t, s1, u) & keep, BASE, lv + dz * (k - 1 - i) / k - 0.03) for i, (t, u) in enumerate(zip(ts, [t1] + ts[:-1]))]
+        w.add(f"steps to the drive {lv:.0f}", S.union(bed), storey="paving", kind="ground", inferred=f"the path ends {dz:.2f} m below the drive: {k} risers in the last slabs")
     for n, (h, lv) in pools.items():
         w.add(n + " water", S.prism(site.poly(h), lv - 1.40, lv - 0.12), storey="pools", kind="water")
 
@@ -113,17 +123,19 @@ def build(w, site, footprints):
             "low south and east": top_drive(LOW), "mid south and east": top_drive(MID)}
     for k, q in walls.items():
         pieces = S.polys(q - foot)
-        cutters = [strip(-3, -3, 60, 1.25), strip(-3, 1.25, 60, 24.85), strip(-3, 24.85, 60, 40)]
-        m = [P.wall_along(r, None, BASE, lambda x, y, f=tops[k]: f(x, y) + UP, step=0.3 if t != 1 else None)
+        cutters = [strip(-3, -3, 60, 1.25), strip(-3, 1.25, 60, 24.85), *[strip(u, 24.85, v, 40) for u, v in ((-3, MOUTH[LOW][0]), MOUTH[LOW][:2], (MOUTH[LOW][1], 60))]]
+        # where the path crosses the wall of the drive the wall is flush with the drive, no railing
+        flush = lambda r: k == "low south and east" and MOUTH[LOW][0] < st(np.array(r.centroid.coords))[0, 0] < MOUTH[LOW][1] and st(np.array(r.centroid.coords))[0, 1] > 24.8
+        m = [P.wall_along(r, None, BASE, drive if flush(r) else lambda x, y, f=tops[k]: f(x, y) + UP, step=0.3 if t != 1 else None)
              for p in pieces for t, cc in enumerate(cutters) for r in S.polys(p & cc) if r.area > 1e-3]
         w.add(f"retaining wall {k}", S.union(m), storey="retaining walls", kind="wall")
     w.add("retaining wall low east, last metre", S.prism(gap - foot, BASE, MID + UP), storey="retaining walls", kind="wall",
           inferred="the drawn wall stops 1 m before the building; 3 m of earth stands behind this metre")
     up = lambda f: (lambda x, y: f(x, y) + UP)
     rails = [("low, stair and court", [xy((8.05, 1.10), (14.80, 1.10)), xy((14.81, 1.15), (14.81, 5.98))], [top_low, lambda x, y: MID]),
-             ("low, drive and court", [xy((2.0, 24.98), (14.83, 25.05)), xy((14.83, 25.0), (14.81, 21.2))], [top_drive(LOW), lambda x, y: MID]),
+             ("low, drive and court", [xy((2.95, 24.99), (14.83, 25.05)), xy((14.83, 25.0), (14.81, 21.2))], [top_drive(LOW), lambda x, y: MID]),
              ("mid, stair and bays", [xy((26.62, 1.10), (33.38, 1.10)), xy((33.38, 1.15), (33.38, 5.98))], [top_mid, lambda x, y: TOP]),
-             ("mid, drive", [xy((22.6, 25.07), (33.36, 25.07)), xy((33.38, 25.0), (33.38, 21.2))], [top_drive(MID), lambda x, y: TOP])]
+             ("mid, drive", [xy((21.55, 25.07), (33.36, 25.07)), xy((33.38, 25.0), (33.38, 21.2))], [top_drive(MID), lambda x, y: TOP])]
     for n, paths, fs in rails:
         w.add(f"railing {n}", S.union([S.guard(p, up(f), RAIL, every=1.5) for p, f in zip(paths, fs)]), storey="retaining walls", kind="guard",
               inferred="open drop of 1 to 3 m, no line")
@@ -131,10 +143,12 @@ def build(w, site, footprints):
     # ---------------------------------------------------------------- plot line: the platforms stand above the land outside
     for n, lv, l, _ in edges:
         w.add(f"boundary wall {n}", S.prism(strips[n] - stair_area, BASE, lv + UP), storey="retaining walls", kind="wall", inferred=why)
-        o = l.parallel_offset(0.10, "right" if n.startswith("north") or n.startswith("east") else "left")
-        o = o if plot.contains(o.interpolate(0.5, True)) else l.parallel_offset(0.10, "left" if n.startswith("north") or n.startswith("east") else "right")
-        q = o.intersection(plot.buffer(-0.08))
+        o = l.parallel_offset(0.05, "right" if n.startswith("north") or n.startswith("east") else "left")
+        o = o if plot.contains(o.interpolate(0.5, True)) else l.parallel_offset(0.05, "left" if n.startswith("north") or n.startswith("east") else "right")
+        q = o.intersection(plot.buffer(-0.045))
         w.add(f"boundary railing {n}", S.guard(list(q.coords), lv + UP, RAIL, every=1.5), storey="retaining walls", kind="guard", inferred=why)
+    for n, k in kerbs.items():                                 # the drive ends up to 0.6 m above the land: a kerb runs out to the corner
+        w.add(f"kerb of the drive {n}", P.wall_along(k, None, BASE, lambda x, y: drive(x, y) + UP, step=0.5), storey="retaining walls", kind="wall", inferred=why)
     for (name, s, z0) in stairs:                               # the outer edge of both stairs is the plot line
         w.add(f"railing {name}", S.guard(xy(*[(v, 0.04) for v in (s[0], s[9], s[10], s[19])]), lambda x, y, z0=z0: pitch[z0](st((x, y))[0]), 1.0, every=1.5),
               storey="outdoor stairs", kind="guard", inferred=why)
@@ -142,14 +156,15 @@ def build(w, site, footprints):
     # ---------------------------------------------------------------- garden things
     for h, lv in (("2F89B", LOW), ("2F89C", MID)):
         q = LineString(site.pts(h)).buffer(0.05, cap_style=2) & plot.buffer(-0.20, join_style=2)
-        w.add("garden divider " + ("lower" if lv == LOW else "upper"), S.prism(q - foot, lv - 0.2, lv + 1.20), storey="garden", kind="wall",
+        w.add("garden divider " + ("lower" if lv == LOW else "upper"), S.prism(q - foot, lv - 0.2, lv + 0.85), storey="garden", kind="wall",
               inferred="one line between the two gardens of a block; thickness and height are mine")
     hedge = []
     for e in site.ents(layer="BS_09.*", kind="circle"):
         p = site.pts(e); m = (p.min(0) + p.max(0)) / 2; r = (p.max(0) - p.min(0)).max() / 2
         lv = LOW if a["low"].contains(Point(m)) else MID
         hedge.append(S.M.sphere(r, 32).scale((1, 1, 0.45 / r)).translate((*m, lv + 0.40)))
-    w.add("hedges", S.union(hedge), storey="planting", kind="plant", inferred="height 0.85 m")
+    clear = plot.buffer(-0.11, join_style=2) - stair_area.buffer(0.08)     # clipped flat behind the railing on the plot line and beside the stairs
+    w.add("hedges", S.union(hedge) ^ S.prism(clear, BASE, TOP + 5), storey="planting", kind="plant", inferred="height 0.85 m")
     pergola(w, site, MID)
     q = site.ents(block="2FA2D|.*", kind="circle", box=(16.0, 29.5, 18.0, 31.5))
     f = [e for e in q if 0.35 < (site.pts(e).max(0) - site.pts(e).min(0)).max() / 2 < 0.5]

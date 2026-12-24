@@ -43,7 +43,8 @@ SITE = [
 ]
 SITE_ONLY = [("site/paving/drive 46.00", "line where the 46.00 drive starts to slope"), ("site/paving/court*", "paved area without an outline (colour fill only)"),
              ("site/retaining walls/*", "top edge of the retaining walls and their railings"), ("site/outdoor stairs/*", "railing"), ("site/garden/*", "thickness of things drawn as one line"),
-             ("site/paving/parking*", "painted lines are 10 cm wide"), ("site/paving/drive and*", "change of slope"), ("site/planting/*", "hedge balls")]
+             ("site/paving/parking*", "painted lines are 10 cm wide"), ("site/paving/drive and*", "change of slope"), ("site/planting/*", "hedge balls"),
+             ("site/paving/path*", "inner face of the boundary wall, which is inferred"), ("site/earth/*", "inner face of the boundary wall, which is inferred")]
 
 
 def levels(w, site):
@@ -71,7 +72,7 @@ def run(only=None, out=None):
     B, G, A, Rf = "1 basement", "2 ground floor", "3 attic", "4 roof"
     stair = lambda st: [p for p in h.parts if p.storey == st and p.kind == "stair"]
     holes = lambda k: [o[0] for o in H.read(sh[k])[2]] + [P.through(H.read(sh[k])[0], *g) for g in H.read(sh[k])[1]]
-    rail = [("*balcony guards", "guard 4 cm behind the slab edge"), ("*entrance doors", "outer door, shown closed"), ("*doors", "terrace door, shown closed"), ("*eaves", "inner edge of the 20 cm fascia (section)")]
+    rail = [("*balcony guards", "guard 4 cm behind the slab edge"), ("*entrance doors", "outer door, shown closed"), ("*doors", "terrace door, shown closed"), ("*eaves*", "inner edge of the 20 cm fascia (section)")]
     want = lambda k: only in (None, k)
     if want("bas"):
         R.append(C.compare("basement plan", sh["bas"], Q(B), C.View.plan(1.40), box, PLAN + STAIR, rail, holes("bas"), out=out + "/overlays/basement_plan.png"))

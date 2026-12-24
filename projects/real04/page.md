@@ -1,0 +1,49 @@
+# real04: 4 villas in two twin blocks
+
+## Still wrong or open
+1. **Attic bathrooms.** The attic plan puts a bathroom with a normal door on the entrance side. The roof that the same plan draws over it
+   leaves only 1.1 to 1.7 m of height at the door and under 1 m at the wall. Both cannot be true. The model follows the drawn roof, so it
+   cuts the door. A dormer over the bathrooms would solve it. **This one needs you.**
+2. **Room texts that do not fit the drawn walls:** kitchen 13.5 m² drawn, 14.5 written; back bedroom 14.0 drawn, 17 written;
+   terrace 19.5 inside the parapet, 22 written. All other rooms agree. The model follows the walls.
+3. **No sheet shows a facade.** So the heights of windows and doors, the railings and the look of the garden glass are mine (list below).
+
+4. **Garden doors of the paths.** Both stepping-stone paths end at the drive, which is about half a metre higher there. No sheet gives a
+   level or a step. I made the last slabs into 3 and 4 risers and left the railing open.
+
+## Where the sheets disagree, and what I took
+| what | sheets say | taken |
+|---|---|---|
+| terraces in the attic | section draws the roof closed over them; attic plan has open terraces with doors and windows | open to the sky |
+| break of the roof at the two ends | section 1.50 m inside the wall, attic plan 1.70 m | 1.50 m there, 1.70 m at front and back |
+| wall thickness | section 15 cm, party wall 30; plans 20 and 40 | plans |
+| basement, two versions | closed kitchen, open kitchen "(açık mutfak)" | closed for all four villas (your answer) |
+| ground floor, two versions | one is 15.17 m wide and fits the site to 0.03 cm, one is 17.17 m | the one that fits |
+| storey height | 3.15 m between the marks in the section | 3.00 m: one mark stands on top of its slab, the other under its slab |
+| basement floor and garden | section puts the garden line under the basement slab, site plan gives both 40.00 | same level, no step |
+
+## What I had to infer (each part carries this note in the .blend)
+- **Roof above the break:** four faces that meet in one point. The section shows the slope at the sides; no sheet shows front and back.
+- **Windows and doors:** inner doors 2.10 m, window heads 2.30 m, kitchen sill 1.00 m, garden glass to the ceiling, terrace doors 2.00 m.
+- **A window for each back bedroom**, in the outer wall, as you said. No sheet draws it. Size 1.80 x 1.30 m.
+- **Entrance doors** closed, in a wall whose lines were never cut.
+- **Railings** at balconies, terraces, stairs and every drop over 1 m: 0.90 to 1.00 m high.
+- **Retaining walls on the plot line** (west, north, east). The gardens stand up to 3 m above the land marks there; the site plan draws no wall.
+  Also the last metre of the wall beside the north-west pool, which stops short of the building, and low kerbs where the drive meets the plot corners.
+- **Attic columns in the terrace parapet** stop at the parapet (0.50 m). The eaves edge beside the terraces is a closed box, 0.65 m high as in the section.
+- **Heights** of hedges 0.85, garden dividers 0.85, pergola 2.40, fire pit 0.40, pool depth 1.40 m.
+- **Drive:** straight slopes between the marks 40, 43 and 46, rounded over 2 m. Land outside: a plane through the red marks. No road is drawn, so none is built.
+
+## Drawn but left out
+Furniture and fittings, plant symbols (built as hedges), the setback line, one single line across the north-west pool, the two white
+rectangles in the paving (left over from an older scheme with parking there), the older schemes around the final sheets.
+
+## Checks
+| sheet | drawn lines not explained | |
+|---|---|---|
+| basement, ground floor, attic plan | 0.0 m | 3 cm tolerance, both directions |
+| roof lines, section | 0.0 m | |
+| site plan | 0.0 m of 4,322 m | |
+
+Plot 1,165.9 m² from the lines, 1,165 in the text. Plans fit the site outlines within 1 cm. All 16 level marks agree within 6 cm.
+Inside stair 18 risers, garden stairs 10 + 10 risers, as drawn. Pools 24.05 m², text 24.

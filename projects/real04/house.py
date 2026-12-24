@@ -132,14 +132,17 @@ def build(d):
     s = sh["cat"]; walls, glass, doors = read(s)
     shell, under, over = roof()
     eaves = box(-OV, -OV, L + OV, D + OV)
-    slab = S.union([S.prism(eaves - hole, S2, AF), S.prism(eaves - eaves.buffer(-0.20, join_style=2), S2, EAVES)])
-    w.add("floor slab with eaves", slab, storey=A, kind="slab")
+    # the eaves edge is a closed box: 20 cm fascia under the roof slopes, filled up to the parapet beside the open terraces
+    rim = (eaves - eaves.buffer(-0.20, join_style=2)) | ((eaves - full) - over)
+    slab = S.union([S.prism(eaves - hole, S2, AF), S.prism(rim, S2, EAVES)])
     terr = unary_union(at(rooms(full, walls, [o[0] for o in doors]), (0.9, 5.0), (L - 0.9, 5.0)))   # the two L-shaped terraces
     core = max(S.polys(full.buffer(-0.20, join_style=2) - terr), key=lambda g: g.area)     # inside of the outer walls, without the terraces
     core = core.buffer(-0.25, join_style=2).buffer(0.25, join_style=2)                    # drops the columns that stand in the parapet
     room = (core.buffer(0.2, join_style=2) & full) - terr
     para = unary_union([q for q in S.polys(unary_union(walls) & (full - room))])
     inner = unary_union(walls) & room
+    slab = slab + S.prism(para, AF, EAVES)                     # one piece with the parapets of the terraces
+    w.add("floor slab with eaves and parapets", slab, storey=A, kind="slab")
     holes, fr, gl, lv = [], [], [], []
     for p, q in glass:
         o = P.through(walls, p, q); holes.append((o, AF, AF + 2.0))
@@ -159,7 +162,6 @@ def build(d):
     for pl in under:
         lv = S.below(lv, pl)
     w.add("walls and columns", m, storey=A, kind="wall")
-    w.add("terrace parapets", S.prism(para, AF, EAVES), storey=A, kind="wall")
     w.add("window frames", S.union(fr), storey=A, kind="frame"); w.add("glass", S.union(gl), storey=A, kind="glass")
     w.add("doors", lv, storey=A, kind="door")
     g = S.guard([(1.48, 0.10), (0.10, 0.10), (0.10, 11.90), (3.00, 11.90)], EAVES, 0.60)

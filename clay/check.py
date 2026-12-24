@@ -158,7 +158,8 @@ def compare(name, sheet, parts, view, box, rules=(), extra=(), known=(), kinds=N
     for k, p in enumerate(parts):
         n = mo == k; a, b = int(n.sum()), int((n & fine).sum())
         if (a - b) * 0.03 > 0.3:
-            model_only.append((p.full, round((a - b) * 0.03, 1), round(1 - b / a, 2),
+            at = mp[n & ~fine]; at = at[np.linalg.norm(at - np.median(at, axis=0), axis=1).argmin()]
+            model_only.append((f"{p.full} near ({at[0]:.1f}, {at[1]:.1f})" if not (p.inferred or any(fnmatch.fnmatch(p.full, q) or fnmatch.fnmatch(p.name, q) for q, t in extra)) else p.full, round((a - b) * 0.03, 1), round(1 - b / a, 2),
                                p.inferred or next((t for q, t in extra if fnmatch.fnmatch(p.full, q) or fnmatch.fnmatch(p.name, q)), None)))
     tot = len(dp) * 0.02
     rep = dict(name=name, drawn_m=round(tot), in_model_m=round(float(ok.sum()) * 0.02), left_out={k: (v[0], round(v[1], 1)) for k, v in lo.items()},

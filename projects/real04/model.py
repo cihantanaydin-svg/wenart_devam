@@ -132,7 +132,7 @@ def build(house_only=False):
     """the whole site: the twin block modelled once, placed twice, on the ground"""
     from projects.real04 import house, ground
     d, site = load(); w = World()
-    ground.build(w, site, [site.poly("2F890", "2FB7C"), site.poly("2F8C8", "2FB7D")])
+    ground.build(w, site, [f.geom(box(0, 0, house.L, house.D)) for f in blocks(site).values()])   # the drawn outlines differ from it by under 1 cm
     h = house.build(d)
     for n, f in blocks(site).items():
         w.place(h, f, n)

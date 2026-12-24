@@ -144,6 +144,14 @@ def _lines(sc, out, size):
     K = np.where(tri >= 0, I[np.maximum(tri, 0)], -1).reshape(h_, w_); N = np.where(tri[:, None] >= 0, me.normals[np.maximum(tri, 0)], 0).reshape(h_, w_, 3)
     thin = (tri >= 0) & me.sliver[np.maximum(tri, 0)]; thin = thin.reshape(h_, w_)
     D, P = D.reshape(h_, w_), P.reshape(h_, w_, 3); E = np.zeros((h_, w_), np.float32)
+    # where two parts touch, a ray may pass between them: a pixel behind the plane that both its neighbours share is such a crack
+    q = lambda a, b: np.s_[a, b]; mid, lo, hi, al = slice(1, -1), slice(0, -2), slice(2, None), slice(None)
+    for m, l, r in ((q(mid, al), q(lo, al), q(hi, al)), (q(al, mid), q(al, lo), q(al, hi))):
+        near = 0.02 + 0.001 * np.minimum(D[l], 200); dot = lambda u, v: np.einsum("ijk,ijk->ij", u, v)
+        same = (np.abs(dot(P[r] - P[l], N[l])) < near) & (dot(N[l], N[r]) > 0.999) & (D[l] < 9e3)
+        crack = same & (dot(P[m] - P[l], N[l]) < -near)
+        for A in (K, D, P, N):
+            B = A[m]; B[crack] = A[l][crack]
     for s1, s2 in (((slice(None, -1), slice(None)), (slice(1, None), slice(None))), ((slice(None), slice(None, -1)), (slice(None), slice(1, None)))):
         off = np.abs(np.einsum("ijk,ijk->ij", P[s2] - P[s1], N[s1]))
         j = (off > 0.012 + 0.0012 * np.minimum(D[s1], 200)) | (np.einsum("ijk,ijk->ij", N[s1], N[s2]) < 0.985)
