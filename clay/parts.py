@@ -168,6 +168,25 @@ def joinery(lines, rect, bar=0.055, single=0.02):
     return fr, R - fr
 
 
+def fields(outline, lines, bar=0.062, step=0.012):
+    """frame, sash and glass of an opening of any shape: the drawn lines cut the outline into fields, wide ones are glass. Narrow ones that touch each other
+    get a small step in depth, so that every drawn profile line is an edge. Returns ([(field, depth step)], glass outline)"""
+    from .sheet import noded
+    ls = [l.intersection(outline.buffer(2e-3)) for l in lines]; ls = [q for l in ls for q in getattr(l, "geoms", [l]) if q.geom_type == "LineString" and q.length > 1e-3]
+    fs = [f for f in polygonize(unary_union(noded(ls + [LineString(outline.exterior.coords)], 0.004))) if f.area > 1e-6]
+    glass = unary_union([f for f in fs if not f.buffer(-bar / 2 * 0.98).is_empty and 2 * f.area / f.length >= bar]); slim = sorted((f for f in fs if f.intersection(glass).area < 0.5 * f.area), key=lambda f: -f.length); lv = []
+    for i, f in enumerate(slim):                                # neighbours never share a depth
+        near = {lv[j] for j in range(i) if f.buffer(1e-4).intersection(slim[j]).area > 1e-6 and f.buffer(1e-4).intersection(slim[j]).length > 0.04}; lv.append(next(k for k in range(9) if k not in near))
+    rest = outline - glass - unary_union(slim); out = [(f, k * step) for f, k in zip(slim, lv)]
+    return out + ([(rest, 0.0)] if rest.area > 1e-5 else []), glass
+
+
+def leaves(u0, u1, z0, z1, n=2, frame=0.05, sash=0.03, step=0.012, sill=True):
+    """a glazed door or window of n equal leaves: frame round everything, a sash in each leaf. Same result as `fields`"""
+    c = np.linspace(u0, u1, n + 1); R = box(u0, z0, u1, z1); inner = [box(a + (frame if k == 0 else frame / 2), z0 + (frame if sill else 0), b - (frame if k == n - 1 else frame / 2), z1 - frame) for k, (a, b) in enumerate(zip(c[:-1], c[1:]))]
+    g = [i.buffer(-sash, join_style=2) for i in inner]; return [(R - unary_union(inner), 0.0)] + [(i - q, step) for i, q in zip(inner, g)], unary_union(g)
+
+
 def pane(u0, u1, z0, z1, cuts=(), bar=0.05):
     """frame with one or more panes: (frame outline, glass outline) in (u, z); cuts: middles of the uprights"""
     c = [u0, *cuts, u1]; g = unary_union([box(a + (bar if i == 0 else bar / 2), z0 + bar, b - (bar if i == len(c) - 2 else bar / 2), z1 - bar) for i, (a, b) in enumerate(zip(c[:-1], c[1:]))])

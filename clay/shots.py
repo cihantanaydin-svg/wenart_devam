@@ -1,6 +1,6 @@
 """Standard pictures of a site: four corners above, straight from the top, any eye-level or cut view."""
 from __future__ import annotations
-import math
+import math, os
 import numpy as np
 from . import render as R, solid as S
 from .world import World
@@ -54,16 +54,24 @@ def cut(world, point, normal, skip=()):
 def run(jobs, script, args=(), at_once=2):
     """render pictures in separate processes: jobs = names, each is `python script name args...`"""
     import subprocess, sys, time
-    todo, live, t0 = list(jobs), [], time.time()
-    while todo or live:
-        while todo and len(live) < at_once:
+    todo, live, t0 = list(jobs), [], time.time(); again = []; bad = []
+    free = lambda: next((int(l.split()[1]) / 1e6 for l in open("/proc/meminfo") if l.startswith("MemAvailable")), 99) if os.path.exists("/proc/meminfo") else 99
+    while todo or live or again:
+        if not todo and not live:                               # what failed (mostly for lack of memory) gets a second try, alone
+            todo, again, at_once = again, [], 1
+        while todo and len(live) < at_once and (not live or free() > 5):
             k = todo.pop(0)
             live.append((k, subprocess.Popen([sys.executable, "-m", script, k, *map(str, args)], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)))
         for j in list(live):
             if j[1].poll() is not None:
                 live.remove(j); err = j[1].stderr.read()
-                print(f"  {j[0]}: {'ok' if j[1].returncode == 0 else 'FAILED ' + err[-600:]} ({time.time() - t0:.0f} s)", flush=True)
+                good = j[1].returncode == 0
+                if not good and j[0] not in bad: again.append(j[0]); bad.append(j[0])
+                elif good and j[0] in bad: bad.remove(j[0])
+                print(f"  {j[0]}: {'ok' if good else ('failed, once more later ' if j[0] in again else 'FAILED ') + err[-300:]} ({time.time() - t0:.0f} s)", flush=True)
         time.sleep(0.3)
+    if bad:
+        raise SystemExit(f"pictures missing: {bad}")
 
 
 def gallery(name, views, world, script, out, width=2400, samples=16, at_once=3):

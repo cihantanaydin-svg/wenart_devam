@@ -50,6 +50,8 @@ class Sheet:
         if e.kind not in ("arc", "circle") or len(q) < 4:
             return q
         a, b, c = q[0], q[len(q) // 3], q[2 * len(q) // 3]; M = 2 * np.array([b - a, c - a]); o = np.linalg.solve(M, [b @ b - a @ a, c @ c - a @ a])
+        if e.kind == "circle":
+            s = np.linspace(0, 2 * np.pi, int(360 / step) + 1); return o + np.linalg.norm(a - o) * np.c_[np.cos(s), np.sin(s)]
         t = np.unwrap(np.arctan2(*(q - o).T[::-1])); n = max(len(q), int(np.ceil(abs(t[-1] - t[0]) / np.radians(step))) + 1); s = np.linspace(t[0], t[-1], n)
         out = o + np.linalg.norm(a - o) * np.c_[np.cos(s), np.sin(s)]; out[0], out[-1] = q[0], q[-1]
         return out

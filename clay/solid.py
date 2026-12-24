@@ -221,7 +221,7 @@ def dome(c, r, z, h, n=16):
     return m.trim_by_plane((0, 0, 1), z - 0.05)
 
 
-def guard(path, z, h=1.0, post=0.04, rail=0.05, infill="rails", every=1.2, closed=False):
+def guard(path, z, h=1.0, post=0.04, rail=0.05, infill="rails", every=1.2, closed=False, mids=3):
     """a guard along a plan path; z is a level or a function of (x, y): handrail, posts and thin rails (or a panel)"""
     zf = z if callable(z) else (lambda x, y: z)
     P = [np.asarray(p[:2], float) for p in path]
@@ -241,8 +241,8 @@ def guard(path, z, h=1.0, post=0.04, rail=0.05, infill="rails", every=1.2, close
             za, zb = zf(*s), zf(*t)
             out.append(bar((*s, za + h - rail / 2), (*t, zb + h - rail / 2), rail))
             if infill == "rails":
-                for k in range(1, 4):
-                    f = 0.06 + (h - 0.06) * k / 4
+                for k in range(1, mids + 1):
+                    f = 0.06 + (h - 0.06) * k / (mids + 1)
                     out.append(bar((*s, za + f), (*t, zb + f), 0.018))
             if infill == "panel":
                 o = _n(a, b) * 0.006

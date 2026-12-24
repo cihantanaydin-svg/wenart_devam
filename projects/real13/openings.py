@@ -40,7 +40,7 @@ def doors(s, G):
     return out
 
 
-JOIN = "KAPI-GOR|PENCERE"                                                 # window and door lines on the facades (blue)
+JOIN = "KAPI-GOR|PENCERE|tar"                                                 # window and door lines on the facades (blue)
 
 
 def lines(s, layer, bx, sym=True):
@@ -48,6 +48,8 @@ def lines(s, layer, bx, sym=True):
     out = []
     for e in s.ents(layer=layer, kind=["line", "poly", "arc", "circle", "ellipse"], box=bx):
         q = s.pts(e)
+        if e.layer == "tar" and len(q) < 7:                      # strokes that mean glass; the long closed ones are the inner line of a sash
+            continue
         if len(q) < 2 or q[:, 0].min() < bx[0] - .02 or q[:, 0].max() > bx[2] + .02 or q[:, 1].min() < bx[1] - .02 or q[:, 1].max() > bx[3] + .02:
             continue
         out.append(LineString(s.curve(e)))
@@ -64,13 +66,20 @@ def shape(s, u, z0, z1, w, reach=.30, frame="DUVAR|1-UYGULAMA|KOLON|MERDIVEN|MER
     return max(S.polys(unary_union([Polygon(f.exterior).buffer(2e-3, join_style=2) for f in polygonize(unary_union(noded(blue, .004)))]).buffer(-2e-3, join_style=2)), key=lambda f: f.area), None, blue
 
 
+MOVES = []                                                                # every opening carried from the facade to its place on the plan: (side, box on the facade, range there, range on the plan)
+
+
+def note(side, g, a, b, reach=.03):
+    x0, z0, x1, z1 = g.bounds; MOVES.append((side, (x0 - reach, z0 - reach, x1 + reach, z1 + reach), a, b))
+
+
 def moved(g, a, b, dz=0.0):
     """an outline (or line) on the facade carried from its drawn range a = (u0, u1) to the range b of the plan"""
     k = (b[1] - b[0]) / (a[1] - a[0]); return shapely.transform(g, lambda p: np.c_[b[0] + (p[:, 0] - a[0]) * k, p[:, 1] + dz])
 
 
-def fill(outline, blue, bar=.062, single=.02):
-    """frame and glass of an opening with any outline: the drawn lines cut it into fields; narrow fields are frame, wide ones glass"""
-    ls = [l.intersection(outline.buffer(2e-3)) for l in blue]; ls = [q for l in ls for q in getattr(l, "geoms", [l]) if q.geom_type == "LineString" and q.length > 1e-3]
-    fs = [f for f in polygonize(unary_union(noded(ls + [LineString(outline.exterior.coords)], .004))) if f.area > 1e-6]
-    glass = unary_union([f for f in fs if not f.buffer(-bar / 2 * .98).is_empty and 2 * f.area / f.length >= bar]); return outline - glass, glass
+def framed(side, parts, m, op=None, depth=.04, grow=.012, move=None):
+    """frame fields raised about the plane m, each a little less deep than its neighbour; op: the opening, the frame reaches a little into the wall round it"""
+    out = [up(side, move(f) if move else f, m - depth + s, m + depth - s) for f, s in parts]
+    if op is not None: out.append(up(side, op.buffer(grow, join_style=2) - op, m - depth, m + depth))
+    return S.union(out)

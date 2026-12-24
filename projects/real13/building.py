@@ -21,15 +21,19 @@ class Shape:
     """outlines used by several parts"""
     def __init__(self, sh):
         self.sh = sh; a = sh["attic"]; g = lambda h: a.pts(h)
-        ex = dict(attic=[[g("9657B5")[0], (g("9CF38B")[1])], [(4.35, -8.8), (4.35, -8.6)], [(4.10, -8.6), (4.35, -8.6)]])
+        # closing lines: the outer line is left out behind the light well (b2), the south wall of the car lift is drawn in plaster only, the north wall of the shop misses its column by a hair
+        ex = dict(b2=[[(-5.595, -.47), (-5.345, -.47)], [(-5.595, -3.80), (-1.30, -3.80)], [(-5.595, -4.05), (-1.30, -4.05)], [(-1.30, -3.70), (-1.30, -4.15)], [(-5.595, -3.75), (-5.595, -4.05)], [(15.34, 0), (16.30, 0), (16.30, -3.46)], [(14.70, -.25), (14.75, -.25)]], b1=[[(14.735, 0), (14.735, -.25)]],
+                  attic=[[g("9657B5")[0], (g("9CF38B")[1])], [(4.35, -8.8), (4.35, -8.6)], [(4.10, -8.6), (4.35, -8.6)]])
         self.W, self.C, self.G = {}, {}, {}
         for k in ("b3", "b2", "b1", "ground", "third", "attic"):
             self.W[k], self.C[k] = O.walls(sh[k], ex.get(k, ())); self.G[k] = gaps(self.W[k] + self.C[k], lo=.4, hi=5.2, tmax=.5)
+        self.W["attic"] += [box(g("99B80A")[0][0], g("957DC5")[:, 1].min(), g("957DDA")[0][0], -.25), box(*g("9519AC").min(0), *g("9519B3").max(0)), box(4.35, g("957DDC")[0][1], *g("951925").max(0))]      # west wall of flat 8: its lines run past the cross walls and do not close
         full = lambda k: filled(join(*self.W[k], *self.C[k], *[q[0] for q in self.G[k]])); body = lambda q, d=.105: max(S.polys(q.buffer(-d, join_style=2).buffer(d, join_style=2)), key=lambda f: f.area)
         band = box(-9, -9.2, 20, 0); self.b3 = body(full("b3") & band); self.b2 = body(full("b2") & band); s = sh["b1"]
         # shop floor: closed walls and the glass line between the posts (KAPI-GOR), outer edge
         gl = [s.pts(e) for e in s.ents(layer="KAPI-GOR", kind=["line", "poly"])]; self.b1 = Polygon([(-1.35, 0), (16.30, 0), (16.30, -6.698), (14.643, -9.2), (2.1, -9.2), (-1.35, -8.73)])
-        self.floor = body(full("ground")); self.roofline = body(full("attic"))
+        c = [(.30, 0), (16.30, 0), (16.30, -8.15), (12.30, -8.15), (12.30, -9.20), (2.10, -9.20), (2.10, -8.15), (-1.90, -8.15), (-1.90, -3.20), (.30, -3.20)]      # outer wall faces of the flats, without the 20 cm frames
+        V = np.vstack([np.asarray(f.exterior.coords) for f in self.W["ground"] + self.C["ground"]]); far = max(np.abs(V - p).min(0).max() for p in c); assert far < .012, far; self.floor = Polygon(c)
 
 
 # ------------------------------------------------------------------ openings of the flats
@@ -55,8 +59,11 @@ def windows(X, k, F):
     def one(g, side, kind, z0, z1, pier=.20, out=.20, reach=.30):
         a, b, d, i = place(X, g, side); o, ring, blue = O.shape(sh[side], (a + b) / 2, z0, z1, b - a, reach)
         if kind == "strip": o = o.buffer(.05, join_style=2)
-        fro = (o.bounds[0], o.bounds[2]); mv = lambda q: O.moved(q, fro, (a, b)); f, t = O.fill(o, blue); op = mv(o); m = glass_line(s, g, side, d)
-        holes.append((g & X.floor, up(side, op, i - .02, d + .02))); fr.append(up(side, mv(f), m - .035, m + .035)); gl.append(up(side, mv(t), m - .01, m + .01))
+        fro = (o.bounds[0], o.bounds[2]); mv = lambda q: O.moved(q, fro, (a, b)); f, t = P.fields(o, blue); op = mv(o); m = glass_line(s, g, side, d)
+        holes.append((g & X.floor, up(side, op, i - .02, d + .02))); fr.append(O.framed(side, f, m, op, move=mv)); gl.append(up(side, mv(t), m - .01, m + .01))
+        O.note(side, o, fro, (a, b)) if ring is None else (O.note(side, o, fro, (a, b)), O.note(side, ring, (ring.bounds[0], ring.bounds[2]), (a - pier, b + pier)))
+        if kind == "strip": O.note(side, box(o.bounds[0] - .25, F - .35, o.bounds[2] + .25, F + 2.75), (o.bounds[0] - .20, o.bounds[2] + .20), (a - .20, b + .20))
+        if kind == "strip": bands.append(up(side, box(a, F + .85, b, F + .90), d, d + .04))      # sill board (facade)
         if ring is not None: bands.append(up(side, O.moved(ring, (ring.bounds[0], ring.bounds[2]), (a - pier, b + pier)) - op, d, d + out))
         return op
     X.arch = {}
@@ -70,25 +77,27 @@ def windows(X, k, F):
         elif abs(w - 1.2) < .01 and x0 > 16: X.arch["east", F] = one(g, "east", "strip", F + .7, F + 2.47, reach=.15)
         elif abs(w - 1.15) < .01 and x0 < .2: X.arch["west", F] = one(g, "west", "strip", F + .7, F + 2.47, reach=.18)
         elif abs(w - 1.2) < .01 and y1 < -8.5: french(X, s, g, F, holes, fr, gl)
-        elif abs(w - 1.6) < .01 or abs(w - 1.8) < .01: sliding(X, g, F, holes, fr, gl)
+        elif (abs(w - 1.6) < .01 or abs(w - 1.8) < .01) and -8.3 < y0 and y1 < -7.7: sliding(X, g, F, holes, fr, gl)
     g = next(q[0] for q in G if abs(q[1] - .5) < .01 and 4.4 < q[0].bounds[0] < 4.6); one(g, "north", "round", F + (1.5 if F < 10 else 1.3), F + (2.7 if F < 10 else 2.4), pier=.10, out=.10)
     # kitchen doors to the balconies: the block stands between the corner of the bay and the kitchen front
     for side, x0 in (("west", 2.10), ("east", 12.05)):
-        q = box(x0, -8.95, x0 + .25, -8.15); holes.append((q, F, F + 2.40)); u0, u1 = sorted((8.95 * (1 if side == "west" else -1), 8.15 * (1 if side == "west" else -1))); f, t = P.pane(u0, u1, F, F + 2.40, bar=.08); m = -(x0 + .06) if side == "west" else x0 + .19
-        fr.append(up(side, f, m - .035, m + .035)); gl.append(up(side, t, m - .01, m + .01))
+        q = box(x0, -8.95, x0 + .25, -8.15); holes.append((q, F, F + 2.40)); u0, u1 = sorted((8.95 * (1 if side == "west" else -1), 8.15 * (1 if side == "west" else -1))); f, t = P.leaves(u0, u1, F, F + 2.40, 1); m = -(x0 + .06) if side == "west" else x0 + .19
+        fr.append(O.framed(side, f, m)); gl.append(up(side, t, m - .01, m + .01))
     return holes, fr, gl, bands
 
 
 def french(X, s, g, F, holes, fr, gl):
     """south: two leaves from floor to ceiling (south facade), at the window of the plan"""
-    a, b, d, i = place(X, g, "south"); m = glass_line(s, g, "south", d); holes.append((g & X.floor, F, F + 2.40)); f, t = P.pane(a, b, F + .05, F + 2.40, cuts=[(a + b) / 2], bar=.08)
-    fr += [up("south", f, m - .035, m + .035), up("south", box(a, F, b, F + .05), i, d)]; gl.append(up("south", t, m - .01, m + .01))
+    a, b, d, i = place(X, g, "south"); m = glass_line(s, g, "south", d); holes.append((g & X.floor, F, F + 2.40)); f, t = P.leaves(a, b, F + .05, F + 2.40, 2)
+    fr += [O.framed("south", f, m, box(a, F + .05, b, F + 2.40)), up("south", box(a, F, b, F + .05), i, d + .02)]; gl.append(up("south", t, m - .01, m + .01))
 
 
 def sliding(X, g, F, holes, fr, gl):
-    a, b, d, i = place(X, g, "south"); holes.append((g, F, F + 2.40)); c = (a + b) / 2                    # two leaves one behind the other (plan)
-    for u0, u1, m in ((a, c + .03, d - .10), (c - .03, b, d - .17)):
-        f, t = P.pane(u0, u1, F, F + 2.40, bar=.08); fr.append(up("south", f, m - .03, m + .03)); gl.append(up("south", t, m - .01, m + .01))
+    """two leaves one behind the other in a frame as deep as the wall (plan block: jambs 5 cm, leaves 5 cm thick, the outer one towards the middle of the house)"""
+    a, b, d, i = place(X, g, "south"); holes.append((g, F, F + 2.40)); c = (a + b) / 2; b0 = (-1.50, .30) if a < 5 else (12.938, 14.738); O.note("south", box(b0[0], F + 1.2, b0[1], F + 2.42), b0, (a, b))
+    f, _ = P.leaves(a, b, F, F + 2.40, 1, sash=.001); fr.append(up("south", f[0][0], 7.875, 8.175)); outer = (c, b) if a < 5 else (a, c)
+    for u0, u1 in ((a + .05, c + .025), (c - .025, b - .05)):
+        m = 8.025 if (u0 < c - .1) == (outer[0] == a) else 7.975; q = box(u0, F + .05, u1, F + 2.35); n = q.buffer(-.045, join_style=2); fr.append(up("south", q - n, m - .024, m + .024)); gl.append(up("south", n, m - .008, m + .008))
 
 
 def door_leaves(L, F, h=2.10):
@@ -98,7 +107,7 @@ def door_leaves(L, F, h=2.10):
         c = np.asarray(g.minimum_rotated_rectangle.exterior.coords)[:4]; e = [np.linalg.norm(c[(k + 1) % 4] - c[k]) for k in range(4)]; k = 0 if abs(e[0] - w) < .02 else 1
         a, b = c[k], c[k + 1]; n = c[(k + 2) % 4] - b; t = np.linalg.norm(n); n = n / t; u = (b - a) / w; m = (a + b) / 2 + n * t / 2; q = lambda s0, s1, d: Polygon([m + u * s + n * r for s, r in ((s0, -d), (s1, -d), (s1, d), (s0, d))])
         W = w / 2; out += [S.prism(q(-W, -W + .05, t / 2 + .01), F, F + h), S.prism(q(W - .05, W, t / 2 + .01), F, F + h), S.prism(q(-W, W, t / 2 + .01), F + h - .05, F + h), S.prism(q(-W + .05, W - .05, .02), F + .005, F + h - .05)]
-        out += [S.prism(q(-W + .15, W - .15, .03), F + z0, F + z1) for z0, z1 in ((.15, .85), (.98, h - .18))]
+        out += [S.prism(q(-W + .20, W - .20, .03), F + z0, F + z1) for z0, z1 in ((.097, .806), (.945, 1.868))]                 # section B-B
     return S.union(out)
 
 
@@ -143,10 +152,8 @@ def shop(w, X):
     entry = box(9.75, -.25, 11.25, 0); w.add("walls and columns", P.openings(W, B1, top, [(entry, B1, B1 + 2.20)] + [(g, 0.0, 2.10) for g, _, _ in d1]), storey=st, kind="wall")
     w.add("lift door", door_leaves(d1, 0.0), storey=st, kind="door")
     # entrance door: 100 + 50 (plan), height and fields of the north facade
-    n = sh["north"]; o, _, blue = O.shape(n, -10.4, -.6, 1.8, 1.5); z0, z1 = B1, B1 + 2.20; bx = unary_union(blue).bounds; mv = lambda g: O.moved(g, (bx[0], bx[2]), (-11.25, -9.75)); f = [q for q in polygonize(unary_union(noded(blue, .004))) if .1 < q.area < 2.2 and q.bounds[3] < 1.6]
-    field = [q for q in f if not any(r is not q and q.contains(r.representative_point()) for r in f)]; R = box(-11.25, z0, -9.75, z1); sp = -10.25
-    leaf = up("north", box(-11.20, z0 + .01, sp - .003, z1 - .05) | box(sp + .003, z0 + .01, -9.80, z1 - .05), -.20, -.15); rim = up("north", R - box(-11.20, z0 - 1, -9.80, z1 - .05), -.25, -.10)
-    w.add("entrance door", leaf + rim + up("north", unary_union([mv(q) for q in field]), -.21, -.14), storey=st, kind="door")
+    n = sh["north"]; o, _, blue = O.shape(n, -10.4, -.6, 1.8, 1.5); z0, z1 = B1, B1 + 2.20; bx = unary_union(blue).bounds; mv = lambda g: O.moved(g, (bx[0], bx[2]), (-11.25, -9.75)); f, t = P.fields(box(*bx), [l for l in blue if abs(np.diff(np.asarray(l.coords), axis=0)).min(1).max() < 2e-3], bar=.17)
+    O.note("north", box(*bx), (bx[0], bx[2]), (-11.25, -9.75)); w.add("entrance door", O.framed("north", f, -.17, mv(box(*bx)), move=mv) + up("north", mv(t), -.195, -.145) + up("north", box(-11.25, z0, -9.75, z0 + .06), -.20, -.14), storey=st, kind="door")
     # arched shop windows. Facade outlines (blue), carried to the place of the plan
     fr, gl, wall = [], [], []
     def front(o, blue_in, a, b, p, q, lo=B1, hi=top, ends=(0, 0)):
@@ -154,16 +161,16 @@ def shop(w, X):
         p, q = np.asarray(p, float), np.asarray(q, float); L = np.linalg.norm(q - p); u = (q - p) / L; m = [O.moved(g, (a, b), (0, L)) for g in o]
         up1 = lambda g, d0, d1: S.upright(g, u, d0, d1, o=tuple(p)); wall.append(up1(box(ends[0], lo, L - ends[1], hi) - unary_union(m), -.20, 0))
         for g in m:
-            i = g.buffer(-.05, join_style=2); fr.append(up1(g - i, -.12, -.06)); gl.append(up1(i, -.10, -.08))
+            i = g.buffer(-.05, join_style=2); j = g.buffer(-.08, join_style=2); fr.extend([up1(g.buffer(.012, join_style=2) - i, -.12, -.06), up1(i - j, -.114, -.066)]); gl.append(up1(j, -.10, -.08))
     S_ = sh["south"]; E = sh["east"]
     arc = lambda s, u0, u1: opening_outline(s, u0, u1)
     front([arc(S_, 2.3, 4.7)], None, 2.40, 4.55, (2.40, -9.2), (4.55, -9.2)); front([arc(S_, 4.7, 9.7)], None, 4.85, 9.55, (4.85, -9.2), (9.55, -9.2)); front([arc(S_, 9.7, 14.6)], None, 9.85, 14.345, (9.85, -9.2), (14.345, -9.2))
-    g = arc(S_, -1.8, 2.15); front([g], None, *g.bounds[::2], (-1.04, -8.773), (2.10, -9.2))
+    g = arc(S_, -1.8, 2.15); O.note("south", g, g.bounds[::2], (-1.04, 2.10)); front([g], None, *g.bounds[::2], (-1.04, -8.773), (2.10, -9.2))
     g = arc(E, -9.3, -6.6); front([g], None, *g.bounds[::2], (14.643, -9.2), (16.30, -6.698))
     ea = [arc(E, -6.55, -4.5), arc(E, -2.2, -.1)]; front(ea, None, -6.40, -.30, (16.30, -6.40), (16.30, -.30), ends=(0, 0))
     door = S.prism(box(16.0, -4.35, 16.4, -2.35), B1, top); wall = [m - door if k == len(wall) - 1 else m for k, m in enumerate(wall)]
-    w.add("shop front", S.union(wall), storey=st, kind="wall", inferred="the facades draw arched openings from +-0.00 to +2.00; the 50 cm plinth below them and the 20 cm depth (posts of the plan) follow from the floor at -0.50")
-    f, t = P.pane(-4.35, -2.35, B1, top, cuts=[-3.35], bar=.07); f = f | box(-4.35, B1 + 2.10, -2.35, B1 + 2.17); t = t - box(-4.35, B1 + 2.10, -2.35, B1 + 2.17); fr.append(up("east", f, 16.18, 16.24)); gl.append(up("east", t, 16.20, 16.22))
+    w.add("shop front", S.union(wall) - S.prism(W, B1 - 1, top + 1), storey=st, kind="wall", inferred="the facades draw arched openings from +-0.00 to +2.00; the 50 cm plinth below them and the 20 cm depth (posts of the plan) follow from the floor at -0.50")
+    f, t = P.leaves(-4.35, -2.35, B1, top, 2); fr.append(O.framed("east", f, 16.21, box(-4.35, B1, -2.35, top))); gl.append(up("east", t, 16.20, 16.22))
     w.add("shop window frames", S.union(fr), storey=st, kind="frame"); w.add("shop glass", S.union(gl), storey=st, kind="glass")
 
 
@@ -187,7 +194,9 @@ def flats(w, X, F):
     # slab with balconies; behind the big arches it stops 10 cm short of the glass
     ho = [X.shaft, X.hall_hole] + ([] if F == FL[0] else X.air); back = [box(16.15, -7.35, 17, -3.50), box(-3, -7.35, -1.75, -4.0)]; ext = [X.balcony[0], X.balcony[1]] + ([X.nw] if F == FL[0] else [])
     full = unary_union([X.floor, *ext]) - unary_union(ho + back); hall = box(7.65, -3.25, 11.35, -.25)
-    w.add("floor slab", S.prism(full - hall, F - SLAB, F) + S.prism(full & hall.buffer(.01), F - THIN, F), storey=st, kind="slab")
+    slab = S.prism(full - hall, F - SLAB, F) + S.prism(full & hall.buffer(.01), F - THIN, F)
+    if F > FL[0]: slab = slab - X.stairwin["holes"][FL.index(F) - 1]            # the stair windows stand half a storey higher and cross the slab line
+    w.add("floor slab", slab, storey=st, kind="slab")
     balconies(w, X, F, st)
 
 
@@ -196,15 +205,15 @@ def balconies(w, X, F, st):
     up_, rail, gls = [], [], []
     for g, x0, x1, wall_x in ((X.balcony[0], -1.90, 2.30, 2.10), (X.balcony[1], 12.10, 16.30, 12.30)):
         path = [(x0, -8.15), (x0, -9.85), (x1, -9.85), (x1, -9.20)] if x0 < 0 else [(x1, -8.15), (x1, -9.85), (x0, -9.85), (x0, -9.20)]; o = Polygon([(x0, -8.15), (x0, -9.85), (x1, -9.85), (x1, -8.15)]) - X.floor; inn = Polygon(X.balc_in[0 if x0 < 0 else 1]) - X.floor
-        ring = o - inn; up_ += [S.prism(ring, F - .01, F + .15), S.prism((o.buffer(.05, join_style=2) - inn) - X.floor, F + .15, F + .20)]
+        ring = o - inn; up_ += [S.prism(ring, F, F + .15), S.prism((o.buffer(.05, join_style=2) - inn) - X.floor, F + .15, F + .20)]
         c = LineString(path).parallel_offset(.075, "left" if x0 < 0 else "right", join_style=2); band = c.buffer(.025, cap_style=2, join_style=2) - X.floor
-        rail += [S.prism(band, F + .25, F + .31), S.prism(band, F + 1.12, F + 1.20)]; gls.append(S.prism(c.buffer(.008, cap_style=2, join_style=2) - X.floor, F + .31, F + 1.12)); pts = np.asarray(c.coords); L = c.length
+        thin = c.buffer(.017, cap_style=2, join_style=2) - X.floor; rail += [S.prism(band, F + .25, F + .28), S.prism(thin, F + .28, F + .31), S.prism(thin, F + 1.12, F + 1.15), S.prism(band, F + 1.15, F + 1.20)]; gls.append(S.prism(c.buffer(.008, cap_style=2, join_style=2) - X.floor, F + .31, F + 1.12)); pts = np.asarray(c.coords); L = c.length
         rail += [S.prism(Point(p).buffer(.025, cap_style=3) if False else box(p[0] - .025, p[1] - .025, p[0] + .025, p[1] + .025), F + .20, F + 1.13) for p in pts]
     w.add("balcony upstands", S.union(up_), storey=st, kind="wall"); w.add("balcony railings", S.union(rail), storey=st, kind="guard"); w.add("balcony railing glass", S.union(gls), storey=st, kind="glass")
     # railing of the two French windows between the legs of the tall frames
     r, g = [], []
     for a, b in X.tall:
-        i = box(a + .02, F + .13, b - .02, F + .82); r.append(up("south", box(a, F + .10, b, F + .90) - i, 9.32, 9.36)); g.append(up("south", i, 9.335, 9.345))
+        i = box(a + .03, F + .13, b - .03, F + .82); r += [up("south", box(a, F + .10, b, F + .85) - i, 9.325, 9.355), up("south", box(a, F + .85, b, F + .90), 9.315, 9.365)]; g.append(up("south", i, 9.335, 9.345))
     w.add("French window railings", S.union(r), storey=st, kind="guard", inferred="drawn on the south facade only; that it stands between the legs of the frame is my choice"); w.add("French window railing glass", S.union(g), storey=st, kind="glass")
 
 
@@ -215,20 +224,20 @@ def facade_frames(w, X):
         d = o["d"]; w.add(f"pointed arch frame {side}", up(side, o["out"] - o["in"], d, d + .20), storey=st, kind="wall")
         a, b = o["in"].bounds[0], o["in"].bounds[2]; g = o["in"].buffer(-.05, join_style=2); ups = unary_union([box(a + (b - a) * k / 4 - .035, 2, a + (b - a) * k / 4 + .035, 13) for k in (1, 2, 3)]); w.add(f"pointed arch window {side}", up(side, (o["in"] - g) | (g & ups), d - .06, d), storey=st, kind="frame"); w.add(f"pointed arch glass {side}", up(side, g - ups, d - .035, d - .015), storey=st, kind="glass")
     for side, d, top in (("east", 16.30, 13.00), ("west", -.30, 13.30)):
-        ops = [X.arch[side, F] for F in FL] if ("east", FL[0]) in X.arch else X.arches[side]; a, b = ops[0].bounds[0], ops[0].bounds[2]; body = box(a - .20, 2.20, b + .20, top); lo = 2.20
+        ops = [X.arch[side, F] for F in FL] if ("east", FL[0]) in X.arch else X.arches[side]; a, b = ops[0].bounds[0], ops[0].bounds[2]; lo = 2.20 if side == "east" else 2.50; body = box(a - .20, lo, b + .20, top)      # west: they stand on the terrace
         for F, op in zip(FL, ops):
             body = body - unary_union([op, box(a, lo, b, op.bounds[1] + .3)]); lo = F + 2.70
         w.add(f"window strip {side}", up(side, body, d, d + .20), storey=st, kind="wall")
-    t = [O.moved(g, *r) for g, r in X.tallring]; w.add("tall round arched frames", S.union([up("south", g, 9.20, 9.40) for g in t]) + S.union([up("south", box(a, AT, b, AT + .05), 9.20, 9.25) for a, b in X.tall]), storey=st, kind="wall")
-    w.add("arch band of the stair tower", up("north", X.stairband, 0, .20), storey=st, kind="wall", inferred="drawn on the north facade only; that it stands out 20 cm like the other frames is my choice")
+    [O.note("south", g, *r) for g, r in X.tallring]; t = [O.moved(g, *r) for g, r in X.tallring]; w.add("tall round arched frames", S.union([up("south", g, 9.20, 9.40) for g in t]) + S.union([up("south", box(a, AT, b, AT + .05), 9.20, 9.25) for a, b in X.tall]), storey=st, kind="wall")
+    w.add("arch band of the stair tower", up("north", X.stairband, 0, .20) - S.prism(box(7.40, -1, 11.45, 2), 2, 2.65), storey=st, kind="wall", inferred="drawn on the north facade only; that it stands out 20 cm like the other frames is my choice")
     w.add("stair windows", S.union(X.stairwin["frames"]), storey=st, kind="frame"); w.add("stair window glass", S.union(X.stairwin["glass"]), storey=st, kind="glass")
     # canopy over the entrance, terrace that is not walked on: slab +2.20 to +2.50, upstand to +2.65, lip to +2.70
     r = sh["roof"]; c, ci = r.poly("9A373F"), r.poly("9A373E"); c = box(*c.bounds) | box(c.bounds[0], -.001, c.bounds[2], .1); ci = box(ci.bounds[0], -.01, *ci.bounds[2:])
-    rim = lambda o, i, wall: S.prism(o - i, 2.49, 2.65) + S.prism((o.buffer(.05, join_style=2) - i) - wall, 2.65, 2.70)
+    rim = lambda o, i, wall: S.prism(o - i, 2.50, 2.65) + S.prism((o.buffer(.05, join_style=2) - i.buffer(-.05, join_style=2)) - wall, 2.65, 2.70)
     w.add("entrance canopy", S.prism(c, 2.20, 2.50) + rim(c, ci, box(-9, -20, 30, 0)), storey=st, kind="slab"); w.add("upstand of the north-west terrace", rim(X.nw, X.nw_in, X.floor), storey=st, kind="wall")
     pipes = []
     for x, y in X.pipes:
-        pipes.append(S.cylinder((x, y), .045, 2.20 - 3.7 if x < 5 else 0.0, AT - SLAB, 16))
+        pipes.append(S.cylinder((x, y), .045, -1.55, AT - SLAB, 16))
     w.add("rain and drain pipes", S.union(pipes), storey=st, kind="equipment", inferred="places from the plans, 9 cm thick as on the facades; they run down to the ground")
 
 
@@ -248,8 +257,8 @@ def stairs(w, X):
         w.add("main stair", P.flight(T["typ"], F, rt), storey=ST[F], kind="stair"); w.add("stair railing", P.stair_rail(ring, T["typ"], F, rt, z1=F + 2.70) + S.guard([(8.825, -2.075), (10.175, -2.075)], F, h=.90, infill=None, rail=.05), storey=ST[F], kind="guard")
     w.add("guard at the stair", S.guard([(7.67, -2.075), (10.175, -2.075)], AT, h=.90), storey=ST[AT], kind="guard", inferred="open edge of the landing over the last flight")
     # inner stairs of flats 8 and 7: 15 risers over 2.70 m (18 cm; the text 20 x 25 does not fit the storey)
-    F = FL[3]; ri = 2.70 / 15; a = T["i8"]; w.add("inner stair of flat 8", P.flight(a, F, ri, waist=.12), storey=ST[F], kind="stair"); w.add("railing of the inner stair of flat 8", P.stair_rail([(5.65, -4.325), (6.225, -4.325), (6.225, -4.575), (5.65, -4.575)], a, F, ri, z1=AT), storey=ST[F], kind="guard")
-    b = T["i7"]; w.add("inner stair of flat 7", P.flight(b, F, ri, waist=.12), storey=ST[F], kind="stair"); w.add("railing of the inner stair of flat 7", P.stair_rail([(11.88, -4.375), (9.725, -4.375)], b, F, ri, z1=AT), storey=ST[F], kind="guard")
+    F = FL[3]; ri = 2.70 / 15; a = T["i8"]; w.add("inner stair of flat 8", P.flight(a, F, ri, waist=.12, base=F), storey=ST[F], kind="stair"); w.add("railing of the inner stair of flat 8", P.stair_rail([(5.65, -4.325), (6.225, -4.325), (6.225, -4.575), (5.65, -4.575)], a, F, ri, z1=AT), storey=ST[F], kind="guard")
+    b = T["i7"]; w.add("inner stair of flat 7", P.flight(b, F, ri, waist=.12, base=F), storey=ST[F], kind="stair"); w.add("railing of the inner stair of flat 7", P.stair_rail([(11.88, -4.375), (9.725, -4.375)], b, F, ri, z1=AT), storey=ST[F], kind="guard")
     w.add("guard at the inner stairs", S.guard([(9.725, -4.525), (11.33, -4.525)], AT, h=.90) + S.guard([(5.625, -3.47), (5.625, -4.575), (6.225, -4.575)], AT, h=.90), storey=ST[AT], kind="guard")
 
 
@@ -270,6 +279,7 @@ def prepare(X):
     X.nw = box(-1.90, -3.20, .30, 0); X.nw_in = box(-1.70, -3.21, .31, -.20); X.balcony = [box(-1.90, -9.85, 2.30, -8.15) - X.floor, box(12.10, -9.85, 16.30, -8.15) - X.floor]
     X.balc_in = [[(-1.70, -8.0), (-1.70, -9.65), (2.10, -9.65), (2.10, -8.0)], [(12.30, -8.0), (12.30, -9.65), (16.10, -9.65), (16.10, -8.0)]]
     X.inner_piers = Polygon(); X.air = [f for f in []]
+    X.flues = [sh["roof"].poly(h) for h in ("99FF38", "99FF35", "9A2D13")]
     X.pipes = [((p := g.pts(e)).min(0) + p.max(0)) / 2 for e in g.ents(layer="tar", kind="circle") if .05 < np.ptp(g.pts(e)[:, 0]) < .2]; X.pipes = [p for p in X.pipes if -8.6 < p[1] < -8.0 and (p[0] < -1 or p[0] > 15.5)]
     # pointed arches: yellow lines of the east and west facade
     X.pointed = {}
@@ -285,7 +295,7 @@ def prepare(X):
     X.stairband = (outl - inn) | (unary_union([box(outl.bounds[0], 2.20, outl.bounds[0] + .20, outl.bounds[1] + .02), box(outl.bounds[2] - .20, 2.20, outl.bounds[2], outl.bounds[1] + .02)]))
     X.stairwin = dict(holes=[], frames=[], glass=[])
     for F in FL:
-        o, _, blue = O.shape(n, -9.5, F + 2.1, F + 3.3, 1.2); f, t = O.fill(o, blue); r = ((o.bounds[0], o.bounds[2]), (-10.105, -8.905)); mv = lambda q: O.moved(q, *r); X.stairwin["holes"].append(up("north", mv(o), -.27, .02)); X.stairwin["frames"].append(up("north", mv(f), -.16, -.09)); X.stairwin["glass"].append(up("north", mv(t), -.135, -.115))
+        o, _, blue = O.shape(n, -9.5, F + 2.1, F + 3.3, 1.2); f, t = P.fields(o, blue); r = ((o.bounds[0], o.bounds[2]), (-10.105, -8.905)); O.note("north", o, *r); mv = lambda q: O.moved(q, *r); X.stairwin["holes"].append(up("north", mv(o), -.27, .02)); X.stairwin["frames"].append(O.framed("north", f, -.125, mv(o), move=mv)); X.stairwin["glass"].append(up("north", mv(t), -.135, -.115))
 
 
 def build(sh, more=False):

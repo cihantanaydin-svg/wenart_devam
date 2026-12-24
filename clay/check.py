@@ -43,6 +43,7 @@ def edges(parts, view, step=0.03, angle=12.0, delta=0.004, eps=0.006, joints=Tru
         v, f = mesh(m); v = view(v)
         t = trimesh.Trimesh(v, f, process=True, validate=False)
         a = t.face_adjacency_angles; i = a > np.radians(angle if p.kind != "plant" else 60)
+        nz = t.face_normals[t.face_adjacency][:, :, 2]; i |= (a > np.radians(0.2)) & (np.abs(nz).max(1) > 1e-6) & (nz.min(1) <= 1e-6) & (nz.max(1) >= -1e-6) & (nz[:, 0] * nz[:, 1] <= 1e-9)      # horizon of a curved surface
         E += [(v0, v1, k) for v0, v1 in zip(t.vertices[t.face_adjacency_edges[i, 0]], t.vertices[t.face_adjacency_edges[i, 1]])]
         V.append(t.vertices); F.append(t.faces + n); n += len(t.vertices)
     if not E:
@@ -51,9 +52,9 @@ def edges(parts, view, step=0.03, angle=12.0, delta=0.004, eps=0.006, joints=Tru
     P, own, seg = [], [], []; D = []
     for j, (a, b, k) in enumerate(E):
         L = np.linalg.norm((b - a)[:2])
-        if L < 0.02:
+        if L < 0.006:
             continue
-        m = max(2, int(L / step) + 1); t = (np.arange(m) + .5) / m
+        m = max(1 if L < 0.02 else 2, int(L / step) + 1); t = (np.arange(m) + .5) / m
         P.append(a + (b - a) * t[:, None]); own += [k] * m; seg += [j] * m
         d = (b - a)[:2] / L; D += [(-d[1], d[0])] * m
     P = np.vstack(P); own, seg, D = np.array(own), np.array(seg), np.array(D)
@@ -123,7 +124,7 @@ def reason(e, sheet, rules):
     for r, why in rules:
         if "layer" in r and not re.fullmatch(r["layer"], e.layer): continue
         if "block" in r and not any(re.fullmatch(r["block"], b) for b in (e.path or ("",))): continue
-        if "kind" in r and not re.fullmatch(r["kind"], e.kind): continue
+        if "kind" in r and not re.fullmatch(r["kind"] if isinstance(r["kind"], str) else "|".join(r["kind"]), e.kind): continue
         if "color" in r and e.color not in np.atleast_1d(r["color"]): continue
         if "handle" in r and e.handle not in r["handle"]: continue
         if "test" in r and not r["test"](sheet.pts(e)): continue          # any other property of the line, in sheet metres
@@ -134,12 +135,14 @@ def reason(e, sheet, rules):
     return None
 
 
-def compare(name, sheet, parts, view, box, rules=(), extra=(), known=(), kinds=None, tol=0.03, out=None, px=2400, bit=0.12, say=True, joints=True, also=()):
+def compare(name, sheet, parts, view, box, rules=(), extra=(), known=(), kinds=None, tol=0.03, out=None, px=2400, bit=0.12, say=True, joints=True, also=(), moved=()):
     """both directions for one sheet, judged point by point along every line.
     rules: written reasons for drawn lines that are no part of the model; known: outlines the model uses although no edge shows them
     (openings, painted lines); extra: reasons for model parts that the sheet does not draw [(name pattern, text)].
     also: [(parts, view)] what the sheet draws although something covers it (steps above the cut, walls under a roof, a window behind a glass
-    railing): seen on its own, compared like the rest. A leftover shorter than `bit` metres per drawn line is ignored. Returns a report dict"""
+    railing): seen on its own, compared like the rest.
+    moved: [(box, function, reason)] things that two sheets draw at slightly different places: the lines in the box are carried by the function (the same
+    that the model used) and then compared, so only the place is excused, never the shape. A leftover shorter than `bit` metres per drawn line is ignored. Returns a report dict"""
     import collections, fnmatch
     from . import look
     from shapely.geometry import LineString
@@ -151,7 +154,12 @@ def compare(name, sheet, parts, view, box, rules=(), extra=(), known=(), kinds=N
     kp += [q for ps, v in also for q in [edges(ps, v, joints=joints)[0]] if len(q)]
     ref = np.vstack([mp] + kp) if kp else mp
     ok = (cKDTree(ref).query(dp)[0] < tol) | inside(parts, view, dp)
-    fine = cKDTree(dp).query(mp)[0] < tol
+    tree = cKDTree(ref); shift = []; dq = [dp]
+    for bx, fn, text in moved:
+        j = np.nonzero(~ok & (dp[:, 0] >= bx[0]) & (dp[:, 0] <= bx[2]) & (dp[:, 1] >= bx[1]) & (dp[:, 1] <= bx[3]))[0]
+        if len(j):
+            q = np.asarray(fn(dp[j])); hit = tree.query(q)[0] < tol; ok[j[hit]] = True; dq.append(q[hit]); shift.append((text, int(hit.sum()) * 0.02))
+    fine = cKDTree(np.vstack(dq)).query(mp)[0] < tol
     miss = np.bincount(do, ~ok, len(es)) * 0.02
     why = [reason(e, sheet, rules) if miss[k] > 0 else None for k, e in enumerate(es)]
     un, lo = collections.defaultdict(lambda: [0, 0.0, []]), collections.defaultdict(lambda: [0, 0.0])
@@ -177,6 +185,8 @@ def compare(name, sheet, parts, view, box, rules=(), extra=(), known=(), kinds=N
         print(f"== {name}: drawn lines {tot:.0f} m, in the model {rep['in_model_m']} m, unexplained {rep['unexplained_m']:.1f} m")
         for k, v in sorted(rep["unexplained"].items(), key=lambda t: -t[1][1])[:14]:
             print("   ? drawn, not in the model:", k, v)
+        for x in sorted({x for x, _ in shift}):
+            print(f"   ~ compared after moving: {x} ({sum(m for y, m in shift if y == x):.1f} m fit)")
         for k, v in rep["left_out"].items():
             print(f"   - left out: {k} ({v[0]} lines, {v[1]} m)")
         for p, m, sh, w in sorted(model_only, key=lambda t: -t[1]):

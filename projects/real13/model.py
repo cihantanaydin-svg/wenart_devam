@@ -27,9 +27,25 @@ SHEETS.update(
     west=(at(79481.60, Z0), (78960, -24060, 80860, -21450)),            # batı cephesi: right hand = -y
     south=(at(81809.50, Z0), (80860, -24060, 84130, -21450)),           # güney cephesi: right hand = +x
     north=(at(86708.50, Z0), (84130, -24060, 87500, -21450)),           # kuzey cephesi: right hand = -x
-    site=(at(43266.80, -22148.60, 25), (42740, -23000, 44300, -21450)), site2=(at(44758.20, -22148.60, 25), (44300, -23000, 45610, -21450)))
+    site=(at(43266.80, -22148.60, 25), (42740, -23000, 44300, -21450)), site2=(at(44744.38, -22148.60, 25), (44300, -23000, 45610, -21450)))
 
 
 def load():
     d = dwg.load(DWG, OUT)
     return d, {k: Sheet(d, f, b, k) for k, (f, b) in SHEETS.items()}
+
+
+_B = {}
+CUT_AA, CUT_BB = -1.227, 5.339                # section lines (roof plan, layer MERBAS)
+
+
+def build():
+    """the whole site"""
+    from projects.real13 import building
+    if "w" not in _B:
+        d, sh = load(); w = World(); b, X = building.build(sh, True); w.place(b, Frame(), "building"); _B["w"] = w
+        try:
+            from projects.real13 import ground; ground.build(w, sh, X)
+        except ImportError:
+            pass
+    return _B["w"]
