@@ -2,8 +2,9 @@
 A line check never sees a hole in front of a stair, a forgotten door, a room without a way in or an open edge; a walk does.
     python3 -m clay.desk walk <project> [level ..]      the lists, and for every level a map: black wall, blue glass, brown door, green reached, yellow only through glass, red not reached
 Every upright line of a 10 cm grid is cut with all solids. A place to stand has 1.60 m of air over it (low, so that only real walls stop the walk) and nothing solid within 20 cm; one goes on to places at most 20 cm away
-and 25 cm higher or lower. Doors count as open, glass as closed (a floor that is reached only through glass needs a door leaf there: look)."""
+and 25 cm higher or lower. Doors and gates count as open, glass as closed (a floor that is reached only through glass needs a door leaf there: look)."""
 from __future__ import annotations
+import re
 import numpy as np
 from .world import mesh
 
@@ -82,9 +83,10 @@ def walk(world, cell=.1, box=None, skip=("plant", "water", "furniture"), open_=(
     P = [p for p in world.parts if p.kind not in skip]; b = np.array([p.solid.bounding_box() for p in P]); lo, hi = b[:, :3].min(0), b[:, 3:].max(0)
     if box: lo[:2], hi[:2] = np.maximum(lo[:2], box[:2]), np.minimum(hi[:2], box[2:])
     G = (lo[0] + .0137, lo[1] + .0171, int((hi[0] - lo[0]) / cell), int((hi[1] - lo[1]) / cell), cell, lo[2] - 1); nx, ny = G[2:4]
+    way = lambda p: p.kind in open_ or p.kind not in FLOORS + ("wall",) and re.search(r"\b(gate|door)", p.name) is not None          # garden gates and glass doors open too
     slim = lambda p: p.kind not in FLOORS and 2 * p.solid.volume() / max(p.solid.surface_area(), 1e-9) < .06
     idx = lambda f: ([p for p in P if f(p)], [k for k, p in enumerate(P) if f(p)])
-    S = _cut(*idx(lambda p: p.kind not in open_ + glass + frames), G); thin = _skin(*idx(lambda p: p.kind not in open_ + glass + frames and slim(p)), G); D = _skin(*idx(lambda p: p.kind in open_), G); W = _skin(*idx(lambda p: p.kind in glass), G); R = _skin(*idx(lambda p: p.kind in frames), G)
+    S = _cut(*idx(lambda p: p.kind not in glass + frames and not way(p)), G); thin = _skin(*idx(lambda p: p.kind not in glass + frames and not way(p) and slim(p)), G); D = _skin(*idx(way), G); W = _skin(*idx(lambda p: p.kind in glass and not way(p)), G); R = _skin(*idx(lambda p: p.kind in frames), G)
     c, z = S.col, S.hi; stand = ~S.blocks(c, z, .02, HEAD); near = [(i, j) for i in range(-2, 3) for j in range(-2, 3) if i * i + j * j <= 4]
     I, J = c // ny, c % ny; c, z, I, J = c[stand], z[stand], I[stand], J[stand]; who = S.part[stand]; N = len(c)
 
