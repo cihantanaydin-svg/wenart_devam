@@ -168,13 +168,14 @@ def surround(rect, width, sides="lrtb"):
     return g - box(*rect)
 
 
-def bars(lines, lo=0.03, hi=0.125, least=0.08):
+def bars(lines, lo=0.03, hi=0.125, least=0.08, join=0.06):
     """timbers (posts, ties, braces, rafters) drawn as pairs of parallel lines: the outline between each pair, where both lines run side by side.
-    Closed shapes are not needed, so a tie that ends open at a wall is found too, and the triangle beside a brace stays open"""
-    L = [np.asarray(l.coords if hasattr(l, "coords") else l, float)[[0, -1]] for l in lines]; L = [l for l in L if np.linalg.norm(l[1] - l[0]) > least]; out = []
+    Closed shapes are not needed, so a tie that ends open at a wall is found too, and the triangle beside a brace stays open.
+    A level line bounds a timber on one side only (rafter, gap, tie): lines that start and end together belong together. join: level timbers that end this close to a post run into it"""
+    L = [np.asarray(l.coords if hasattr(l, "coords") else l, float)[[0, -1]] for l in lines]; L = [l for l in L if np.linalg.norm(l[1] - l[0]) > least]; out = []; flat = []
     for i, a in enumerate(L):
         d = np.linalg.norm(a[1] - a[0]); u = (a[1] - a[0]) / d; n = np.array([-u[1], u[0]])
-        for b in L[i + 1:]:
+        for j, b in enumerate(L[i + 1:], i + 1):
             v = (b[1] - b[0]) / np.linalg.norm(b[1] - b[0])
             if abs(v[0] * u[1] - v[1] * u[0]) > 0.02:
                 continue
@@ -183,7 +184,19 @@ def bars(lines, lo=0.03, hi=0.125, least=0.08):
                 continue
             t = np.sort((b - a[0]) @ u); s0, s1 = max(0.0, t[0]), min(d, t[1])
             if s1 - s0 > least:
-                out.append(Polygon([a[0] + u * s0, a[0] + u * s1, a[0] + u * s1 + n * h, a[0] + u * s0 + n * h]))
+                q = Polygon([a[0] + u * s0, a[0] + u * s1, a[0] + u * s1 + n * h, a[0] + u * s0 + n * h])
+                if abs(u[1]) < 0.01 and s1 - s0 > 0.3:
+                    flat.append(((s1 - s0) / (max(d, t[1]) - min(0.0, t[0])), i, j, q))
+                else:
+                    out.append(q)
+    side = []                                                     # (line, above or below, from, to) already taken
+    post = unary_union([q for q in out if q.bounds[3] - q.bounds[1] > 0.3])
+    for _, i, j, q in sorted(flat, key=lambda f: -f[0]):
+        x0, z0, x1, z1 = q.bounds; mine = [(k, L[k][0][1] < (z0 + z1) / 2) for k in (i, j)]
+        if any(k == k2 and up != up2 and min(x1, b2) - max(x0, a2) > 0.05 for k, up in mine for k2, up2, a2, b2 in side):
+            continue
+        side += [(k, up, x0, x1) for k, up in mine]
+        e = [x0 - join if post.intersects(box(x0 - join, z0, x0, z1)) else x0, x1 + join if post.intersects(box(x1, z0, x1 + join, z1)) else x1]; out.append(box(e[0], z0, e[1], z1))
     return unary_union([q.buffer(5e-4, join_style=2) for q in out])
 
 
@@ -193,3 +206,45 @@ def panelled(leaf, z0, z1, fields, edge=0.10, relief=0.01):
     a, b = c[k], c[k + 1]; u = (b - a) / e[k]; w = c[(k + 3) % 4] - a; t = w / np.linalg.norm(w)
     q = Polygon([a + u * edge - t * relief, b - u * edge - t * relief, b - u * edge + w + t * relief, a + u * edge + w + t * relief])
     return S.prism(leaf, z0, z1) + S.union([S.prism(q, z0 + f, z0 + g) for f, g in fields if z0 + g < z1])
+
+
+def numbered(faces, labels, last=None):
+    """stair treads named by the numbers written on them: faces of the drawn stair lines, labels [(point, number)] -> outlines in climbing order.
+    Strips between a nosing line and the riser line behind it join the tread above. last: leave out this and higher numbers (they stand on the landing)"""
+    T = {}
+    for p, n in labels:
+        f = [q for q in faces if q.contains(Point(p))]
+        if f and (last is None or n < last):
+            T[n] = min(f, key=lambda q: q.area)
+    miss = [n for n in range(1, max(T) + 1) if n not in T]
+    if miss:
+        raise ValueError(f"no closed tread for the numbers {miss}")
+    used = list(T.values())
+    for f in faces:
+        if any(f is u for u in used) or 2 * f.area / f.length > 0.05:
+            continue
+        near = [n for n in T if T[n].buffer(0.004).intersection(f).area > 0.25 * 0.004 * f.length / 2 * 0.5 and T[n].buffer(0.004).intersection(f).length > 0.4 * f.length / 2]
+        if near:
+            n = max(near); T[n] = unary_union([T[n].buffer(1e-4), f.buffer(1e-4)]).buffer(-1e-4)
+    return [max(S.polys(T[n]), key=lambda q: q.area) for n in sorted(T)]
+
+
+def flight(treads, z0, rise, waist=0.15, base=None):
+    """a stair from its tread outlines in climbing order with a smooth sloping underside, `waist` below the inner corners of the steps.
+    Tread k has its top at z0 + (k+1) rise. base: nothing below this level (the floor it stands on)"""
+    out = []; n = len(treads)
+    for k, g in enumerate(treads):
+        top = z0 + (k + 1) * rise; c = np.asarray(g.simplify(0.002).exterior.coords)[:-1]; lo = []
+        for p in c:
+            P = Point(p); before = k > 0 and treads[k - 1].distance(P) < 0.02; after = k < n - 1 and treads[k + 1].distance(P) < 0.02
+            if before == after:                                # a corner at a wall, or the point round which the steps turn: by its place between both edges
+                a = treads[k - 1].distance(P) if k else None; b = treads[k + 1].distance(P) if k < n - 1 else None
+                t = 0.5 if a is None or b is None or a + b < 1e-6 else a / (a + b)
+                if a is None: t = 0.0 if b and b > 0.05 else 1.0
+                if b is None: t = 1.0 if a and a > 0.05 else 0.0
+            else:
+                t = 0.0 if before else 1.0
+            lo.append(top - rise - waist + rise * t)
+        m = S.M.hull_points(np.array([(*p, top) for p in c] + [(*p, z) for p, z in zip(c, lo)])) ^ S.prism(g, top - 3, top + 0.01)
+        out.append(m if base is None else m.trim_by_plane((0, 0, 1), base))
+    return S.union(out)

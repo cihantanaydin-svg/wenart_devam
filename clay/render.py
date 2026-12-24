@@ -166,6 +166,9 @@ def _lines(sc, out, size):
         j &= ~((K[s1] == K[s2]) & soft[K[s1]])                # no facet lines on plants
         joint = (K[s1] != K[s2]) & flat[K[s1]] & flat[K[s2]] & (N[s1][..., 2] > 0.5)      # joints between drawn ground surfaces, seen from above
         E[s1] = np.maximum(E[s1], np.maximum(j * 0.75, joint * 0.5))
+    n, lab, st, _ = cv2.connectedComponentsWithStats((E > 0).astype(np.uint8), connectivity=8)         # specks: a line that the picture can only show in bits is left out
+    bit = np.maximum(st[:, cv2.CC_STAT_WIDTH], st[:, cv2.CC_STAT_HEIGHT]) < 7 * k; bit[0] = False; E[bit[lab]] = 0
+    crowd = cv2.blur((E > 0).astype(np.float32), (13 * k, 13 * k)); E *= np.clip(1.55 - 2.2 * crowd, 0.3, 1.0)      # many lines on a small spot (a far door or ornament) would read as dirt
     E = cv2.GaussianBlur(E, (0, 0), 0.45 * k)
     im = np.asarray(Image.open(out).convert("RGB")).astype(np.float32)
     if im.shape[:2] != (H, W):

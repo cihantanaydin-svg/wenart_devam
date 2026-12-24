@@ -134,7 +134,7 @@ def draw(c, ents, by="aci", texts=True, w=1, col=None, ids=False, hatch=True, id
                 m = e.data.get("mtext")
                 if m:
                     ap = e.data.get("ap", 7)
-                    c.text(e.pts[0], e.text, k, e.height, e.rot, "lms"[(ap - 1) % 3] + "ams"[(ap - 1) // 3] if "\n" not in e.text else "la", True)
+                    c.text(e.pts[0], e.text, k, e.height, e.rot, "lmr"[(ap - 1) % 3] + "ams"[(ap - 1) // 3] if "\n" not in e.text else "la", True)
                 else:
                     c.text(e.pts[0], e.text, k, e.height, e.rot, {0: "l", 1: "m", 2: "r"}.get(e.data.get("h", 0), "l") + "s", True)
         elif e.kind == "hatch":

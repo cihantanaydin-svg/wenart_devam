@@ -23,6 +23,7 @@
 | west bathroom window | west facade 15 cm nearer to the entrance than the dimensions of the plan | plan |
 | posts of dining window, sliding doors | plan draws the post in the middle, facades beside it | facades |
 | terrace beam | section B-B straight at +3.00; facades arches up to +3.20 | arches |
+| band round the tall window beside the entrance | east facade draws a band of 15 cm; both plans and the north facade show nothing standing out | flat band, 1.5 cm |
 | balcony side parapet | section B-B +4.40, two facades +4.30 | +4.30 |
 | front edge of the small tiled roofs | 10 cm (south facade, section), 5 cm (west, east) | 10 cm |
 | edge of the porch roof | north facade 5 cm higher than west and east | north |
@@ -40,8 +41,9 @@
 - **Railing of the gallery and the stairwell** on the first floor: same rails as the stair (section A-A).
 - **Foundation walls** under all outer walls: the sections show them at the cuts only.
 - **Overflow channel** round all four sides of the pool: section B-B shows two.
-- **Air shaft window** in the bathroom: sill at +5.40, head like all others.
-- **Roof timber** stands only at the two section lines, exactly as drawn. The purlins and the frames behind are not built: no sheet says how many there are.
+- **Air shaft window** in the bathroom: sill at +5.40, head like all others. It lies above the cut of the floor pictures, so they do not show it.
+- **Roof timber** stands only at the two section lines, exactly as drawn; only the eaves purlin runs all round. The other purlins and the frames behind are not built: no sheet says how many there are.
+- **Closing board** at the end of the garage eaves beside the porch: the sheets show only the front.
 - **Gates** are not drawn, so the openings in the garden wall are free.
 
 ## Drawn but left out

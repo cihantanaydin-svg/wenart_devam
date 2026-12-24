@@ -131,6 +131,9 @@ def storey(w, sh, k, z):
             wall = (wall + S.prism(h[0].buffer(.002, join_style=2), z, z + SLAB)) - h[3]
     for f in flue:
         wall = wall - S.prism(f, z - 1, z + 9)
+    for e in s.ents(kind="circle", box=(11.7, 1.6, 12.4, 2.4)):        # two round pipes in the kitchen flue (plans, roof plan)
+        if .14 < np.ptp(s.pts(e)[:, 0]) < .18:
+            wall = wall - S.prism(s.poly(e), z - 1, z + 9)
     # beams (sections): 25 cm wide under the slab along the outer walls, 5 cm wider than the walls
     ring = foot - foot.buffer(-.25, join_style=2)
     wall = wall + (S.prism(ring, z + BEAM, z + SLAB) - S.union([S.prism(h[0].buffer(.06, join_style=2), z, h[2]) for h in holes if len(h) == 3 and h[2] > z + BEAM]))
@@ -171,7 +174,7 @@ def tall_window(acc, sh, o, face, z):
     u = SIDE["east"]; d = float(o["p"] @ normal("east")); s = sh["east"]; hs = sorted({round(float(s.pts(e)[0, 1]), 3) for e in s.ents(layer="DOĞRAMA", kind="line", box=(.45, .5, 1.75, 5.95)) if abs(np.ptp(s.pts(e)[:, 1])) < 1e-3 and np.ptp(s.pts(e)[:, 0]) > .4 and e.color == 6})
     fr, gl, sa = cells([.5, 1.7], z, z + BEAM, [False], [q for q in hs if z < q < z + BEAM - .06]); acc["frames"].append(S.upright(fr, u, d - .025, d + .025)); acc["glass"].append(S.upright(gl, u, d - .01, d + .01))
     if z == FF:
-        acc["bands"].append(S.upright(P.surround((.5, GF, 1.7, FF + BEAM), BAND, "lt"), u, face, face + RELIEF))
+        acc["bands"].append(S.upright(P.surround((.5, GF, 1.7, FF + BEAM), BAND, "lt"), u, face, face + .015))      # flat: neither plan nor the north facade shows it standing out
 
 
 # ------------------------------------------------------------------ stair, terrace, porch
@@ -269,6 +272,10 @@ def roofs(w, sh):
         shell = shell - S.prism(unary_union([box(*b) for b in SHAFT.values()]), 0, 12)
         if cut is not None:
             shell, kb, gut = shell - cut, kb - cut, gut - cut
+        if n == "garage":                                                        # the box eaves in front of the house wall end at x = 6.20: closed with a board
+            i = lambda d: o.buffer(-d, join_style=2) & box(6.15, -3, 6.2, 0)
+            w.add("end board of the garage eaves", S.union([S.prism(i(.002), z - .2, z), S.prism(i(.05), z - .25, z - .2), S.prism(i(.1), z - .3, z - .25)] + [S.under_roof(i(.012) & f, z, [p.shift(-M.TILES + .001)]) for f, p in r.faces if f.intersects(i(.012))]),
+                  storey=R, kind="slab", inferred="the open end of the box eaves beside the house wall is closed; the sheets show only its front")
         w.add(f"{n} roof", shell, storey=R, kind="roof"); w.add(f"{n} roof kerb", kb, storey=R, kind="slab"); w.add(f"{n} roof gutter", gut, storey=R, kind="roof")
     return main, garage
 
@@ -332,14 +339,21 @@ def beds(w):
 
 
 def timber(w, sh, main, garage):
-    """the roof timber exactly as the two sections draw it, 10 cm thick behind the section line; no sheet says how many frames follow"""
+    """the roof timber exactly as the two sections draw it, 10 cm thick behind the section line; no sheet says how many frames follow. The eaves purlin runs all round"""
     out = []
     for k, bx, u, d, r, z in (("aa", (6.0, 6.5, 16.2, 8.6), (1, 0), -M.CUT_AA, main, RF), ("aa", (0, 3.5, 6.2, 5.2), (1, 0), -M.CUT_AA, garage, FF),
                               ("bb", (-14.8, 6.5, -M.CUT_BB[2], 8.7), (0, -1), -M.CUT_BB[0], main, RF), ("bb", (-M.CUT_BB[2], 6.5, -1.6, 8.7), (0, -1), -M.CUT_BB[1], main, RF)):
-        s = sh[k]; ls = lines(s, "DUVAR|MB", bx, [2]); flat = lambda l: abs(l.coords[0][1] - l.coords[-1][1]) < 1e-3
+        s = sh[k]; ls = lines(s, "DUVAR|MB", bx if k == "aa" else (-14.8, 6.5, -1.6, 8.7), [2]); flat = lambda l: abs(l.coords[0][1] - l.coords[-1][1]) < 1e-3
         foot = [box(l.bounds[0], z, l.bounds[2], z + .09) for l in ls if flat(l) and abs(l.coords[0][1] - z - .09) < .012 and .12 < l.length < .45]      # sole plates on the slab
-        m = S.upright(unary_union([P.bars(ls)] + foot) & box(-20, z, 20, 9), u, d - .12, d - .02)
+        g = unary_union([P.bars(ls)] + foot)
+        if r is garage:                                            # the ties are drawn up to the plaster: carried on to the bare wall
+            g = g.union(box(g.bounds[2] - .001, 0, 6.2, 9) & unary_union([box(q.bounds[2] - .1, q.bounds[1], 6.2, q.bounds[3]) for q in [g & box(g.bounds[2] - .1, z + .3, 7, 9)] for q in S.polys(q) if q.bounds[3] - q.bounds[1] < .13]))
+        m = S.upright(g & box(bx[0], z, bx[2], 9), u, d - .12, d - .02)
         out.append(m ^ r.body(z, drop=M.TILES + .005))
+    for r, z, cut in ((main, RF, None), (garage, FF, RUN_ON)):
+        o = r.outline if cut is None else r.outline | cut; ring = lambda a, b: (o.buffer(-a, join_style=2) - o.buffer(-b, join_style=2)) & r.outline
+        m = (S.prism(ring(.10, .24), z, z + .09) + S.prism(ring(.10, .20), z, z + .24)) ^ r.body(z, drop=M.TILES + .005)
+        out.append(m if cut is None else m - S.prism(FOOT["first"] | BALCONY | box(6.2, -3, 20, 9), 0, 9))
     w.add("roof timber at the section lines", S.union(out), storey=R, kind="timber")
 
 
