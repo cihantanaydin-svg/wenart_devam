@@ -86,6 +86,8 @@ def treads(region, nosings, walk):
         c = np.asarray(l.coords if hasattr(l, "coords") else l, float)
         u = (c[-1] - c[0]) / np.linalg.norm(c[-1] - c[0])
         far = LineString([c[0] - u * 0.35, c[-1] + u * 0.35]).intersection(region)     # a line that a cut symbol shortened runs on to the edge
+        if far.is_empty or far.length < 0.05:              # the first and last riser lie on the edge of the area
+            continue
         m = Point((c[0] + c[-1]) / 2)
         q = np.asarray(min(getattr(far, "geoms", [far]), key=lambda g: g.distance(m)).coords)
         ls.append(LineString([q[0] - u * 0.01, q[-1] + u * 0.01]))
@@ -362,6 +364,17 @@ def flight(treads, z0, rise, waist=0.15, base=None):
         m = S.M.hull_points(np.array([(*p, top) for p in c] + [(*p, z) for p, z in zip(c, lo)])) ^ S.prism(g, top - 3, top + 0.01)
         out.append(m if base is None else m.trim_by_plane((0, 0, 1), base))
     return S.union(out)
+
+
+def climb(path, treads, z0, rise, z1=None, step=0.05):
+    """a plan path beside a stair with the height of the steps next to it: (points, levels) for `solid.balustrade`. The line runs over the front edges of the
+    steps; it stays level where the path runs along a landing. z1: floor at the upper end"""
+    l = LineString(path); n = max(2, int(l.length / step)); s = np.unique(np.r_[np.linspace(0, l.length, n), [l.project(Point(p)) for p in l.coords]]); P = np.array([l.interpolate(t).coords[0] for t in s])
+    near = np.array([int(np.argmin([g.distance(Point(p)) for g in treads])) for p in P]); k, z = [], []
+    for i in np.unique(near):
+        j = np.nonzero(near == i)[0]; k.append(s[j[0]]); z.append(z0 + (i + 1) * rise); L = s[j[-1]] - s[j[0]]
+        if L > 0.6: k.append(s[j[-1]] - 0.02); z.append(z0 + (i + 1) * rise)
+    o = np.argsort(k); Z = np.interp(s, np.array(k)[o], np.maximum.accumulate(np.array(z)[o])); return P, list(Z if z1 is None else np.minimum(Z, z1))
 
 
 def stair_rail(path, treads, z0, rise, h=0.9, rail=0.05, post=0.03, mids=2, every=1, z1=None, closed=False):

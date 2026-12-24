@@ -219,6 +219,29 @@ def gaps(walls, lo=0.55, hi=1.35, tmax=0.32):
     return out
 
 
+def opening(walls, frame, point, most=3.0, plaster=0.025):
+    """one door or window opening, named by a point in it: the free width between the walls on both sides, the thickness from the drawn frame lines
+    (they run across the wall and stand out by the plaster on both faces). For openings that start at a cross wall, where `gaps` sees no wall end"""
+    W = unary_union(walls); p = np.asarray(point, float); best = None
+    for u in (np.array([1.0, 0]), np.array([0, 1.0])):
+        n = np.array([-u[1], u[0]]); s = []
+        for v in (u, -u):
+            x = LineString([p, p + v * most]).intersection(W)
+            if x.is_empty: break
+            s.append(min(Point(p).distance(g) for g in getattr(x, "geoms", [x])))
+        if len(s) < 2:
+            continue
+        w = sum(s); c = []
+        for l in frame:
+            q = np.asarray(l.coords if hasattr(l, "coords") else l, float)[[0, -1]] - p; a, b = q @ u, q @ n
+            if abs(a[0] - a[1]) < .004 and .05 < abs(b[0] - b[1]) < .62 and (-.012 < s[0] - a[0] < .062 or -.012 < a[0] + s[1] < .062) and b.min() < 0 < b.max(): c.append((b.min(), b.max()))
+        if c and (best is None or w < best[0]):
+            c = max(c, key=lambda t: t[1] - t[0]); best = (w, Polygon([p + u * i + n * j for i, j in ((-s[1], c[0] + plaster), (s[0], c[0] + plaster), (s[0], c[1] - plaster), (-s[1], c[1] - plaster))]))
+    if best is None:
+        raise ValueError(f"no opening with a drawn frame at {tuple(point)}")
+    return best[1]
+
+
 def rooms(outline, walls, doors=()):
     """the spaces of a floor: its outline without the walls, with every door opening closed"""
     solid = unary_union([q.buffer(0.012, join_style=2) for q in polys(list(walls)) + polys(list(doors))])

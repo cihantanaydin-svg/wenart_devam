@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 from clay import dwg, solid as S
 from clay.sheet import Sheet, noded
 from clay.solid import Frame
-from clay.world import World
+from clay.world import World, once
 
 DWG = os.environ.get("CLAY_DRAWINGS", "/home/user/old/old_run/projects") + "/real08/real08.dwg"
 OUT = os.environ.get("CLAY_OUT", "/home/user/work") + "/real08"
@@ -34,3 +34,17 @@ SHEETS.update(aa=(at(-.6569, Z1, .02), region(-.76, -.345, .52, .4)), bb=(at(1.1
 def load():
     d = dwg.load(DWG, OUT)
     return d, {k: Sheet(d, f, b, k) for k, (f, b) in SHEETS.items()}
+
+
+_B = {}
+CUT_AA, CUT_BB = None, None
+
+
+@once
+def build():
+    """the whole site: the base of A and B, block C with the car park, the tower three times, the ground"""
+    from projects.real08 import base, tower, block_c, ground
+    if "w" not in _B:
+        d, sh = load(); w = World(); BX = base.build(w, sh); T, TX = tower.build(sh); X = block_c.build(w, sh, TX, BX)
+        w.place(T, Frame(), "tower A"); w.place(T, Frame((38.55, 0), mirror=True), "tower B"); w.place(T, block_c.PLACE, "tower C"); ground.build(w, sh, X); _B.update(w=w, X=X, TX=TX, BX=BX)
+    return _B["w"]

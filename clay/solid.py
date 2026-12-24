@@ -255,9 +255,9 @@ def guard(path, z, h=1.0, post=0.04, rail=0.05, infill="rails", every=1.2, close
     return union(out)
 
 
-def balustrade(path, z, rails=((.04, .08), (.64, .68), (.75, .80)), bar=0.03, every=0.127, wide=0.05, ends=0.05, first=None):
+def balustrade(path, z, rails=((.04, .08), (.64, .68), (.75, .80)), bar=0.03, every=0.127, wide=0.05, ends=0.05, at=None):
     """a railing with upright bars along a plan path (corners and curves as points), standing on level z: rails = heights of the level bars over z, the uprights
-    fill the space between the first two. ends: width of the end posts (0: none). z: a level, or a list of levels at the path points for a railing that climbs"""
+    fill the space between the first two. ends: width of the end posts (0: none); at: places of the bars along the path, if the drawing gives them. z: a level, or a list of levels at the path points for a railing that climbs"""
     P = np.asarray(path, float); l = LineString(P); out = []; L = l.length
     if not np.isscalar(z):
         Z = np.asarray(z, float); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; zf = lambda t: float(np.interp(t, s, Z))
@@ -268,8 +268,8 @@ def balustrade(path, z, rails=((.04, .08), (.64, .68), (.75, .80)), bar=0.03, ev
     def up(t, w, d, z0, z1):
         t = min(max(t, w / 2), L - w / 2); a, b = (np.array(l.interpolate(min(max(t + k, 0), L)).coords[0]) for k in (-w / 2, w / 2)); u = (b - a) / np.linalg.norm(b - a); n = np.array([-u[1], u[0]]) * d / 2
         out.append(prism(Polygon([a + n, b + n, b - n, a - n]), zf(t) + z0, zf(t) + z1))
-    n = max(1, int(round((L - 2 * ends) / every))); t0 = ends + (L - 2 * ends) / n if first is None else first
-    for t in np.arange(t0, L - ends - bar / 2, (L - 2 * ends) / n if first is None else every): up(t, bar, bar, rails[0][1] - .01, rails[1][0] + .01)
+    n = max(1, int(round((L - 2 * ends) / every)))
+    for t in (ends + (L - 2 * ends) * np.arange(1, n) / n if at is None else at): up(t, bar, bar, rails[0][1] - .01, rails[1][0] + .01)
     if ends:
         for t in (0, L): up(t, ends, wide, 0, rails[-1][1])
     return union(out)
