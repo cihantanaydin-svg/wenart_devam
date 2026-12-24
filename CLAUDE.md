@@ -16,8 +16,8 @@ work on drawings never seen before. The user reads short, simple English and wan
    Roofs: the drawn hips, valleys and ridges close into faces (`clay/roof.py`). Windows and doors: place and width from the plan, heights and bars
    from the facade (`parts.joinery`), shapes on a facade are raised with `solid.upright`.
 5. *Check both ways* (`clay/check.py`): every drawn line is in the model or has a written reason; every model edge is drawn or
-   inferred. Plus written numbers: areas, risers, level marks. `shared`, `skins`, `buried` find parts in one another, skins of no
-   thickness, windows against earth. `clay/walk.py` walks through the model: rooms nobody can reach, holes in front of stairs, open edges. Walls that are only excused are violet on the overlay: look at each.
+   inferred. Plus written numbers: areas, risers, level marks. `shared`, `skins`, `buried`, `slots`, `swings` find parts in one another, skins of no
+   thickness, windows against earth, gaps over doors, drawn door leaves without a door. `clay/walk.py` walks through the model: rooms nobody can reach, holes in front of stairs, open edges. Walls that are only excused are violet on the overlay: look at each.
 6. *Fresh eyes.* Agents that see only the sheets and the clay get: "You are the architect of this project. What is wrong?" Fix,
    repeat. A score never overrules a picture that looks wrong.
 7. *Silent or contradicting sheets:* decide like an architect, set `inferred=` on the part, list it in `page.md`. Do not stop to ask.
@@ -48,8 +48,8 @@ land in the work folder (`OUT` in `model.py`). Done: real04, real07, real17, rea
 - Stairs: walking lines and dimension texts cut or misnumber steps. `parts.stair` reports every piece without a number: look at each one.
 - Faces that share a plane flicker, skins render black: cut one solid out of the other. Long sloping strips: cut across the slope (`ribbon`).
 *Checking*
-- A written reason can hide a fault. So can a guess about a small leftover: 0.5 m of "kerb" was the end of a roof 24 cm too low. Excuse single lines, never a box, and look at every excused spot in the clay.
+- A written reason can hide a fault. So can a guess about a small leftover: 0.5 m of "kerb" was the end of a roof 24 cm too low. Excuse single lines by handle, never a layer or a box (both hid real faults), and look at every excused spot in the clay.
 - `CLAY_SPOTS=1` prints the place of every open line. A rule for a kind of line ("slanted = window sign") needs a length limit, or it swallows a roof slope.
 - A line check does not see earth inside a light well, a slab missing over a room, a slot at a window: only eyes and `buried` do. Two outlines that miss each other by a hair leave a wall 2 to 10 mm thick, as high as the real one: `check.fins` finds it, `solid.clean` removes it.
 - Light at half size, edge lines by rays at double size (`clay/rays.py`; the embree default slips between triangles). Three pictures at once is the limit of 15 GB.
-- Model space may hold exploded copies of the sheets, all level numbers gone; the originals lie in blocks that are drawn nowhere (`survey` lists them, `dwg.load(.., block=)` reads one). Draw lines from one, numbers from the other.
+- Model space may hold exploded copies of the sheets, all level numbers gone; the originals lie in blocks that are drawn nowhere (`survey` lists them, `dwg.load(.., block=)` reads one). Draw lines from one, numbers from the other. The plotted copy of a sheet can show things the original does not have (a ladder): lay them over each other.
