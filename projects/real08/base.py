@@ -46,15 +46,15 @@ def leaf(x0, x1, stile=.03, mid=(.77, .87), top=2.07, low=.03):
 
 def front(w, h, posts=(), door=None, light=True):
     """a glass front from the floor: fields between posts 5 cm wide, a door of two leaves 2.10 high with a light above it (west facade) -> (frame parts, glass)"""
-    B = [0, *posts, w]; R = box(0, 0, w, h); gl, sash = [], []
+    B = [0, *posts, w]; R = box(0, 0, w, h); gl, sash, doorleaf = [], [], []
     for k, (a, b) in enumerate(zip(B[:-1], B[1:])):
         a, b = a + (.05 if k == 0 else .025), b - (.05 if k == len(B) - 2 else .025)
         if k == door:
-            m = (a + b) / 2; gl += leaf(a, m) + leaf(m, b)
+            m = (a + b) / 2; p = [leaf(a, m), leaf(m, b)]; gl += p[0] + p[1]; doorleaf = [(box(a, 0, m, 2.10) - unary_union(p[0]), .010), (box(m, 0, b, 2.10) - unary_union(p[1]), .020)]
             if light: q = box(a, 2.15, b, h - .05); gl.append(q.buffer(-.02, join_style=2)); sash.append(q - q.buffer(-.02, join_style=2))
         else:
             q = box(a, .05, b, h - .05); gl.append(q.buffer(-.02, join_style=2)); sash.append(q - q.buffer(-.02, join_style=2))
-    g = unary_union(gl); s = unary_union(sash); return [(R - g - s, 0.0), (s, .012)], g
+    g = unary_union(gl); s = unary_union(sash); return [(R - g - s - unary_union([q for q, _ in doorleaf]), 0.0), (s, .012)] + doorleaf, g
 
 
 def low_leaf(x0, x1):

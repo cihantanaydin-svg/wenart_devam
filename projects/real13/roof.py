@@ -41,7 +41,7 @@ def outlines(X):
 def build(w, X):
     sh = X.sh; V = X.V = Vault(X); outlines(X); X.i8 = box(5.65, -5.45, 7.10, -3.45); X.i7 = box(8.75, -4.40, 11.35, -3.45)
     sw = [m for m in X.stairwin["holes"]]
-    w.add("attic slab", S.prism(X.band_out - unary_union([X.shaft, X.hall_hole, X.i8, X.i7, X.air_attic]), AT - SLAB, AT) - sw[-1], storey=st, kind="slab")
+    w.add("attic slab", S.prism(X.band_out - unary_union([X.shaft, X.hall_hole, X.i8, X.i7, *X.air]), AT - SLAB, AT) - sw[-1], storey=st, kind="slab")
     X.bandall = unary_union(list(X.band.values())); keep = unary_union([q for m, q in X.high.items() if "gable" in m])
     w.add("parapet", S.prism(X.bandall, AT, BAND - LIP) + S.prism(X.bandall.buffer(LIP, join_style=2) - keep, BAND - LIP, BAND), storey=st, kind="wall"); par = S.prism(X.bandall, AT, BAND) + S.prism(X.bandall.buffer(LIP, join_style=2), BAND - LIP, BAND)
     # walls that rise through the vault, with their coping

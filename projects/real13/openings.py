@@ -22,9 +22,10 @@ def walls(s, extra=()):
     """closed shapes of the wall and column lines -> (walls, columns). Shapes wider than a wall are rooms, small triangles are section arrows"""
     es = s.ents(layer="DUVAR|KOLON", kind=["line", "poly"], box=BOX); fs = s.faces(es, extra=extra, tol=.006); W, C = [], []
     for f in fs:
-        c = f.centroid; tri = len(f.exterior.coords) == 4 and f.area < .07
+        c = f.centroid; tri = len(f.exterior.coords) == 4 and f.area < .20
         if 2 * f.area / f.length > .252 or tri and (c.x < -2.4 or c.y > .2 or c.y < -9.6 or c.x > 16.4):
             continue
+        if tri and f.area > .10: continue                         # the pipe shafts (T.B.) in the corners of the stair hall are hollow
         q = f.simplify(1e-3); b = f.bounds; r = sorted((b[2] - b[0], b[3] - b[1]))
         (C if len(q.exterior.coords) == 5 and (abs(r[0] - .30) < .005 and abs(r[1] - .60) < .005 or abs(r[1] - 2.05) < .005) else W).append(f)
     return W, C

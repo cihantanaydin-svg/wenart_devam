@@ -20,7 +20,7 @@ def ring(sh):
 def border(R):
     """levels along the plot border, from the marks beside it"""
     f = lambda x: R[4][1] + (R[3][1] - R[4][1]) * (x - R[4][0]) / (R[3][0] - R[4][0])
-    pts = [(*R[0], -1.95), (*R[1], -.13), (*R[2], 0.0), (*R[3], -1.65), (-2.3, f(-2.3), -1.75), (*R[4], -1.45), (R[0][0], -4.9, -1.36), (*R[0], -1.95)]
+    pts = [(*R[0], YARD), (*R[1], -.13), (*R[2], 0.0), (*R[3], -1.65), (-2.3, f(-2.3), -1.75), (*R[4], -1.45), (*R[0], YARD)]          # north-west: both sections and the north facade run on at -0.50 behind the wall
     l = LineString([p[:2] for p in pts]); c = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.array(pts)[:, :2], axis=0), axis=1))]; z = [p[2] for p in pts]
     return l, lambda x, y: float(np.interp(l.project(Point(x, y)), c, z))
 

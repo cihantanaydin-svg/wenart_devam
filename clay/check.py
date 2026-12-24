@@ -222,6 +222,23 @@ def shared(world, least=2e-3, skip=("plant", "glass", "water")):
     return sorted(out, reverse=True)
 
 
+def buried(world, reach=0.15, kinds=("glass", "door"), earth=("ground", "paving"), share=0.3):
+    """windows and doors that stand against earth or another solid ground: every pane is moved `reach` to both sides and must meet air there -> [(part, place, side)]"""
+    E = [p for p in world.parts if p.kind in earth and p.group == "site"]; B = [np.array(p.solid.bounding_box()) for p in E]; out = []
+    for p in world.parts:
+        if p.kind not in kinds:
+            continue
+        for c in p.solid.decompose():
+            b = np.array(c.bounding_box()); d = b[3:] - b[:3]; v = c.volume()
+            if v < 1e-4 or d[2] < 0.25: continue
+            k = [e for e, q in zip(E, B) if (q[:3] < b[3:] + reach).all() and (b[:3] - reach < q[3:]).all()]
+            if not k: continue
+            ax = int(np.argmin(d[:2])) if min(d[:2]) < 0.3 * max(d[:2]) else None; ways = [np.eye(3)[ax] * s for s in (1, -1)] if ax is not None else [np.array(w) / 2 ** .5 for w in ((1, 1, 0), (1, -1, 0), (-1, 1, 0), (-1, -1, 0))]
+            bad = [w for w in ways if sum((c.translate(tuple(w * reach)) ^ e.solid).volume() for e in k) > share * v]
+            if len(bad) and (ax is not None or len(bad) >= 2): out.append((p.full, tuple(np.round((b[:3] + b[3:]) / 2, 2).tolist()), [k[0].name]))
+    return out
+
+
 def height(world, x, y, zmax=1000.0, skip=("plant", "guard", "water", "garden")):
     """the top of the model at a point"""
     if not hasattr(world, "_top"):

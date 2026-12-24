@@ -23,7 +23,7 @@ P50 = dict(basement=(-7.77074, A, (-7.84, -.32, -6.93, .215)), ground=(-6.81185,
            floorA=(-3.40722, A2, (-3.51, -.32, -3.08, .23)), floorB=(-2.36567, A2, (-1.92, -.32, -1.49, .23)), terraceA=(-2.88814, A2, (-2.99, -.325, -2.58, .22)), terraceB=(-1.85193, A2, (-1.39, -.325, -.98, .22)))
 SHEETS = {k: (at(x, y, .02), region(*b)) for k, (x, y, b) in P50.items()}
 # at 1:100: basement of A and B, car park and basement of block C, all at their true distance from each other
-SHEETS["low"] = (at(-8.53117, -.21239, .01), region(-8.57, -.245, -7.9, .30)); SHEETS["site"] = (at(-9.1307, .0212, .005), region(-9.36, -.12, -8.79, .38))
+SHEETS["low"] = (at(-8.53117, -.21239, .01), region(-8.57, -.245, -7.9, .30)); SHEETS["site"] = (at(-9.1307, .0212, .005), region(-9.36, -.12, -8.70, .38))
 # sections and facades 1:50. The titles KUZEY (north) and GÜNEY (south) are swapped: the sheet called north shows the shop glass at the left and the low wing at the right, as seen from the south
 Z1, Z2 = -.2299, -.3125
 SHEETS.update(aa=(at(-.6569, Z1, .02), region(-.76, -.345, .52, .4)), bb=(at(1.1079, Z1, .02), region(.59, -.345, 1.22, .375)),        # A-A looks east: right hand +x; B-B looks south: right hand -y
