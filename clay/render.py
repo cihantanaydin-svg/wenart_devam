@@ -66,9 +66,10 @@ def lights(sc, sun=(-0.55, -0.65, 0.75), strength=2.2, sky=0.85, fill=None):
     import mathutils
     o.rotation_euler = mathutils.Vector(sun).to_track_quat("Z", "Y").to_euler()
     if fill:
-        l = bpy.data.lights.new("fill", "SUN"); l.energy = fill[1]; l.angle = math.radians(50)
-        o = bpy.data.objects.new("fill", l); sc.collection.objects.link(o)
-        o.rotation_euler = mathutils.Vector(fill[0]).to_track_quat("Z", "Y").to_euler()
+        for part, wide in ((0.7, 50), (0.45, 8)):                 # the narrow one reaches the back wall of deep, low rooms
+            l = bpy.data.lights.new("fill", "SUN"); l.energy = fill[1] * part; l.angle = math.radians(wide)
+            o = bpy.data.objects.new("fill", l); sc.collection.objects.link(o)
+            o.rotation_euler = mathutils.Vector(fill[0]).to_track_quat("Z", "Y").to_euler()
 
 
 def camera(sc, eye, target, fov=45, ortho=None, up=None):
