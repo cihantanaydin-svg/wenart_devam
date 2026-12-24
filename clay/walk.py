@@ -64,7 +64,7 @@ def _skin(parts, idx, G, gap=1.0, rung=.4):
         if len(r):
             z = (lo[r] + np.arange(len(r)) - np.repeat(np.cumsum(m) - m, m)) * rung; q = T[r]; cut = []
             for i in range(3):
-                u, v = q[:, i], q[:, (i + 1) % 3]; d = v[:, 2] - u[:, 2]; t = (z - u[:, 2]) / np.where(np.abs(d) < 1e-9, 1e-9, d); w = u + (v - u) * t[:, None]; w[(t < 0) | (t > 1)] = np.nan; cut.append(w)
+                u, v = q[:, i], q[:, (i + 1) % 3]; d = v[:, 2] - u[:, 2]; t = (z - u[:, 2]) / np.where(np.abs(d) < 1e-9, 1e-9, d); w = u + (v - u) * t[:, None]; w[(t < 0) | (t > 1) | (np.abs(d) < 1e-9)] = np.nan; cut.append(w)
             w = np.stack(cut); f = np.isfinite(w[:, :, 0]).sum(0) >= 2; w = w[:, f]; s = np.nansum(w, 0) / np.isfinite(w[:, :, 0]).sum(0)[:, None]      # the two ends of each cut
             far = np.take_along_axis(w, np.nanargmax(np.linalg.norm(w - s, axis=2), axis=0)[None, :, None], 0)[0]; a.append(far); b.append(2 * s - far)
         a, b = np.vstack(a), np.vstack(b); n = np.ceil(np.linalg.norm(b - a, axis=1) / (h / 2)).astype(int) + 1

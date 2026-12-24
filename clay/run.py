@@ -27,6 +27,8 @@ def files(project):
         print("   ! skin of no thickness: %s at %s, %s m" % r)
     for r in check.fins(w)[:12]:
         print("   ! false wall: %s at %s, %s mm thick, %s m long" % r)
+    for r in check.slots(w, skip=("cabin", "partition"))[:12]:
+        print("   ! open slot over a door: %s at %s, %s m high" % r)
     for r in check.buried(w)[:12]:
         print("   ! stands against earth: %s at %s (%s)" % (r[0], r[1], ", ".join(r[2])))
     for r in check.flooded(w)[:12]:

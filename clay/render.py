@@ -169,6 +169,7 @@ def _jumps(K, D, P, N, thin, soft, flat, land, fill, paint):
         near = 0.02 + 0.001 * np.minimum(D[l], 200); dot = lambda u, v: np.einsum("ijk,ijk->ij", u, v)
         same = (np.abs(dot(P[r] - P[l], N[l])) < near) & (dot(N[l], N[r]) > 0.999) & (D[l] < 9e3)
         crack = same & (dot(P[m] - P[l], N[l]) < 0.004) & ((dot(P[m] - P[l], N[l]) < -near) | (dot(N[m], N[l]) < 0.985))
+        back = -dot(P[m] - P[l], N[l]); crack &= ~((back > 0.015) & (back < 0.08) & ((K[m] == K[l]) | (K[m] == K[r])))          # a joint one ray wide in the wall itself is a real one
         for A in (K, D, P, N):
             B = A[m]; B[crack] = A[l][crack]
     for s1, s2 in (((slice(None, -1), slice(None)), (slice(1, None), slice(None))), ((slice(None), slice(None, -1)), (slice(None), slice(1, None)))):
@@ -176,12 +177,14 @@ def _jumps(K, D, P, N, thin, soft, flat, land, fill, paint):
         turn = np.einsum("ijk,ijk->ij", N[s1], N[s2]); far = np.minimum(D[s1], 200)
         bend = np.linalg.norm(P[s2] - P[s1], axis=2) * np.sqrt(np.maximum(2 - 2 * turn, 0))                      # what the curve of a round surface alone makes between two pixels
         j = (off > 0.012 + 0.0012 * far) | (turn < 0.985) | ((turn > np.where(K[s1] == K[s2], 0.9995, 0.98)) & (off > 0.010 + 0.0003 * far)) | ((turn > 0.98) & (off - bend > 0.010 + 0.0003 * far))    # near parallel faces: 1 to 3 cm apart is a line
+        j |= (turn > 1 - 1e-7) & (off > 0.018)                 # exactly parallel faces: a step of 2 cm stays a line however far away (else a joint or a flat band breaks up into dashes)
         j |= fill[K[s1]] != fill[K[s2]]                       # glass, frames and doors against the wall
         j &= ~((D[s1] > 9e3) & (D[s2] > 9e3)) & ~thin[s1] & ~thin[s2]
         j &= ~((K[s1] == K[s2]) & soft[K[s1]])                # no facet lines on plants
         j &= ~((K[s1] == K[s2]) & land[K[s1]] & (turn > 0.85) & (off < 0.05 + 0.02 * far))      # nor on a bank of earth: only real edges
         joint = (K[s1] != K[s2]) & (flat[K[s1]] & flat[K[s2]] | paint[K[s1]] ^ paint[K[s2]]) & (N[s1][..., 2] > 0.5)      # joints between drawn ground surfaces and painted lines, seen from above
-        E[s1] = np.maximum(E[s1], np.maximum(j * 0.75, joint * 0.5))
+        earth = (land[K[s1]] != land[K[s2]]) & (K[s1] >= 0) & (K[s2] >= 0) & ~thin[s1] & ~thin[s2]                       # where earth meets concrete in one plane: walls, raft and slabs stay readable in a cut
+        E[s1] = np.maximum(E[s1], np.maximum(j * 0.75, (joint | earth) * 0.5))
     return E
 
 

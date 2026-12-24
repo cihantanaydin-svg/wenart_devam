@@ -207,6 +207,8 @@ def compare(name, sheet, parts, view, box, rules=(), extra=(), known=(), kinds=N
             print(f"   ~ compared after moving: {x} ({sum(m for y, m in shift if y == x):.1f} m fit)")
         for k, v in rep["left_out"].items():
             print(f"   - left out: {k} ({v[0]} lines, {v[1]} m)")
+        if view.near is not None and view.near < 50 and view.w[2] > 0.999:
+            for h, c, r in swings(sheet, parts, view.near + float(view.o @ view.w) - 0.02, at=0, box=box, view=view)[:12]: print(f"   ! a leaf swings here on the plan, no door in the model: {h} at {c}, {r} m wide")
         for p, m, sh, w in sorted(model_only, key=lambda t: -t[1]):
             print(f"   {'+ inferred' if w else '! model edge, not drawn'}: {p}: {m} m ({sh:.0%}) {w or ''}")
     if out:
@@ -337,6 +339,49 @@ def marks_side(sheet, parts, view, tol=.04, pattern=MARK):
     P, _, seg, E = edges(parts, view); Z = np.unique(np.round([(a[1] + b[1]) / 2 for a, b, _ in E if abs(a[1] - b[1]) < 1e-3], 3)); out = []
     for t in sorted({e.text.strip() for e in sheet.ents(kind="text") if re.fullmatch(pattern, e.text.strip())}):
         z = float(Z[np.abs(Z - number(t)).argmin()]); out.append((sheet.name, t, round(z, 2), abs(z - number(t)) <= tol))
+    return out
+
+
+def slots(world, least=.02, most=.9, reach=3.0, tall=1.8, skip=()):
+    """open slots over doors: from the middle of every door head straight up there may be no air before the next floor -> [(part, place of the slot, its height)]. A gap higher than `most` is meant to
+    be open (a wall that ends in a gallery); skip: words in the names of doors that end in the open (cabins). A leaf that stands open in the room has a jamb on one side only and is passed over"""
+    from shapely.geometry import box as sbox, Polygon
+    P = [(p, np.array(p.solid.bounding_box())) for p in world.parts]; out = []
+    for p, _ in P:
+        if p.kind != "door" or any(k in p.name for k in skip): continue
+        for c in p.solid.decompose():
+            b = np.array(c.bounding_box()); d = b[3:] - b[:3]
+            if d[2] < tall or min(d[:2]) < .005: continue
+            x, y = (b[:2] + b[3:5]) / 2; top = float(b[5]); cut = c.slice(float(b[2] + d[2] / 2)).to_polygons()
+            if not cut: continue
+            q = np.array(Polygon(max(cut, key=len)).minimum_rotated_rectangle.exterior.coords)[:4]; q = q if np.linalg.norm(q[1] - q[0]) > np.linalg.norm(q[2] - q[1]) else np.roll(q, -1, 0)
+            e0, e1 = (q[0] + q[3]) / 2, (q[1] + q[2]) / 2; u = (e1 - e0) / max(np.linalg.norm(e1 - e0), 1e-9) * .12; zm = float(b[2] + d[2] / 2)
+            jamb = lambda s: any((o.solid ^ S.prism(sbox(s[0] - .03, s[1] - .03, s[0] + .03, s[1] + .03), zm - .03, zm + .03)).volume() > 1e-7 for o, e in P if o is not p and (e[:2] < s + .03).all() and (e[3:5] > s - .03).all() and e[2] < zm < e[5])
+            if not (jamb(e0 - u) and jamb(e1 + u)): continue
+            col = S.prism(sbox(x - .02, y - .02, x + .02, y + .02), top + .001, top + reach)
+            iv = sorted((*np.array(k.bounding_box())[[2, 5]], o.kind) for o, e in P if o is not p and (e[:2] < (x + .02, y + .02)).all() and (e[3:5] > (x - .02, y - .02)).all() and e[5] > top and e[2] < top + reach for q in [o.solid ^ col] if q.volume() > 1e-7 for k in q.decompose())
+            for lo, hi, kind in iv:
+                if least < lo - top <= most: out.append((p.full, tuple(np.round((x, y, top), 2).tolist()), round(float(lo - top), 2)))
+                if lo - top > most or kind in ("slab", "roof", "ground", "paving"): break
+                top = max(top, hi)
+    return out
+
+
+def swings(sheet, parts, level, layer=".*", at=1.0, r=(.55, 1.35), kinds=("door", "glass", "frame"), box=None, view=None):
+    """every door leaf that swings on a plan needs a door in the model: quarter circles are leaves; at `level` + `at` a part of these kinds must fill the closed leaf (one of the two straight
+    sides of the quarter circle) -> [(handle, hinge, width)] of the swings without a door. A line check does not see a forgotten door: its lines are few and look like furniture.
+    view: where the sheet does not lie straight over the model (compare calls this for every plan)"""
+    from shapely.geometry import LineString, Polygon
+    from shapely.ops import unary_union
+    z = level + at; put = (lambda c: view(np.c_[c, np.full(len(c), z)])[:, :2]) if view else (lambda c: c)
+    g = [Polygon(put(c)).buffer(0) for p in parts if p.kind in kinds for bb in [p.solid.bounding_box()] if bb[2] < z < bb[5] for c in p.solid.slice(z).to_polygons() if len(c) > 2]
+    D = unary_union(g).buffer(.17); out = []          # the leaf is drawn on the face of the wall, the door may stand in its middle
+    for e in sheet.ents(kind="arc", layer=layer, **({"box": box} if box else {})):
+        q = sheet.pts(e); a, m, b = q[0], q[len(q) // 2], q[-1]; k = np.array([m - a, b - a]) * 2
+        if abs(np.linalg.det(k)) < 1e-9: continue
+        c = np.linalg.solve(k, [m @ m - a @ a, b @ b - a @ a]); w = np.linalg.norm(a - c)
+        if not r[0] <= w <= r[1] or abs(np.linalg.norm(b - a) / w - 2 ** .5) > .12: continue
+        if not any(D.intersection(l).length > .7 * l.length for l in (LineString([c, a]), LineString([c, b]))): out.append((e.handle, tuple(np.round(c, 2).tolist()), round(float(w), 2)))
     return out
 
 
