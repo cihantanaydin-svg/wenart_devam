@@ -16,31 +16,36 @@ work on drawings never seen before. The user reads short, simple English and wan
    Roofs: the drawn hips, valleys and ridges close into faces (`clay/roof.py`). Windows and doors: place and width from the plan, heights and bars
    from the facade (`parts.joinery`), shapes on a facade are raised with `solid.upright`.
 5. *Check both ways* (`clay/check.py`): every drawn line is in the model or has a written reason; every model edge is drawn or
-   inferred. Plus written numbers: areas, risers, level marks.
+   inferred. Plus written numbers: areas, risers, level marks. `shared`, `skins`, `buried` find parts in one another, skins of no
+   thickness, windows against earth.
 6. *Fresh eyes.* Agents that see only the sheets and the clay get: "You are the architect of this project. What is wrong?" Fix,
    repeat. A score never overrules a picture that looks wrong.
 7. *Silent or contradicting sheets:* decide like an architect, set `inferred=` on the part, list it in `page.md`. Do not stop to ask.
    When something goes wrong, first ask which picture or measuring tool would have shown it.
 
-**Run.** `python3 -m projects.<p>.run` does everything (about 10 min): checks, sheet pictures, overlays, clay, .blend, .glb (`clay/run.py`). Single
+**Run.** `python3 -m projects.<p>.run` does everything (about 20 min): checks, sheet pictures, overlays, clay, .blend, .glb (`clay/run.py`). Single
 steps: `projects.<p>.checks [name]`, `projects.<p>.pictures [name | all:01,16] [width] [samples]`, `projects.<p>.run files`. The results
-land in the work folder (`OUT` in `model.py`). Done: real04, real07. `./setup.sh` installs the tools once per machine
+land in the work folder (`OUT` in `model.py`). Done: real04, real07, real17, real13, real08. A good example to start from: `projects/real08`. `./setup.sh` installs the tools once per machine
 (Python packages, LibreDWG with one fix). Set `CLAY_DRAWINGS` to the folder that holds `real04/deneme1.dwg` and so on.
 
 **Client drawings, overlays, renders, .blend and .glb never go into git: this repository is public.**
 
-**Order.** real04 and real07 done; next real17, real13, real08 (no waiting in between). Then real12, real14, real18, not opened before that.
+**Order.** The five test projects are done. Next the honest test: real12, real14, real18, each by a fresh session with no hints. A gap is fixed in the method or the kit, never only in the project.
 
 **Traps hit so far**
+*Reading*
 - DWG units lie; take the scale from a dimension text. Move to a local origin before any geometry, then set tolerances.
 - A file may be drawn in metres of paper (1:50, 1:200, 1:20 side by side): one frame per sheet, scale from its title and a dimension.
-- Exploded blocks leave loose attributes: the level numbers are in their tags (`dwg.py` reads them). Marks without numbers mean: look again.
-- Text has `\U+0130` codes; some entities are broken: load one by one and print how many were skipped.
-- Wall lines stop 1 to 50 cm short of each other: close them and print each closing. A door can sit on a wall that was never cut.
+- Exploded blocks leave loose attributes: the level numbers are in their tags (`dwg.py` reads them). Text has `\U+0130` codes. Broken entities: load one by one, print how many were skipped.
+- Old schemes stay in the file next to the final one: choose by title, frame and fit to the site outline (cm). Titles can be swapped (north / south facade): fit the sheet to the plan.
+- Level marks may stand on slab top or underside; the structure in a section may lie 3 cm under the written finish level. Section lines jump: cut where the plan says.
+- Place and size of a thing come from the same sheet. Sections show things behind the viewer; plans decide.
+*Lines to solids*
+- Wall lines stop short of each other, or stay open at a door frame: close them (`faces(cap=)`) and print each closing. Not every gap is a door: small ones between frame piers are walls.
 - Columns a few mm off the wall face give hairline steps: outlines are joined, simplified and snapped before they are raised.
-- Faces that share a plane flicker in the render: cut one solid out of the other (`check.shared` lists such parts). Long sloping strips: cut across the slope (`ribbon`).
-- Level marks may stand on the top of one slab and on the underside of another: measure from slab top to slab top.
-- Old schemes stay in the file next to the final one: choose by title, frame and fit to the site outline (cm).
-- A written reason can hide a fault: a window passed the check although its panes stood 15 cm beside the opening, because the whole box was excused. Excuse
-  single lines, and look at every excused spot in the clay. Place and size of a thing must come from the same sheet.
-- Rendering: light at half size, edge lines by rays at double size. The embree default lets rays slip between triangles: use `clay/rays.py`.
+- Stairs: walking lines and dimension texts cut or misnumber steps. `parts.stair` reports every piece without a number: look at each one.
+- Faces that share a plane flicker, skins render black: cut one solid out of the other. Long sloping strips: cut across the slope (`ribbon`).
+*Checking*
+- A written reason can hide a fault. Excuse single lines, never a box, and look at every excused spot in the clay.
+- A line check does not see earth inside a light well, a slab missing over a room, a slot at a window: only eyes and `buried` do.
+- Light at half size, edge lines by rays at double size (`clay/rays.py`; the embree default slips between triangles). Three pictures at once is the limit of 15 GB.
