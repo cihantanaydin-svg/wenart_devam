@@ -4,29 +4,34 @@ from __future__ import annotations
 import importlib, os, subprocess, sys, time
 
 
-def together(jobs):
-    """run a few commands side by side and show what they say; returns how many failed"""
+def together(jobs, again=True):
+    """run a few commands side by side and show what they say; returns how many failed. A step the machine killed (memory shared with another job) runs once more, alone"""
     live = [(j, subprocess.Popen([sys.executable, "-m", *j], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)) for j in jobs]
-    bad = 0
+    bad, dead = 0, []
     for j, p in live:
-        t = p.communicate()[0]; bad += p.returncode != 0
-        print("\n".join(l for l in t.splitlines() if l.strip().startswith(("==", "?", "level", "+", "shared", "Trace", "saved", "!")) or p.returncode), flush=True)
-    return bad
+        t = p.communicate()[0]
+        if p.returncode < 0: print(f"  !! {' '.join(j)} was killed (signal {-p.returncode}, mostly: no memory left)" + (", once more alone" if again else "")); dead.append(j); continue
+        bad += p.returncode != 0
+        print("\n".join(l for l in t.splitlines() if l.strip().startswith(("==", "?", "%", "level", "+", "shared", "Trace", "saved", "!")) or p.returncode), flush=True)
+    return bad + sum(together([j], False) if again else 1 for j in dead)
 
 
 def files(project):
     """the site as real<nn>.blend and .glb, and the parts that take up the same space"""
-    from clay import render, check
+    from clay import render, check, walk
     M = importlib.import_module(project + ".model"); name = project.split(".")[-1]
     w = M.build(); w.report()
     for r in check.shared(w)[:8]:
         print("   shared space %.2f m3: %s | %s" % r)
     for r in check.skins(w)[:12]:
         print("   ! skin of no thickness: %s at %s, %s m" % r)
+    for r in check.fins(w)[:12]:
+        print("   ! false wall: %s at %s, %s mm thick, %s m long" % r)
     for r in check.buried(w)[:12]:
         print("   ! stands against earth: %s at %s (%s)" % (r[0], r[1], ", ".join(r[2])))
     for r in check.flooded(w)[:12]:
         print("   ! earth inside: on %s, %.1f m2 at %s" % r)
+    walk.say(w)
     render.save(w, f"{M.OUT}/{name}.blend", f"{M.OUT}/{name}.glb")
     print(f"  saved {name}.blend and {name}.glb")
 
@@ -41,5 +46,5 @@ def main(project, checks, width=2400, samples=16):
     for g in checks:
         bad += together([(project + ".checks", k) for k in g])
     bad += together([(project + ".sheets",), (project + ".run", "files")])
-    subprocess.run([sys.executable, "-m", project + ".pictures", "all", *map(str, a or (width, samples))])
+    bad += subprocess.run([sys.executable, "-m", project + ".pictures", "all", *map(str, a or (width, samples))]).returncode != 0
     print(f"done in {time.time() - t:.0f} s, {bad} steps failed; everything is in {M.OUT}")

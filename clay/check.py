@@ -135,14 +135,18 @@ def reason(e, sheet, rules):
     return None
 
 
-def compare(name, sheet, parts, view, box, rules=(), extra=(), known=(), kinds=None, tol=0.03, out=None, px=2400, bit=0.12, say=True, joints=True, also=(), moved=()):
+HARD = r"(?i).*(duv|kolon|perde|beton|k[iİı]r[iİı][sşŞ]|wall|column|concrete|A-BA\b|b\.a\b).*"         # layers that hold the structure itself
+
+
+def compare(name, sheet, parts, view, box, rules=(), extra=(), known=(), kinds=None, tol=0.03, out=None, px=2400, bit=0.12, say=True, joints=True, also=(), moved=(), hard=HARD):
     """both directions for one sheet, judged point by point along every line.
     rules: written reasons for drawn lines that are no part of the model; known: outlines the model uses although no edge shows them
     (openings, painted lines); extra: reasons for model parts that the sheet does not draw [(name pattern, text)].
     also: [(parts, view)] what the sheet draws although something covers it (steps above the cut, walls under a roof, a window behind a glass
     railing): seen on its own, compared like the rest.
     moved: [(box, function, reason)] things that two sheets draw at slightly different places: the lines in the box are carried by the function (the same
-    that the model used) and then compared, so only the place is excused, never the shape. A leftover shorter than `bit` metres per drawn line is ignored. Returns a report dict"""
+    that the model used) and then compared, so only the place is excused, never the shape. A leftover shorter than `bit` metres per drawn line is ignored.
+    hard: layers of walls, columns and concrete. A line there that is only excused is counted on its own and drawn violet: look at every one of them. Returns a report dict"""
     import collections, fnmatch
     from . import look
     from shapely.geometry import LineString
@@ -162,13 +166,14 @@ def compare(name, sheet, parts, view, box, rules=(), extra=(), known=(), kinds=N
     fine = cKDTree(np.vstack(dq)).query(mp)[0] < tol
     miss = np.bincount(do, ~ok, len(es)) * 0.02
     why = [reason(e, sheet, rules) if miss[k] > 0 else None for k, e in enumerate(es)]
-    un, lo = collections.defaultdict(lambda: [0, 0.0, []]), collections.defaultdict(lambda: [0, 0.0])
-    state = np.where(ok, 0, 1)                                    # 0 in the model, 1 left out with a reason or a bit, 2 unexplained
+    un, lo = collections.defaultdict(lambda: [0, 0.0, []]), collections.defaultdict(lambda: [0, 0.0]); soft = collections.Counter()
+    state = np.where(ok, 0, 1)                                    # 0 in the model, 1 left out with a reason or a bit, 2 unexplained, 3 wall or concrete, only excused
     for k, e in enumerate(es):
         if why[k]:
             lo[why[k]][0] += 1; lo[why[k]][1] += miss[k]
+            if miss[k] > bit and e.kind not in ("hatch", "text", "point") and re.fullmatch(hard, e.layer): soft[why[k]] += miss[k]; state[(do == k) & ~ok] = 3
         elif miss[k] > bit:
-            u = un[(e.layer, e.path[0] if e.path else "", e.color)]; u[0] += 1; u[1] += miss[k]; u[2].append((e.handle, round(float(miss[k]), 2)))
+            u = un[(e.layer, e.path[0] if e.path else "", e.color)]; u[0] += 1; u[1] += miss[k]; u[2].append((e.handle, round(float(miss[k]), 2), tuple(dp[(do == k) & ~ok].mean(0).round(2).tolist())))
             state[(do == k) & ~ok] = 2
     model_only = []
     for k, p in enumerate(parts):
@@ -179,12 +184,13 @@ def compare(name, sheet, parts, view, box, rules=(), extra=(), known=(), kinds=N
                                p.inferred or next((t for q, t in extra if fnmatch.fnmatch(p.full, q) or fnmatch.fnmatch(p.name, q)), None)))
     tot = len(dp) * 0.02
     rep = dict(name=name, drawn_m=round(tot), in_model_m=round(float(ok.sum()) * 0.02), left_out={k: (v[0], round(v[1], 1)) for k, v in lo.items()},
-               unexplained={str(k): (v[0], round(v[1], 2), v[2][:6]) for k, v in un.items()}, unexplained_m=round(sum(v[1] for v in un.values()), 2),
-               model_m=round(len(mp) * 0.03), model_drawn_m=round(float(fine.sum()) * 0.03), model_only=model_only)
+               unexplained={str(k): (v[0], round(float(v[1]), 2), v[2][:8]) for k, v in un.items()}, unexplained_m=round(sum(v[1] for v in un.values()), 2),
+               model_m=round(len(mp) * 0.03), model_drawn_m=round(float(fine.sum()) * 0.03), model_only=model_only, excused_m=round(float(sum(soft.values())), 1))
     if say:
         print(f"== {name}: drawn lines {tot:.0f} m, in the model {rep['in_model_m']} m, unexplained {rep['unexplained_m']:.1f} m")
         for k, v in sorted(rep["unexplained"].items(), key=lambda t: -t[1][1])[:14]:
             print("   ? drawn, not in the model:", k, v)
+        if soft: print(f"   % walls and concrete not in the model, only excused: {sum(soft.values()):.1f} m (violet): " + "; ".join(f"{m:.1f} m {t[:90]}" for t, m in soft.most_common(6)))
         for x in sorted({x for x, _ in shift}):
             print(f"   ~ compared after moving: {x} ({sum(m for y, m in shift if y == x):.1f} m fit)")
         for k, v in rep["left_out"].items():
@@ -196,7 +202,7 @@ def compare(name, sheet, parts, view, box, rules=(), extra=(), known=(), kinds=N
         for k in range(len(es)):
             for q in ls[k]:
                 c.line(q, (214, 214, 214), 1, closed=es[k].kind == "hatch" or es[k].closed)
-        for st, col, r in ((0, (60, 160, 60), 1.6), (2, (235, 0, 0), 4)):
+        for st, col, r in ((0, (60, 160, 60), 1.6), (3, (170, 40, 200), 2.5), (2, (235, 0, 0), 4)):
             for p in dp[state == st]:
                 c.dot(tuple(p), col, r)
         for lab, col, r in ((fine, (30, 60, 200), 1.0), (~fine, (255, 140, 0), 1.6)):
@@ -204,7 +210,7 @@ def compare(name, sheet, parts, view, box, rules=(), extra=(), known=(), kinds=N
                 c.dot(tuple(p), col, r)
         x, y = box[0], box[3]
         for j, (t, col) in enumerate((("drawn and in the model (blue or green)", (30, 90, 160)), ("drawn, not in the model, no reason", (235, 0, 0)),
-                                      ("drawn, left out for a written reason", (150, 150, 150)), ("in the model, not on this sheet", (255, 140, 0)))):
+                                      ("wall or concrete, only a written reason", (170, 40, 200)), ("other lines left out for a written reason", (150, 150, 150)), ("in the model, not on this sheet", (255, 140, 0)))):
             c.text((x + 14 / c.s, y - (24 + 20 * j) / c.s), t, col, 16)
         c.save(out)
     return rep
@@ -241,6 +247,25 @@ def steps(world, kinds=("wall", "slab"), least=5e-4, most=0.012, tall=0.3):
         for i in np.nonzero((np.abs(n[:, 2]) < 0.1 * l) & (w > least) & (w < most) & (d[:, 2] > tall))[0]:
             k = tuple(np.round(q[i].mean(0), 1).tolist())
             if k not in [r[0] for r in out.setdefault(p.full, [])]: out[p.full].append((k, round(float(w[i]) * 1000, 1), round(float(d[i, 2]), 2)))
+    return out
+
+
+def fins(world, kinds=("wall", "slab", "roof", "ground", "paving", "stair"), most=0.012, long=0.3, every=0.9):
+    """walls a few mm thick that hang on a real one, left where two outlines miss each other by a hair: they stand up as a false wall or a black line -> [(part, place, thickness in mm, length)]"""
+    import shapely
+    from shapely.geometry import Polygon
+    from shapely.ops import unary_union
+    out = []
+    for p in world.parts:
+        if p.kind not in kinds: continue
+        b = p.solid.bounding_box(); n = max(1, int(np.ceil((b[5] - b[2]) / every))); seen = []
+        for z in b[2] + (b[5] - b[2]) * (np.arange(n) + .5) / n:
+            q = [Polygon(c) for c in p.solid.slice(float(z)).to_polygons() if len(c) > 2]; full = unary_union([g.buffer(0) for g in q if g.exterior.is_ccw]) - unary_union([g.buffer(0) for g in q if not g.exterior.is_ccw])
+            thin = full - full.buffer(-most / 2, join_style=2).buffer(most / 2 + 1e-4, join_style=2)
+            for g in getattr(thin, "geoms", [thin]):
+                if g.length / 2 < long or 2 * g.area / g.length < 3e-4: continue
+                c = g.representative_point(); k = (round(2000 * g.area / g.length), round(g.length / 2, 1))
+                if k not in seen: seen.append(k); out.append((p.full, (round(c.x, 2), round(c.y, 2), round(float(z), 2)), round(2000 * g.area / g.length, 1), round(g.length / 2, 2)))
     return out
 
 
@@ -292,7 +317,7 @@ def height(world, x, y, zmax=1000.0, skip=("plant", "guard", "water", "garden"))
 
 
 MARK = r"(?:%%p|±|[+\-])\s*\d+[.,]\d\d"
-number = lambda t: float(re.sub(r"%%p|±|\s", "", t).replace(",", "."))
+number = lambda t: float(re.sub(r"\s", "", re.search(r"[+\-]?\s*\d+[.,]\d\d", t).group()).replace(",", "."))      # words may follow: "-0.90 (finished level)"
 
 
 def marks_side(sheet, parts, view, tol=.04, pattern=MARK):
@@ -303,8 +328,9 @@ def marks_side(sheet, parts, view, tol=.04, pattern=MARK):
     return out
 
 
-def marks_plan(sheet, parts, symbols, reach=1.0, tol=.04, pattern=MARK, near=(0, .15, .3, .5)):
-    """every level written on a plan against the top of the model at the middle of its mark. symbols: the drawn mark circles"""
+def marks_plan(sheet, parts, symbols, reach=1.0, tol=.04, pattern=MARK, near=(0, .15, .3, .5), lid=None):
+    """every level written on a plan against the top of the model at the middle of its mark. symbols: the drawn mark circles.
+    lid: level where the parts were cut; the cut face is no floor, else every wall under it would confirm a mark written near that level"""
     from .world import World
     w = World(); w.parts = list(parts); C = [(sheet.pts(e).min(0) + sheet.pts(e).max(0)) / 2 for e in symbols]; out = []
     for e in sheet.ents(kind="text"):
@@ -313,6 +339,6 @@ def marks_plan(sheet, parts, symbols, reach=1.0, tol=.04, pattern=MARK, near=(0,
             p = sheet.pts(e)[0]; c2 = [c for c in sorted(C, key=lambda q: np.hypot(*(q - p)))[:2] if np.hypot(*(c - p)) <= reach]      # a text may stand nearer to the next mark than to its own
             if not c2:
                 continue
-            zs = [z for c in c2 for r in near for a in np.arange(0, 6.28, .785) for z in [height(w, c[0] + r * np.cos(a), c[1] + r * np.sin(a))] if z is not None]
+            zs = [z for c in c2 for r in near for a in np.arange(0, 6.28, .785) for z in [height(w, c[0] + r * np.cos(a), c[1] + r * np.sin(a))] if z is not None and (lid is None or abs(z - lid) > .005)]
             z = min(zs, key=lambda z: abs(z - number(t)), default=None); out.append((sheet.name, t, None if z is None else round(z, 2), z is not None and abs(z - number(t)) <= tol))
     return out

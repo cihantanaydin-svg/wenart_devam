@@ -12,6 +12,11 @@ M, CS = m3.Manifold, m3.CrossSection
 EMPTY = M()
 
 
+def clean(g, thin=.012):
+    """outline without the strips thinner than `thin` that stay where two outlines miss each other by a hair; raised they are false walls (check.fins)"""
+    r = thin / 2; return g.buffer(-r, join_style=2).buffer(r, join_style=2)
+
+
 def polys(g):
     """every polygon in a shapely geometry (or a list of them)"""
     if g is None:

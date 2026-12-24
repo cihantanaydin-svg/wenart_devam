@@ -285,6 +285,16 @@ def panelled(leaf, z0, z1, fields, edge=0.10, relief=0.01):
     return S.prism(leaf, z0, z1) + S.union([S.prism(q, z0 + f, z0 + g) for f, g in fields if z0 + g < z1])
 
 
+def folded(risers, z0, rise, thick=0.15, end=None):
+    """a stair whose underside is stepped like its top (a folded slab), as an outline in (u, z) for `solid.upright`. risers: u of every riser in climbing order (landings are
+    simply longer gaps); the first tread lies at z0 + rise. end: where the last tread ends (default: at the last riser, the floor goes on there)"""
+    r = list(map(float, risers)); d = 1 if r[-1] > r[0] else -1; out = []
+    for k, u in enumerate(r):
+        top = z0 + (k + 1) * rise; far = r[k + 1] + d * thick if k < len(r) - 1 else (end if end is not None else u + d * thick)
+        out += [box(min(u, far), top - thick, max(u, far), top), box(min(u, u + d * thick), top - rise - (thick if k else 0), max(u, u + d * thick), top)]
+    return unary_union(out)
+
+
 def numbered(faces, labels, last=None):
     """stair treads named by the numbers written on them: faces of the drawn stair lines, labels [(point, number)] -> outlines in climbing order.
     Strips between a nosing line and the riser line behind it join the tread above. last: leave out this and higher numbers (they stand on the landing)"""

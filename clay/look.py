@@ -199,6 +199,21 @@ def contact(d, box, out, cols=4, px=520, key=lambda e: e.layer, min_n=1):
     return keys
 
 
+def islands(d, share=0.5):
+    """a file may hold drawings kilometres apart (areas in cm beside sheets in metres of paper, strays): cut at every empty strip wider than `share`
+    of the whole extent -> [Drawing], most entities first. Each has a size of its own, so a gap for `clusters` can be found"""
+    from .dwg import Drawing
+    out = []; todo = [np.arange(len(d.ents))]
+    while todo:
+        k = todo.pop(); best = None
+        for ax in (0, 1):
+            o = k[np.argsort(d.lo[k, ax])]; top = np.maximum.accumulate(d.hi[o, ax])[:-1]; g = d.lo[o, ax][1:] - top; whole = d.hi[k, ax].max() - d.lo[k, ax].min()
+            if len(g) and g.max() > share * whole and (best is None or g.max() / whole > best[0]): i = int(g.argmax()) + 1; best = (g.max() / whole, o[:i], o[i:])
+        if best: todo += [np.sort(best[1]), np.sort(best[2])]
+        else: out.append(Drawing([d.ents[i] for i in k], {}, d.layers, d.header))
+    return sorted(out, key=lambda q: -len(q.ents))
+
+
 def clusters(d, gap, min_n=30):
     """groups of entities separated by empty space: usually one per sheet"""
     lo, hi = d.lo, d.hi

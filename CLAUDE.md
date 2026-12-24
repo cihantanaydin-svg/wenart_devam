@@ -17,20 +17,20 @@ work on drawings never seen before. The user reads short, simple English and wan
    from the facade (`parts.joinery`), shapes on a facade are raised with `solid.upright`.
 5. *Check both ways* (`clay/check.py`): every drawn line is in the model or has a written reason; every model edge is drawn or
    inferred. Plus written numbers: areas, risers, level marks. `shared`, `skins`, `buried` find parts in one another, skins of no
-   thickness, windows against earth.
+   thickness, windows against earth. `clay/walk.py` walks through the model: rooms nobody can reach, holes in front of stairs, open edges. Walls that are only excused are violet on the overlay: look at each.
 6. *Fresh eyes.* Agents that see only the sheets and the clay get: "You are the architect of this project. What is wrong?" Fix,
    repeat. A score never overrules a picture that looks wrong.
 7. *Silent or contradicting sheets:* decide like an architect, set `inferred=` on the part, list it in `page.md`. Do not stop to ask.
    When something goes wrong, first ask which picture or measuring tool would have shown it.
 
-**Run.** New project: `/clay <p>` (`.claude/commands/clay.md`: the steps in order). Finished project: `python3 -m projects.<p>.run` does everything (about 20 min): checks, sheet pictures, overlays, clay, .blend, .glb (`clay/run.py`). Single
+**Run.** New project: `/clay <p>` (`.claude/commands/clay.md`: the steps in order). Finished project: `python3 -m projects.<p>.run` does everything (20 to 40 min): checks, sheet pictures, overlays, clay, .blend, .glb (`clay/run.py`). Single
 steps: `projects.<p>.checks [name]`, `projects.<p>.pictures [name | all:01,16] [width] [samples]`, `projects.<p>.run files`. The results
-land in the work folder (`OUT` in `model.py`). Done: real04, real07, real17, real13, real08. While working: `python3 -m clay.desk` (survey, test pictures, single spots, checks, delivery). `./setup.sh` installs the tools once per machine
+land in the work folder (`OUT` in `model.py`). Done: real04, real07, real17, real13, real08, real12. While working: `python3 -m clay.desk` (survey, test pictures, single spots, checks, delivery). `./setup.sh` installs the tools once per machine
 (Python packages, LibreDWG with one fix). Set `CLAY_DRAWINGS` to the folder that holds `real04/deneme1.dwg` and so on.
 
 **Client drawings, overlays, renders, .blend and .glb never go into git: this repository is public.**
 
-**Order.** The five test projects are done. Next the honest test: real12, real14, real18, each by a fresh session with no hints. A gap is fixed in the method or the kit, never only in the project.
+**Order.** The five test projects are done. Next the honest test, each by a fresh session with no hints: real12 (done), real14, real18. A gap is fixed in the method or the kit, never only in the project.
 
 **Traps hit so far**
 *Reading*
@@ -46,6 +46,7 @@ land in the work folder (`OUT` in `model.py`). Done: real04, real07, real17, rea
 - Stairs: walking lines and dimension texts cut or misnumber steps. `parts.stair` reports every piece without a number: look at each one.
 - Faces that share a plane flicker, skins render black: cut one solid out of the other. Long sloping strips: cut across the slope (`ribbon`).
 *Checking*
-- A written reason can hide a fault. Excuse single lines, never a box, and look at every excused spot in the clay.
-- A line check does not see earth inside a light well, a slab missing over a room, a slot at a window: only eyes and `buried` do.
+- A written reason can hide a fault. So can a guess about a small leftover: 0.5 m of "kerb" was the end of a roof 24 cm too low. Excuse single lines, never a box, and look at every excused spot in the clay.
+- A line check does not see earth inside a light well, a slab missing over a room, a slot at a window: only eyes and `buried` do. Two outlines that miss each other by a hair leave a wall 2 to 10 mm thick, as high as the real one: `check.fins` finds it, `solid.clean` removes it.
 - Light at half size, edge lines by rays at double size (`clay/rays.py`; the embree default slips between triangles). Three pictures at once is the limit of 15 GB.
+- Model space may hold exploded copies of the sheets, all level numbers gone; the originals lie in blocks that are drawn nowhere (`survey` lists them, `dwg.load(.., block=)` reads one). Draw lines from one, numbers from the other.

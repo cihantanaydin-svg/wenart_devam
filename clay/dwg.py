@@ -120,22 +120,44 @@ def _flat(e, sag):
     raise ValueError(t)
 
 
-def load(dwg, cache_dir, sag=None, max_depth=12):
-    """read a DWG/DXF to a Drawing; the result is cached as a pickle beside the DXF"""
+_DOC = {}
+
+
+def document(dwg, cache_dir):
+    """the file as ezdxf reads it (kept, a big file takes a minute)"""
+    import ezdxf
+    from ezdxf import recover
+    dxf = to_dxf(dwg, os.path.join(cache_dir, os.path.splitext(os.path.basename(dwg))[0] + ".dxf"))
+    if dxf not in _DOC:
+        try:
+            _DOC[dxf] = ezdxf.readfile(dxf)
+        except Exception:
+            _DOC[dxf] = recover.readfile(dxf)[0]
+    return _DOC[dxf]
+
+
+def blocks(dwg, cache_dir, least=40):
+    """big block definitions -> [(name, entities, how often model space shows it)]. A set may keep whole sheets in blocks that are drawn nowhere:
+    the sheet in model space is then an exploded copy that lost its level numbers and room names. Read one with load(.., block=name)"""
+    doc = document(dwg, cache_dir); seen = collections.Counter(); todo = [(e.dxf.name, 1) for e in doc.modelspace() if e.dxftype() == "INSERT"]
+    inner = {b.name: collections.Counter(e.dxf.name for e in b if e.dxftype() == "INSERT") for b in doc.blocks}
+    while todo:
+        n, k = todo.pop(); seen[n] += k; todo += [(m, 1) for m in inner.get(n, {})] if seen[n] == k else []
+    return sorted(((b.name, len(b), seen[b.name]) for b in doc.blocks if len(b) >= least and not b.name.startswith("*")), key=lambda t: -t[1])
+
+
+def load(dwg, cache_dir, sag=None, max_depth=12, block=None):
+    """read a DWG/DXF to a Drawing; the result is cached as a pickle beside the DXF. block: read this block definition instead of the model space
+    ("*_survey" takes the one whose name ends so: names with plot numbers stay out of the code)"""
     os.makedirs(cache_dir, exist_ok=True)
     base = os.path.splitext(os.path.basename(dwg))[0]
-    pk = os.path.join(cache_dir, base + ".pkl")
+    pk = os.path.join(cache_dir, base + (".block " + re.sub(r"[^\w. -]", "_", block) if block else "") + ".pkl")
     if os.path.exists(pk) and os.path.getmtime(pk) > max(os.path.getmtime(dwg), os.path.getmtime(__file__)):
         with open(pk, "rb") as f:
             return pickle.load(f)
-    import ezdxf
-    from ezdxf import recover, bbox as _bbox
-    dxf = to_dxf(dwg, os.path.join(cache_dir, base + ".dxf"))
-    try:
-        doc = ezdxf.readfile(dxf)
-    except Exception:
-        doc, _ = recover.readfile(dxf)
-    msp = doc.modelspace()
+    doc = document(dwg, cache_dir)
+    if block and "*" in block: import fnmatch; block = next(b.name for b in doc.blocks if fnmatch.fnmatch(b.name, block))
+    msp = doc.blocks.get(block) if block else doc.modelspace()
     if sag is None:                         # chord error: relative to the median text height, the only size all files share
         hs = [e.dxf.height for e in msp if e.dxftype() == "TEXT" and e.dxf.height > 0]
         sag = (float(np.median(hs)) if hs else 1.0) * 0.02

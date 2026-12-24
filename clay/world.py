@@ -58,6 +58,18 @@ class World:
             print("  ! parts without volume:", bad)
 
 
+def settle(world, order=("wall", "slab", "roof", "stair", "frame", "door", "glass", "guard", "paving", "ground"), least=5e-4, only=lambda a, b: True):
+    """no two parts take up the same space: what comes later in `order` (same kind: later in the model) gives way. Then loose pieces without thickness are dropped"""
+    rank = {k: i for i, k in enumerate(order)}; P = sorted((p for p in world.parts if p.kind in rank), key=lambda p: rank[p.kind]); B = [np.array(p.solid.bounding_box()) for p in P]; n = 0
+    for j, b in enumerate(P):
+        cut = [a.solid for i, a in enumerate(P[:j]) if (B[i][:3] < B[j][3:]).all() and (B[j][:3] < B[i][3:]).all() and only(a, b)]; cut = [c for c in cut if (c ^ b.solid).volume() > least]
+        if cut: b.solid = b.solid - S.union(cut); n += 1
+    for p in world.parts:
+        c = p.solid.decompose(); good = [q for q in c if q.surface_area() > 1e-9 and 2 * q.volume() / q.surface_area() >= 6e-4]
+        if len(good) < len(c) and good: p.solid = S.union(good)
+    return n
+
+
 def keep(world, path):
     """write a finished model to a file, so that the picture processes need not build it again"""
     import pickle

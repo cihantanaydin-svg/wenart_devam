@@ -219,6 +219,25 @@ def gaps(walls, lo=0.55, hi=1.35, tmax=0.32):
     return out
 
 
+def framed(sheet, layer, lo=0.55, hi=1.95, plaster=0.025, thick=(0.08, 0.36)):
+    """door openings from the door blocks of a plan: the two outermost lines of a block that run across the wall are its jambs. Finds the doors that were set on a wall
+    line that nobody cut (no gap there). Returns [(outline, width, handle)]; plaster: how far the jamb stands out of the bare wall on both faces"""
+    import collections
+    H = collections.defaultdict(list); out = []
+    for e in sheet.ents(layer=layer): H[e.top or e.handle].append(e)
+    for h, es in H.items():
+        if not any(e.kind == "arc" and lo - .1 < e.data["r"] / sheet.f.s < hi for e in es): continue          # a leaf that swings
+        J = {}
+        for e in es:
+            q = sheet.pts(e)
+            for a, b in zip(q[:-1], q[1:]) if e.kind in ("line", "poly") else ():
+                for ax in (0, 1):
+                    if abs(a[ax] - b[ax]) < 1e-3 and thick[0] <= abs(a[1 - ax] - b[1 - ax]) <= thick[1]: J.setdefault((ax, *np.round(sorted((a[1 - ax], b[1 - ax])), 2)), []).append(a[ax])
+        J = [(max(v) - min(v), k, min(v), max(v)) for k, v in J.items() if lo <= max(v) - min(v) <= hi]
+        if J: w, (ax, c, d), a, b = max(J, key=lambda t: (t[1][2] - t[1][1] > .05, t[0])); c, d = (c + plaster, d - plaster) if d - c > 2.5 * plaster else (c, d); out.append((sbox(a, c, b, d) if ax == 0 else sbox(c, a, d, b), float(b - a), h))
+    return out
+
+
 def opening(walls, frame, point, most=3.0, plaster=0.025):
     """one door or window opening, named by a point in it: the free width between the walls on both sides, the thickness from the drawn frame lines
     (they run across the wall and stand out by the plaster on both faces). For openings that start at a cross wall, where `gaps` sees no wall end"""
