@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 from clay import dwg, solid as S
 from clay.sheet import Sheet, noded
 from clay.solid import Frame
-from clay.world import World
+from clay.world import World, once
 
 DWG = os.environ.get("CLAY_DRAWINGS", "/home/user/old/old_run/projects") + "/real17/real17.dwg"
 OUT = os.environ.get("CLAY_OUT", "/home/user/work") + "/real17"
@@ -40,6 +40,7 @@ def load():
 _B = {}
 
 
+@once
 def build():
     """the whole site"""
     from projects.real17 import building, ground

@@ -58,4 +58,4 @@ def world(kind):
 
 if __name__ == "__main__":
     a = sys.argv[1:] or ["all"]
-    shots.gallery(a[0], views(), world, "projects.real07.pictures", M.OUT + "/clay", *(a[1:] or (2400, 16)))
+    shots.gallery(a[0], views(), world, "projects.real07.pictures", M.OUT + "/clay", *(a[1:] or (2400, 16)), model=M)

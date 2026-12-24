@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 from clay import dwg, solid as S
 from clay.sheet import Sheet, noded
 from clay.solid import Frame
-from clay.world import World
+from clay.world import World, once
 
 DWG = os.environ.get("CLAY_DRAWINGS", "/home/user/old/old_run/projects") + "/real13/real13.dwg"
 OUT = os.environ.get("CLAY_OUT", "/home/user/work") + "/real13"
@@ -39,6 +39,7 @@ _B = {}
 CUT_AA, CUT_BB = -1.227, 5.339                # section lines (roof plan, layer MERBAS)
 
 
+@once
 def build():
     """the whole site"""
     from projects.real13 import building

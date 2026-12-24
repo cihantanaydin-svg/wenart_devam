@@ -58,6 +58,31 @@ class World:
             print("  ! parts without volume:", bad)
 
 
+def keep(world, path):
+    """write a finished model to a file, so that the picture processes need not build it again"""
+    import pickle
+    with open(path + ".new", "wb") as f:
+        pickle.dump([(p.name, p.group, p.storey, *mesh(p.solid), p.kind, p.inferred) for p in world.parts], f, protocol=5)
+    os.replace(path + ".new", path)
+
+
+def kept(path):
+    import pickle
+    from manifold3d import Manifold, Mesh64
+    w = World()
+    for n, g, s, V, F, k, i in pickle.load(open(path, "rb")):
+        w.parts.append(Part(n, g, s, Manifold(Mesh64(vert_properties=V, tri_verts=F.astype(np.uint64))), k, i))
+    return w
+
+
+def once(build):
+    """for the build() of a project: takes the finished model from the file named in CLAY_MODEL if there is one"""
+    def f(*a, **k):
+        p = os.environ.get("CLAY_MODEL")
+        return kept(p) if p and os.path.exists(p) else build(*a, **k)
+    f.__doc__ = build.__doc__; return f
+
+
 def mesh(m):
     q = m.to_mesh64()
     return np.asarray(q.vert_properties)[:, :3].astype(float), np.asarray(q.tri_verts).astype(int)

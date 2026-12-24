@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 from clay import dwg, solid as S
 from clay.sheet import Sheet, noded
 from clay.solid import Frame
-from clay.world import World
+from clay.world import World, once
 
 DWG = os.environ.get("CLAY_DRAWINGS", "/home/user/old/old_run/projects") + "/real07/real07.dwg"
 OUT = os.environ.get("CLAY_OUT", "/home/user/work") + "/real07"
@@ -118,6 +118,7 @@ def villa(sh):
     return _V["v"]
 
 
+@once
 def build():
     """the whole site: the villa modelled once, placed twice, on the flat plot"""
     from projects.real07 import ground

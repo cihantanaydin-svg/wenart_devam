@@ -134,22 +134,34 @@ def _lines(sc, out, size):
     sx, sy = (1, asp) if W >= H else (W / H, 1)
     t = c.ortho_scale if c.type == "ORTHO" else 2 * math.tan(c.angle / 2)
     I = np.concatenate(I); h_, w_ = H * k, W * k
-
-    tri, D, P = np.full(h_ * w_, -1), np.full(h_ * w_, 1e4), np.empty((h_ * w_, 3))
-    for i in range(0, h_ * w_, 2_000_000):
-        q = np.arange(i, min(i + 2_000_000, h_ * w_))
-        x = xs[q % w_][:, None] * R[:, 0] * sx * t + ys[q // w_][:, None] * R[:, 1] * sy * t
-        o, d = (e + x, np.repeat(-R[:, 2][None], len(q), 0)) if c.type == "ORTHO" else (np.repeat(e[None], len(q), 0), x - R[:, 2])
-        f, z = me.hit(o, d); z = np.minimum(z, 1e4)
-        tri[q], D[q], P[q] = f, z, o + d * z[:, None]
-
     soft = np.array([q == "plant" for q in kinds] + [False]); flat = np.array([q in ("ground", "paving", "water") for q in kinds] + [False])
     land = np.array([q == "ground" for q in kinds] + [False])
     fill = np.array([{"glass": 1, "frame": 2, "door": 2}.get(q, 0) for q in kinds] + [0])
-    # a pixel is on an edge if its neighbour does not lie on the same plane
-    K = np.where(tri >= 0, I[np.maximum(tri, 0)], -1).reshape(h_, w_); N = np.where(tri[:, None] >= 0, me.normals[np.maximum(tri, 0)], 0).reshape(h_, w_, 3)
-    thin = (tri >= 0) & me.sliver[np.maximum(tri, 0)]; thin = thin.reshape(h_, w_)
-    D, P = D.reshape(h_, w_), P.reshape(h_, w_, 3); E = np.zeros((h_, w_), np.float32)
+    kindof = (soft, flat, land, fill); E = np.zeros((h_, w_), np.float32); small = []
+    for a in range(0, h_, 400):                               # in strips, each with a few rows of its neighbours, so that a big picture needs little memory
+        r0, r1 = max(a - 4, 0), min(a + 404, h_); q = np.arange(r0 * w_, r1 * w_)
+        x = xs[q % w_][:, None] * R[:, 0] * sx * t + ys[q // w_][:, None] * R[:, 1] * sy * t
+        o, d = (e + x, np.repeat(-R[:, 2][None], len(q), 0)) if c.type == "ORTHO" else (np.repeat(e[None], len(q), 0), x - R[:, 2])
+        tri, z = me.hit(o, d); z = np.minimum(z, 1e4); s = (r1 - r0, w_)
+        K = np.where(tri >= 0, I[np.maximum(tri, 0)], -1).reshape(s); N = np.where(tri[:, None] >= 0, me.normals[np.maximum(tri, 0)], 0).reshape(*s, 3)
+        thin = ((tri >= 0) & me.sliver[np.maximum(tri, 0)]).reshape(s); D, P = z.reshape(s), (o + d * z[:, None]).reshape(*s, 3)
+        n = min(a + 400, h_) - a; E[a:a + n] = _jumps(K, D, P, N, thin, *kindof)[a - r0:a - r0 + n]
+        small.append([v[a - r0:a - r0 + n][-a % k::k, ::k].astype(np.float32) for v in (D, P, N)])
+    D, P, N = (np.concatenate([v[i] for v in small]) for i in range(3))
+    n, lab, st, _ = cv2.connectedComponentsWithStats((E > 0).astype(np.uint8), connectivity=8)         # specks: a line that the picture can only show in bits is left out
+    bit = np.maximum(st[:, cv2.CC_STAT_WIDTH], st[:, cv2.CC_STAT_HEIGHT]) < 10 * k; bit[0] = False; E[bit[lab]] = 0
+    crowd = cv2.blur((E > 0).astype(np.float32), (13 * k, 13 * k)); E *= np.clip(1.55 - 2.2 * crowd, 0.3, 1.0)      # many lines on a small spot (a far door or ornament) would read as dirt
+    E = cv2.GaussianBlur(E, (0, 0), 0.45 * k)
+    im = np.asarray(Image.open(out).convert("RGB")).astype(np.float32)
+    if im.shape[:2] != (H, W):
+        im = _spread(im, D, P, N)
+    m = np.minimum(cv2.resize(E, (W, H), interpolation=cv2.INTER_AREA) * 1.15, 0.75)[..., None]
+    Image.fromarray(np.clip(im * (1 - m) + np.array([45, 42, 40]) * m, 0, 255).astype(np.uint8)).save(out)
+
+
+def _jumps(K, D, P, N, thin, soft, flat, land, fill):
+    """which pixels lie on an edge: the neighbour does not lie on the same plane. K part, D depth, P point, N face direction"""
+    E = np.zeros(D.shape, np.float32)
     # where two parts touch, a ray may pass between them or meet a hidden face edge-on: both neighbours share a plane and the pixel is not in front of it
     q = lambda a, b: np.s_[a, b]; mid, lo, hi, al = slice(1, -1), slice(0, -2), slice(2, None), slice(None)
     for m, l, r in ((q(mid, al), q(lo, al), q(hi, al)), (q(al, mid), q(al, lo), q(al, hi))):
@@ -168,15 +180,7 @@ def _lines(sc, out, size):
         j &= ~((K[s1] == K[s2]) & land[K[s1]] & (turn > 0.85) & (off < 0.05 + 0.02 * far))      # nor on a bank of earth: only real edges
         joint = (K[s1] != K[s2]) & flat[K[s1]] & flat[K[s2]] & (N[s1][..., 2] > 0.5)      # joints between drawn ground surfaces, seen from above
         E[s1] = np.maximum(E[s1], np.maximum(j * 0.75, joint * 0.5))
-    n, lab, st, _ = cv2.connectedComponentsWithStats((E > 0).astype(np.uint8), connectivity=8)         # specks: a line that the picture can only show in bits is left out
-    bit = np.maximum(st[:, cv2.CC_STAT_WIDTH], st[:, cv2.CC_STAT_HEIGHT]) < 10 * k; bit[0] = False; E[bit[lab]] = 0
-    crowd = cv2.blur((E > 0).astype(np.float32), (13 * k, 13 * k)); E *= np.clip(1.55 - 2.2 * crowd, 0.3, 1.0)      # many lines on a small spot (a far door or ornament) would read as dirt
-    E = cv2.GaussianBlur(E, (0, 0), 0.45 * k)
-    im = np.asarray(Image.open(out).convert("RGB")).astype(np.float32)
-    if im.shape[:2] != (H, W):
-        im = _spread(im, D[::k, ::k], P[::k, ::k], N[::k, ::k])
-    m = np.minimum(cv2.resize(E, (W, H), interpolation=cv2.INTER_AREA) * 1.15, 0.75)[..., None]
-    Image.fromarray(np.clip(im * (1 - m) + np.array([45, 42, 40]) * m, 0, 255).astype(np.uint8)).save(out)
+    return E
 
 
 def _spread(im, D, P, N):

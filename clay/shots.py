@@ -59,7 +59,7 @@ def run(jobs, script, args=(), at_once=2):
     while todo or live or again:
         if not todo and not live:                               # what failed (mostly for lack of memory) gets a second try, alone
             todo, again, at_once = again, [], 1
-        while todo and len(live) < at_once and (not live or free() > 5):
+        while todo and len(live) < at_once and (not live or free() > 3.5):
             k = todo.pop(0)
             live.append((k, subprocess.Popen([sys.executable, "-m", script, k, *map(str, args)], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)))
         for j in list(live):
@@ -74,13 +74,16 @@ def run(jobs, script, args=(), at_once=2):
         raise SystemExit(f"pictures missing: {bad}")
 
 
-def gallery(name, views, world, script, out, width=2400, samples=16, at_once=3):
+def gallery(name, views, world, script, out, width=2400, samples=16, at_once=3, model=None):
     """the picture set of a project. views: {name: (kind, eye, target, fov or ("ortho", width) [, options])}; world(kind) gives the parts;
     name: one picture, "all" or "all:01,05". Options: ratio (height/width), fill (light from the camera into a cut), sun (direction towards the sun), up"""
     import os
     os.makedirs(out, exist_ok=True)
     if name == "all" or name.startswith("all:"):
         ks = [k for k in views if name == "all" or any(k.startswith(q) for q in name[4:].split(","))]
+        if model and "CLAY_MODEL" not in os.environ:          # build once; every picture process takes the finished model
+            from .world import keep
+            keep(model.build(), model.OUT + "/model.pkl"); os.environ["CLAY_MODEL"] = model.OUT + "/model.pkl"
         return run(ks, script, (width, samples), at_once=at_once)
     kind, eye, target, fov, *o = views[name]; o = o[0] if o else {}; width = int(width); flat = isinstance(fov, tuple)
     picture(world(kind), f"{out}/{name}.png", eye, target, 30 if flat else fov, fov[1] if flat else None, (width, int(width * o.get("ratio", 0.62))), int(samples), sun=o.get("sun"), up=o.get("up"), fill=o.get("fill", 0))
