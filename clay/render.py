@@ -154,7 +154,8 @@ def _lines(sc, out, size):
             B = A[m]; B[crack] = A[l][crack]
     for s1, s2 in (((slice(None, -1), slice(None)), (slice(1, None), slice(None))), ((slice(None), slice(None, -1)), (slice(None), slice(1, None)))):
         off = np.abs(np.einsum("ijk,ijk->ij", P[s2] - P[s1], N[s1]))
-        j = (off > 0.012 + 0.0012 * np.minimum(D[s1], 200)) | (np.einsum("ijk,ijk->ij", N[s1], N[s2]) < 0.985)
+        turn = np.einsum("ijk,ijk->ij", N[s1], N[s2]); far = np.minimum(D[s1], 200)
+        j = (off > 0.012 + 0.0012 * far) | (turn < 0.985) | ((turn > 0.99999) & (off > 0.010 + 0.0001 * far))    # parallel faces: 1 cm apart is a line
         j |= fill[K[s1]] != fill[K[s2]]                       # glass, frames and doors against the wall
         j &= ~((D[s1] > 9e3) & (D[s2] > 9e3)) & ~thin[s1] & ~thin[s2]
         j &= ~((K[s1] == K[s2]) & soft[K[s1]])                # no facet lines on plants

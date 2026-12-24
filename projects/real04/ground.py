@@ -3,7 +3,7 @@ different levels stands a retaining wall, a stair or the sloping drive. Everythi
 plot line from the north-west corner, t from that line into the plot (metres)."""
 import numpy as np
 from shapely.geometry import Polygon, LineString, Point, box
-from shapely.ops import unary_union
+from shapely.ops import unary_union, nearest_points
 from shapely import transform
 from clay import solid as S, parts as P
 from clay.solid import Plane, Frame
@@ -158,13 +158,16 @@ def build(w, site, footprints):
         q = LineString(site.pts(h)).buffer(0.05, cap_style=2) & plot.buffer(-0.20, join_style=2)
         w.add("garden divider " + ("lower" if lv == LOW else "upper"), S.prism(q - foot, lv - 0.2, lv + 0.85), storey="garden", kind="wall",
               inferred="one line between the two gardens of a block; thickness and height are mine")
-    hedge = []
+    hedge = []; clear = plot.buffer(-0.11, join_style=2) - stair_area.buffer(0.08)
     for e in site.ents(layer="BS_09.*", kind="circle"):
         p = site.pts(e); m = (p.min(0) + p.max(0)) / 2; r = (p.max(0) - p.min(0)).max() / 2
         lv = LOW if a["low"].contains(Point(m)) else MID
+        # where the circle touches the plot line or a stair, the bush is a little smaller and stands clear of the railing
+        near = min(((clear.boundary.distance(Point(m)) if clear.contains(Point(m)) else 0.0), r)); e = (r - near) / 2
+        if e > 0:
+            q = np.array(nearest_points(clear.boundary, Point(m))[0].coords[0]); m = m + (m - q) / np.linalg.norm(m - q) * e; r -= e
         hedge.append(S.M.sphere(r, 32).scale((1, 1, 0.45 / r)).translate((*m, lv + 0.40)))
-    clear = plot.buffer(-0.11, join_style=2) - stair_area.buffer(0.08)     # clipped flat behind the railing on the plot line and beside the stairs
-    w.add("hedges", S.union(hedge) ^ S.prism(clear, BASE, TOP + 5), storey="planting", kind="plant", inferred="height 0.85 m")
+    w.add("hedges", S.union(hedge), storey="planting", kind="plant", inferred="height 0.85 m")
     pergola(w, site, MID)
     q = site.ents(block="2FA2D|.*", kind="circle", box=(16.0, 29.5, 18.0, 31.5))
     f = [e for e in q if 0.35 < (site.pts(e).max(0) - site.pts(e).min(0)).max() / 2 < 0.5]

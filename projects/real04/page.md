@@ -7,7 +7,6 @@
 2. **Room texts that do not fit the drawn walls:** kitchen 13.5 m² drawn, 14.5 written; back bedroom 14.0 drawn, 17 written;
    terrace 19.5 inside the parapet, 22 written. All other rooms agree. The model follows the walls.
 3. **No sheet shows a facade.** So the heights of windows and doors, the railings and the look of the garden glass are mine (list below).
-
 4. **Garden doors of the paths.** Both stepping-stone paths end at the drive, which is about half a metre higher there. No sheet gives a
    level or a step. I made the last slabs into 3 and 4 risers and left the railing open.
 
