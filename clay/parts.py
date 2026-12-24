@@ -406,6 +406,12 @@ def flight(treads, z0, rise, waist=0.15, base=None, landing=0.15, above=0.0):
                 t = 0.0 if before else 1.0
             lo.append(top - rise - waist + rise * t)
         m = S.M.hull_points(np.array([(*p, top) for p in c] + [(*p, z) for p, z in zip(c, lo)])) ^ S.prism(g, top - 3, top + 0.01)
+        if 0 < k < n - 1:                                       # a winding step: its underside turns with it, like a screw
+            a, b = _edge(treads[k - 1], g), _edge(treads[k + 1], g)
+            if abs(float(a[2] @ b[2])) < 0.996:
+                a, b = LineString(a[:2]), LineString(b[:2])
+                def low(x, y, a=a, b=b, z=top - rise - waist): d, e = a.distance(Point(x, y)), b.distance(Point(x, y)); return z + rise * (d / (d + e) if d + e > 1e-6 else 0.5)
+                m = S.prism(g, top - rise - waist - 0.02, top) - S.tin(g.buffer(0.004, join_style=2), low, top - rise - waist - 0.5, step=0.07)
         out.append(m if base is None else m.trim_by_plane((0, 0, 1), base))
     return S.union(out)
 

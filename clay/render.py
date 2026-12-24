@@ -136,9 +136,9 @@ def _lines(sc, out, size):
     t = c.ortho_scale if c.type == "ORTHO" else 2 * math.tan(c.angle / 2)
     I = np.concatenate(I); h_, w_ = H * k, W * k
     soft = np.array([q == "plant" for q in kinds] + [False]); flat = np.array([q in ("ground", "paving", "water") for q in kinds] + [False])
-    land = np.array([q == "ground" for q in kinds] + [False])
+    land = np.array([q == "ground" for q in kinds] + [False]); paint = np.array([q == "paint" for q in kinds] + [False])
     fill = np.array([{"glass": 1, "frame": 2, "door": 2}.get(q, 0) for q in kinds] + [0])
-    kindof = (soft, flat, land, fill); E = np.zeros((h_, w_), np.float32); small = []
+    kindof = (soft, flat, land, fill, paint); E = np.zeros((h_, w_), np.float32); small = []
     for a in range(0, h_, 400):                               # in strips, each with a few rows of its neighbours, so that a big picture needs little memory
         r0, r1 = max(a - 4, 0), min(a + 404, h_); q = np.arange(r0 * w_, r1 * w_)
         x = xs[q % w_][:, None] * R[:, 0] * sx * t + ys[q // w_][:, None] * R[:, 1] * sy * t
@@ -160,7 +160,7 @@ def _lines(sc, out, size):
     Image.fromarray(np.clip(im * (1 - m) + np.array([45, 42, 40]) * m, 0, 255).astype(np.uint8)).save(out)
 
 
-def _jumps(K, D, P, N, thin, soft, flat, land, fill):
+def _jumps(K, D, P, N, thin, soft, flat, land, fill, paint):
     """which pixels lie on an edge: the neighbour does not lie on the same plane. K part, D depth, P point, N face direction"""
     E = np.zeros(D.shape, np.float32)
     # where two parts touch, a ray may pass between them or meet a hidden face edge-on: both neighbours share a plane and the pixel is not in front of it
@@ -180,7 +180,7 @@ def _jumps(K, D, P, N, thin, soft, flat, land, fill):
         j &= ~((D[s1] > 9e3) & (D[s2] > 9e3)) & ~thin[s1] & ~thin[s2]
         j &= ~((K[s1] == K[s2]) & soft[K[s1]])                # no facet lines on plants
         j &= ~((K[s1] == K[s2]) & land[K[s1]] & (turn > 0.85) & (off < 0.05 + 0.02 * far))      # nor on a bank of earth: only real edges
-        joint = (K[s1] != K[s2]) & flat[K[s1]] & flat[K[s2]] & (N[s1][..., 2] > 0.5)      # joints between drawn ground surfaces, seen from above
+        joint = (K[s1] != K[s2]) & (flat[K[s1]] & flat[K[s2]] | paint[K[s1]] ^ paint[K[s2]]) & (N[s1][..., 2] > 0.5)      # joints between drawn ground surfaces and painted lines, seen from above
         E[s1] = np.maximum(E[s1], np.maximum(j * 0.75, joint * 0.5))
     return E
 

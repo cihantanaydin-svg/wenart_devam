@@ -2,7 +2,8 @@
 
 ## Still wrong or open
 1. **Block C between ground and +7.30 is my design. Please check.** The set has no plan, section or facade of block C above its basement. The site plan gives the outline (tower A turned by 90 degrees), so the
-   seven flats floors are safe. The two low storeys (yard to +7.30), their windows and the house door are mine, on the building line of the site plan.
+   seven flats floors are safe. The two low storeys (yard to +7.30), their windows and the house door are mine, on the building line of the site plan. The door stands where tower A has it, beside the lift; the
+   landing before it covers the light well of the WC with a grating.
 2. **Car park ramp is too steep.** The text says 20 %. From the yard to -3.25 on the 14.75 m that are drawn it is 22 %.
 3. **Heights on the plot.** Only +-0.00 and -0.25 are written. Kerbs, beds, pool rim, the fall of the roads, gates, gratings over the light wells and the guards beside ramp and stairs are mine. Between the
    car park roof (+-0.00) and the garden of block C (-0.25) the bed slopes; at the edge of the car park roof a step of 25 cm stays. The kerb is lowered at the three car entrances.
