@@ -121,7 +121,7 @@ def levels(w, sh):
                 from clay import shots
                 cutw[k] = shots.cut(vw, (0, 0, 2.25 if k == "ground" else 5.25), (0, 0, 1))
             W = w if k == "site" else cutw.get(k, vw)
-            zs = [C.height(W, *(c + r * np.array([np.cos(t), np.sin(t)])), skip=("plant", "guard", "door")) for r in ((0, .3) if k != "site" else (0, .5, 1.0, 1.5, 2.0, 2.4)) for t in np.arange(0, 6.28, .8)] + ([0.0] if k == "ground" else [])      # outside the villa's own parts lies the garden, +-0.00
+            zs = [C.height(W, *(c + r * np.array([np.cos(t), np.sin(t)])), skip=("plant", "guard", "door")) for r in ((0, .3) if k != "site" else np.arange(0, 2.5, .2 if want > 4 else .8)) for t in np.arange(0, 6.28, .2 if k == "site" and want > 4 else .8)] + ([0.0] if k == "ground" else [])      # outside the villa's own parts lies the garden, +-0.00
             z = min((z for z in zs if z is not None), key=lambda z: abs(z - want), default=None); out.append((k, e.text, None if z is None else round(z, 2), tuple(np.round(c, 1).tolist()), z is not None and abs(z - want) <= .04))
     for k, u in dict(south=(-1, 0, 0), north=(1, 0, 0), west=(0, -1, 0), east=(0, 1, 0)).items():
         s = sh[k]; P, *_ = C.edges(vw.parts, C.View(u, (0, 0, 1))); Z = np.unique(P[:, 1].round(3))

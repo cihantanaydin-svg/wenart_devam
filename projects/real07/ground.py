@@ -8,7 +8,7 @@ from clay.sheet import noded
 from clay.solid import Plane
 from projects.real07 import model as M, villa as V
 
-BASE = -2.2                                   # underside of the modelled earth
+BASE = M.BASE
 WALL, HIGH = 0.20, 1.00                       # garden wall: two lines 20 cm apart; "bahçe duvarı yüksekliği 1.00 m olacaktır"
 COPING, EDGE, RISE = 0.35, 0.13, 0.07         # coping (harpusta) in the wall detail: 35 wide, upright edge 13, pointed 7 cm
 DRIVE = {"A block": ("734AA", "734AB"), "B block": ("7349D", "7349E")}        # yellow lines from the plot line to the house

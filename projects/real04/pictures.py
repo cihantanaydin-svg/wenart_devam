@@ -1,5 +1,5 @@
 """real04: the clay pictures. python -m projects.real04.pictures [name|all] [width] [samples]"""
-import sys, os
+import sys
 import numpy as np
 from projects.real04 import model as M, house as H
 from clay import shots
@@ -62,15 +62,10 @@ def world(kind, lo):
     return w
 
 
-def main(name="all", width=2200, samples=40):
-    out = M.OUT + "/clay"; os.makedirs(out, exist_ok=True); v, lo = views()
-    if name == "all" or name.startswith("all:"):
-        ks = [k for k in v if name == "all" or any(k.startswith(q) for q in name[4:].split(","))]
-        return shots.run(ks, "projects.real04.pictures", (width, samples), at_once=3)
-    kind, eye, target, fov = v[name]; width = int(width)
-    o = fov[1] if isinstance(fov, tuple) else None
-    ratio = 0.82 if o else 0.72 if kind.startswith("f") else 0.62
-    shots.picture(world(kind, lo), f"{out}/{name}.png", eye, target, fov if not o else 30, o, (width, int(width * ratio)), int(samples), fill=1.1 if "cut" in kind else 0)
+def main(name="all", width=2400, samples=16):
+    v, lo = views()
+    o = lambda t: dict(ratio=0.82 if isinstance(t[3], tuple) else 0.72 if t[0].startswith("f") else 0.62, fill=1.1 if "cut" in t[0] else 0)
+    shots.gallery(name, {k: (*t, o(t)) for k, t in v.items()}, lambda kind: world(kind, lo), "projects.real04.pictures", M.OUT + "/clay", width, samples)
 
 
 if __name__ == "__main__":

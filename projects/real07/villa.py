@@ -178,7 +178,7 @@ def stair(w):
     up = [S.prism(box(x(8 - k), y2, x(7 - k), y3), 0, 2.0 + r * (k + 1)) for k in range(8)] + [S.prism(box(9.70, y2, 9.937, y3), 0, 3.40)]
     a = S.above(S.union(low), Plane.through((7.197, 0, 1.9), (9.45, 0, .535), (7.197, 1, 1.9))) ^ S.prism(box(0, 0, 20, 20), GF - .1, 9)
     b = S.above(S.union(up), Plane.through((8.368, 0, 2.41), (9.937, 0, 3.36), (8.368, 1, 2.41))) ^ S.prism(box(0, 0, 20, 20), 1.9, 9)
-    w.add("stair", S.union([a, land, b]) - S.prism(box(6.44, y0, 9.8, y1), 0, GF - .05), storey=G, kind="stair")
+    w.add("stair", S.union([a, land, b]) - S.prism(box(6.44, 3.1, 9.95, y1), 0, GF), storey=G, kind="stair")
     # balustrade: three wooden rails on posts (section A-A), 5 cm wide on the edge of each flight (plans)
     rail = []
     def flight(y, xa, za, xb, zb, last):
@@ -202,7 +202,7 @@ def terrace(w, sh):
     ends = [bay(-14.4, -11.7, 2.94, 3.2, GF, FF - .1, "west", -x - .3, -x) for x in (5.5, 15.7)]
     w.add("terrace piers and arches", S.union([S.prism(unary_union(piers), -.475, FF - .1)] + south + ends), storey=G, kind="wall")
     top = box(5.8, 11.7, 15.7, 14.4); edge = TERRACE - top - unary_union(piers)
-    w.add("terrace floor and step", S.prism(top, GF - .10, GF) + S.prism(top - top.buffer(-.10, join_style=2), .325, GF) + S.prism(edge, -.475, STEP), storey=B, kind="slab")
+    w.add("terrace floor and step", S.prism(top, GF - .10, GF) + S.prism(top - box(5.9, 11.0, 15.6, 14.3), .325, GF) + S.prism(edge, -.475, STEP), storey=B, kind="slab")
     # the back door of the laundry stands 35 cm above the deck: a landing and one step, 1.30 wide on the south facade
     w.add("steps at the laundry door", S.prism(box(4.2, 6.7, 5.5, 7.6), 0, GF) + S.prism(box(4.2, 7.6, 5.5, 7.9), 0, STEP), storey=B, kind="stair", inferred="the south facade draws the landing and a step 1.30 m wide, the plan does not; the depth is mine")
     # first floor: side parapets with openings above, front opening with the balustrade
@@ -302,6 +302,7 @@ def base(w, sh):
     w.add("ground floor slab", S.prism(foot, GF - .10, GF), storey=B, kind="slab")
     beams = (foot - foot.buffer(-.25, join_style=2)) | box(6.2, 0, 6.45, 6.7) | box(11.5, 6.4, 16, 6.65) | box(9.45, 3.3, 9.7, 4.35)
     w.add("foundation walls", S.prism(beams, -.30, GF - .10), storey=B, kind="wall", inferred="sections show them under some walls only; run under all outer walls")
+    w.add("stone fill under the floor", S.prism((foot | box(5.8, 11.7, 15.7, 14.4)) - beams, 0, GF - .10) - S.prism(box(5.8, 11.7, 15.7, 14.4) - box(5.9, 11.0, 15.6, 14.3), .325, GF), storey=B, kind="ground")
     walk = Polygon([(-.8, -.8), (16.8, -.8), (16.8, 22.7), (4.2, 22.7), (4.2, 7.5), (-.8, 7.5)]) - box(12.2, -1, 17, .9)
     pool = POOL; keep = foot | TERRACE | box(8.6, -3.1, 12.2, 1.7) | box(0, -2.8, 3.7, 0) | box(4.2, 6.7, 5.5, 7.9)
     w.add("raised walk and pool deck", S.prism(walk - keep - pool.buffer(.60, join_style=2), 0, WALK), storey=B, kind="paving")

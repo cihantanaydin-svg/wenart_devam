@@ -60,6 +60,7 @@ def places(sh, say=False):
 
 # ------------------------------------------------------------------ the roofs (surface = the roof lines of the facades)
 CUT_AA, CUT_BB = 3.76, (11.94, 13.46, 7.82)  # the section lines: middle of the dotted circles on the plans (B-B steps from x = 11.94 to 13.46 at y = 7.82)
+BASE = -2.2                                  # underside of the modelled earth
 SLOPE = 0.33                                 # facade lines: 8.659 - 6.721 over 5.874 m
 EAVE = dict(main=6.777, garage=3.777)        # roof surface above the drawn eaves outline (80 cm outside the walls); the ridges come out at 8.65 and 5.15 as written
 TILES, OVER = 0.105, 0.171                  # roof covering, measured vertically; the tiles run 17 cm past the eaves outline to z - 0.056 (facades, sections)

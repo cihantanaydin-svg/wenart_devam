@@ -68,11 +68,11 @@ def run(jobs, script, args=(), at_once=2):
 
 def gallery(name, views, world, script, out, width=2400, samples=16, at_once=3):
     """the picture set of a project. views: {name: (kind, eye, target, fov or ("ortho", width) [, options])}; world(kind) gives the parts;
-    name: one picture, "all" or "all:01,05". Options: ratio (height/width), fill (light from the camera into a cut), up"""
+    name: one picture, "all" or "all:01,05". Options: ratio (height/width), fill (light from the camera into a cut), sun (direction towards the sun), up"""
     import os
     os.makedirs(out, exist_ok=True)
     if name == "all" or name.startswith("all:"):
         ks = [k for k in views if name == "all" or any(k.startswith(q) for q in name[4:].split(","))]
         return run(ks, script, (width, samples), at_once=at_once)
     kind, eye, target, fov, *o = views[name]; o = o[0] if o else {}; width = int(width); flat = isinstance(fov, tuple)
-    picture(world(kind), f"{out}/{name}.png", eye, target, 30 if flat else fov, fov[1] if flat else None, (width, int(width * o.get("ratio", 0.62))), int(samples), up=o.get("up"), fill=o.get("fill", 0))
+    picture(world(kind), f"{out}/{name}.png", eye, target, 30 if flat else fov, fov[1] if flat else None, (width, int(width * o.get("ratio", 0.62))), int(samples), sun=o.get("sun"), up=o.get("up"), fill=o.get("fill", 0))
