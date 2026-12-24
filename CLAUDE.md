@@ -23,9 +23,9 @@ work on drawings never seen before. The user reads short, simple English and wan
 7. *Silent or contradicting sheets:* decide like an architect, set `inferred=` on the part, list it in `page.md`. Do not stop to ask.
    When something goes wrong, first ask which picture or measuring tool would have shown it.
 
-**Run.** `python3 -m projects.<p>.run` does everything (about 20 min): checks, sheet pictures, overlays, clay, .blend, .glb (`clay/run.py`). Single
+**Run.** New project: `/clay <p>` (`.claude/commands/clay.md`: the steps in order). Finished project: `python3 -m projects.<p>.run` does everything (about 20 min): checks, sheet pictures, overlays, clay, .blend, .glb (`clay/run.py`). Single
 steps: `projects.<p>.checks [name]`, `projects.<p>.pictures [name | all:01,16] [width] [samples]`, `projects.<p>.run files`. The results
-land in the work folder (`OUT` in `model.py`). Done: real04, real07, real17, real13, real08. A good example to start from: `projects/real08`. `./setup.sh` installs the tools once per machine
+land in the work folder (`OUT` in `model.py`). Done: real04, real07, real17, real13, real08. While working: `python3 -m clay.desk` (survey, test pictures, single spots, checks, delivery). `./setup.sh` installs the tools once per machine
 (Python packages, LibreDWG with one fix). Set `CLAY_DRAWINGS` to the folder that holds `real04/deneme1.dwg` and so on.
 
 **Client drawings, overlays, renders, .blend and .glb never go into git: this repository is public.**

@@ -1,0 +1,79 @@
+"""Small tools while a model is being made. python3 -m clay.desk
+  survey <file.dwg> <out>                    first look at an unknown file: counts, layers, big texts, groups of lines; a picture of the whole and one of every group
+  pics <p> 01 05 ..                          quick test pictures of the project p from the code as it is now -> OUT/test
+  spot <p> <out.png> <eye> <target> <fov|oWIDTH> [cut=nx,ny,nz:px,py,pz] [f=regex of parts]   one look at any place (after `pics`; oWIDTH = no perspective)
+  checks <p> name name ..                    some checks side by side, only what is open
+  wall <out.png> <columns> <width> a.png ..  many pictures on one
+  pack <p> 01 05 ..                          the delivery: zip of all pictures and overlays, page, .blend, .glb and the named pictures -> OUT/pack"""
+from __future__ import annotations
+import collections, glob, importlib, os, re, shutil, subprocess, sys, time
+
+nums = lambda s: tuple(float(v) for v in s.split(","))
+
+
+def survey(path, out):
+    import numpy as np
+    from . import dwg, look
+    os.makedirs(out, exist_ok=True); d = dwg.load(path, out); E = d.ents
+    print(f"{len(E)} entities, skipped: {dict(d.skipped) if d.skipped else 0}"); lo, hi = np.percentile(d.lo, 1, axis=0), np.percentile(d.hi, 99, axis=0); print("most of it lies in", lo.round(3).tolist(), hi.round(3).tolist())
+    for n, (l, k) in enumerate(collections.Counter(e.layer for e in E).most_common(60)): print(f"  {k:6d} {l}", end="\n" if n % 4 == 3 else "")
+    g = max(hi - lo) / 300; C = look.clusters(d, g)
+    while g > max(hi - lo) / 5000 and (len(C) < 6 or max(n for _, n in C) > .5 * len(E)): g /= 1.5; C = look.clusters(d, g)
+    print("\ntitles:"); [print("  %-60s at %s" % (e.text.strip()[:60], e.pts[0].round(3).tolist())) for e in sorted((e for e in E if e.kind == "text" and re.search(r"PLAN[Iİ]|KES[İI]T|G[ÖO]R[ÜU]N[ÜU][ŞS]|VAZ[İI]YET|YERLE[ŞS][İI]M|1 ?/ ?\d{2,3}\b", e.text, re.I)), key=lambda e: -e.height)[:70]]
+    print(f"\n{len(C)} groups of lines (gap {g:.3g}):"); box = (*np.min([c[0][:2] for c in C], axis=0), *np.max([c[0][2:] for c in C], axis=0)); look.view(d, box, out + "/whole.png", px=3000, texts=False)
+    for i, (b, n) in enumerate(C):
+        T = sorted((e for e in d.inside(b) if e.kind == "text" and e.text), key=lambda e: -e.height); print(f"  {i:2d} {np.round(b, 3).tolist()} n={n}: " + " | ".join(dict.fromkeys(e.text.strip()[:40] for e in T[:8])))
+        if i < 60: look.view(d, b, f"{out}/group_{i:02d}.png", px=2000)
+
+
+def pics(p, *names):
+    from .world import keep
+    M = importlib.import_module(f"projects.{p}.model"); os.environ.pop("CLAY_MODEL", None); keep(M.build(), M.OUT + "/test.pkl"); os.environ["CLAY_MODEL"] = M.OUT + "/test.pkl"; os.makedirs(M.OUT + "/test", exist_ok=True)
+    P = importlib.import_module(f"projects.{p}.pictures"); live, V = [], P.views()
+    code = f"import sys; from projects.{p} import pictures as P, model as M; from clay import shots; shots.gallery(sys.argv[1], P.views(), P.world, 'x', M.OUT + '/test', 1500, 12)"
+    for k in [k for n in names for k in V if k.startswith(n)] or list(V):
+        while sum(l.poll() is None for _, l in live) >= 3: time.sleep(.3)
+        live.append((k, subprocess.Popen([sys.executable, "-c", code, k], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)))
+    for k, l in live:
+        e = l.communicate()[1]; print(f"{M.OUT}/test/{k}.png" if not l.returncode else f"{k}: {e[-500:]}")
+
+
+def spot(p, out, eye, target, fov, *more):
+    from . import shots
+    from .world import kept
+    M = importlib.import_module(f"projects.{p}.model"); w = kept(M.OUT + "/test.pkl"); o = dict(m.split("=", 1) for m in more)
+    if "f" in o: w.parts = [q for q in w.parts if re.search(o["f"], q.full)]
+    if "cut" in o: n, q = o["cut"].split(":"); w = shots.cut(w, nums(q), nums(n))
+    flat = fov[0] == "o"; shots.picture(w, out, nums(eye), nums(target), 30 if flat else float(fov), float(fov[1:]) if flat else None, (1200, 900), 12, fill=1.0 if "cut" in o else 0)
+
+
+def checks(p, *names):
+    for i in range(0, len(names), 4):
+        for k, l in [(k, subprocess.Popen([sys.executable, "-m", f"projects.{p}.checks", k], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)) for k in names[i:i + 4]]:
+            t = l.communicate()[0]; print("\n".join(r[:300] for r in t.splitlines() if l.returncode or re.match(r"==|\s+\? |\s*level", r)))
+
+
+def wall(out, cols, width, *files):
+    from PIL import Image, ImageDraw
+    cols, w = int(cols), int(width); I = []
+    for f in files: i = Image.open(f).convert("RGB"); i = i.resize((w, i.height * w // i.width)); ImageDraw.Draw(i).text((8, 6), os.path.basename(f), fill=(200, 0, 0)); I.append(i)
+    R = [I[i:i + cols] for i in range(0, len(I), cols)]; S = Image.new("RGB", (w * cols, sum(max(i.height for i in r) for r in R)), "white"); y = 0
+    for r in R: [S.paste(i, (j * w, y)) for j, i in enumerate(r)]; y += max(i.height for i in r)
+    S.save(out)
+
+
+def pack(p, *names):
+    import io, zipfile
+    from PIL import Image
+    M = importlib.import_module(f"projects.{p}.model"); O = M.OUT; R = O + "/pack"; page = os.path.join(os.path.dirname(M.__file__), "page.md"); shutil.rmtree(R, ignore_errors=True); os.makedirs(R)
+    with zipfile.ZipFile(f"{R}/{p}_all.zip", "w", zipfile.ZIP_STORED) as z:
+        for d in ("clay", "overlays"):
+            for f in sorted(glob.glob(f"{O}/{d}/*.png")): b = io.BytesIO(); Image.open(f).convert("RGB").save(b, "JPEG", quality=90); z.writestr(f"{d}/{os.path.basename(f)[:-4]}.jpg", b.getvalue())
+        z.write(page, "page.md")
+    for f, t in [(f"{O}/{p}.blend", f"{p}.blend"), (f"{O}/{p}.glb", f"{p}.glb"), (page, f"{p}_page.md")] + [(f, os.path.basename(f)) for n in names for f in glob.glob(f"{O}/clay/{n}*.png")]: shutil.copy(f, f"{R}/{t}")
+    print("\n".join(f"{os.path.getsize(f) / 1e6:6.1f} MB {f}" for f in sorted(glob.glob(R + "/*"))))
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]; f = dict(survey=survey, pics=pics, spot=spot, checks=checks, wall=wall, pack=pack).get(a[0] if a else "")
+    f(*a[1:]) if f else print(__doc__)
