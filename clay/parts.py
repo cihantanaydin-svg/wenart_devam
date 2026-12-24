@@ -390,11 +390,12 @@ def _edge(a, b):
     return p, q, n if b.distance(Point(m + n * 0.05)) < b.distance(Point(m - n * 0.05)) or a.contains(Point(m - n * 0.05)) else -n
 
 
-def flight(treads, z0, rise, waist=0.15, base=None, landing=0.15, above=0.0):
+def flight(treads, z0, rise, waist=0.15, base=None, landing=0.15, above=0.0, screw=True):
     """a stair from its tread outlines in climbing order with a smooth sloping underside, `waist` below the inner corners of the steps.
     Tread k has its top at z0 + (k+1) rise. base: nothing below this level (the floor it stands on).
     A tread much larger than the others is a landing: a level slab `landing` thick, into which the slope of the flight below runs.
-    above: thickness of the floor slab at the upper end; the slope runs on until it meets its underside"""
+    above: thickness of the floor slab at the upper end; the slope runs on until it meets its underside
+    screw: False gives every winding step a plain underside; use it for narrow winders, where the turning one breaks into slivers near the newel"""
     out = []; n = len(treads); mid = float(np.median([g.area for g in treads]))
     def wedge(p, q, u, depth, top, thick):
         L = (rise + waist - thick) * depth / rise
@@ -417,7 +418,7 @@ def flight(treads, z0, rise, waist=0.15, base=None, landing=0.15, above=0.0):
                 t = 0.0 if before else 1.0
             lo.append(top - rise - waist + rise * t)
         m = S.M.hull_points(np.array([(*p, top) for p in c] + [(*p, z) for p, z in zip(c, lo)])) ^ S.prism(g, top - 3, top + 0.01)
-        if 0 < k < n - 1:                                       # a winding step: its underside turns with it, like a screw
+        if screw and 0 < k < n - 1:                             # a winding step: its underside turns with it, like a screw
             a, b = _edge(treads[k - 1], g), _edge(treads[k + 1], g)
             if abs(float(a[2] @ b[2])) < 0.996:
                 a, b = LineString(a[:2]), LineString(b[:2])

@@ -2,7 +2,7 @@
 import sys
 import numpy as np
 from shapely.geometry import box
-from projects.real14 import model as M
+from projects.real14 import block as B, model as M
 from clay import shots, solid as S
 
 
@@ -14,8 +14,8 @@ def at(b, x, y, z):
 
 def views():
     ring = [(-9, 0, 0), (35, 2, 0), (26, 95, 0), (-9, 90, 0), *[at("A", x, y, z) for x, y, z in ((-2, 20, 22), (22, 20, 22), (10, 19, 25.5), (-2, 8, 22), (22, 8, 22), (4, -2, 22))], *[at("B", x, y, z) for x, y, z in ((-2, 20, 22), (22, 20, 22), (4, -2, 22), (16, -2, 22), (22, 8, 22), (6, 9, 24.5))]]
-    v = {f"0{i}_site_from_{n}": ("site", *shots.fit(ring, az, el, 30, ratio=r), 30, dict(ratio=r, sun=sun)) for i, (n, az, el, r, sun) in enumerate((("west_road", 188, 32, .62, (-.55, -.45, .75)), ("south_west", 236, 30, .74, (-.6, -.5, .75)), ("south_east", 305, 30, .74, (.55, -.55, .75)), ("north_east", 52, 30, .74, (.5, .45, .8)), ("north_west", 128, 30, .74, (-.6, .4, .8))), 1)}
-    v["06_site_from_above"] = ("site", (11, 45, 150), (11, 45, 0), ("ortho", 104), dict(ratio=1.18))
+    v = {f"0{i}_site_from_{n}": ("far", *shots.fit(ring, az, el, 30, ratio=r), 30, dict(ratio=r, sun=sun)) for i, (n, az, el, r, sun) in enumerate((("west_road", 188, 32, .62, (-.55, -.45, .75)), ("south_west", 236, 30, .74, (-.6, -.5, .75)), ("south_east", 305, 30, .74, (.55, -.55, .75)), ("north_east", 52, 30, .74, (.5, .45, .8)), ("north_west", 128, 30, .74, (-.6, .4, .8))), 1)}
+    v["06_site_from_above"] = ("far", (11, 45, 150), (11, 45, 0), ("ortho", 104), dict(ratio=1.18))
     v["07_block_A_from_the_gate"] = ("site", at("A", -30, -6, 1.7), at("A", 8, 9, 11.5), 50, dict(ratio=1.05, sun=(-.6, -.5, .7))); v["08_block_A_south_side"] = ("site", at("A", 12, -40, 9), at("A", 10, 6, 12.0), 46, dict(ratio=.9)); v["09_block_A_north_side"] = ("site", at("A", 2, 62, 6), at("A", 10, 12, 12.5), 42, dict(ratio=.9, sun=(-.3, .8, .7))); v["10_block_A_east_side"] = ("site", at("A", 62, -6, 12), at("A", 12, 9, 12.0), 42, dict(ratio=.9, sun=(.7, -.4, .7)))
     v["11_block_B_from_the_gate"] = ("site", at("B", -28, -4, 1.7), at("B", 8, 8, 11.0), 50, dict(ratio=1.05, sun=(-.6, -.5, .7))); v["12_block_B_from_the_south_road"] = ("site", at("B", 26, -38, 3), at("B", 10, 6, 11.5), 48, dict(ratio=.95, sun=(.2, -.8, .7))); v["13_block_B_north_side_and_car_park"] = ("site", at("B", -6, 66, 24), at("B", 9, 24, 6.0), 50, dict(ratio=.8, sun=(-.3, .8, .7)))
     v["14_house_door_with_ramp"] = ("site", at("A", -8.5, 2.0, 2.6), at("A", 4.5, 8.4, 1.4), 58, dict(ratio=.66, sun=(-.6, -.6, .6))); v["15_fire_door_and_kitchen_terrace"] = ("site", at("A", 23, -4.5, 3.2), at("A", 14.5, 5.0, 1.2), 56, dict(ratio=.66, sun=(.6, -.6, .6))); v["16_stair_to_the_shelter"] = ("site", at("S", -9.5, -3.5, 5.0), at("S", -1.5, .4, -.6), 52, dict(ratio=.66)); v["17_driveway_and_gate"] = ("site", at("A", -17, 1.0, 5.5), at("A", 0.5, 7.0, 0.6), 52, dict(ratio=.6, sun=(-.6, -.2, .7)))
@@ -40,6 +40,11 @@ Z = dict(ground_floor=1.9, typical_floor=4.9, floor_6_of_A=19.9, attic_of_A=22.9
 def world(kind):
     w = M.build(); blk = lambda b: [p for p in w.parts if p.group == f"block {b}"]; d = lambda b, x, y: (*(M.PLACE[b].out([(x, y)])[0] - M.PLACE[b].o), 0)
     if kind == "site": return w
+    if kind == "far":                                           # from afar the 3 cm grooves of the parapets break up into dots: closed for these pictures
+        from dataclasses import replace
+        ring = B.TOPF - B.TOPF.buffer(-.10, join_style=2); fill = {b: M.PLACE[b].solid(S.prism(ring - box(12.4, 5.9, 18.9, 8.7) if b == "A" else ring, B.ROOF - B.SLAB, B.ROOF + B.EDGE)) for b in "AB"}
+        mend = lambda p: replace(p, solid=p.solid + (fill[p.group[-1]] if p.name == "parapet" else fill[p.group[-1]] ^ M.PLACE[p.group[-1]].solid(S.prism(box(-9, -9, 40, 40), 0, B.ROOF)))) if p.storey == "7 attic" and p.name in ("parapet", "roof slab", "floor slab") else p
+        return shots.sub(w, [mend(p) for p in w.parts])
     if kind[:2] in ("aa", "bb"): b = kind[2]; return shots.cut(near(w, b), at(b, M.CUT_BB, M.CUT_AA, 0), d(b, 0, -1) if kind[0] == "a" else d(b, -1, 0))
     if kind.startswith("only"): return shots.sub(w, blk(kind[4]) + [p for p in near(w, kind[4], 3).parts if p.group == "site" and (p.storey == "land" or p.name.startswith(("kerbs", "covers")))])
     if kind == "fire": return shots.cut(shots.cut(near(w, "A"), at("A", 17.0, 0, 0), d("A", 1, 0)), at("A", 0, 7.0, 0), d("A", 0, -1))

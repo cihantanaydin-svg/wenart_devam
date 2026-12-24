@@ -174,17 +174,20 @@ def compare(name, sheet, parts, view, box, rules=(), extra=(), known=(), kinds=N
     lead = {y for y in by if re.fullmatch(hard, y)}; told = ""
     if sum(by[y][0] for y in lead) < 0.05 * len(dp):                         # the sheet has no layer of walls (one layer for everything): the layers most of whose lines were built take its place
         lead |= {y for y, (n, m) in by.items() if n > 0.05 * len(dp) and m > 0.5 * n}; told = " (no wall layer here, counted on: " + (", ".join(sorted(lead)) or "nothing, give hard=") + ")"
-    spots = []; state = np.where(ok, 0, 1)                                    # 0 in the model, 1 left out with a reason or a bit, 2 unexplained, 3 wall or concrete, only excused
+    spots, violet = [], []; state = np.where(ok, 0, 1)                                    # 0 in the model, 1 left out with a reason or a bit, 2 unexplained, 3 wall or concrete, only excused
     for k, e in enumerate(es):
         if why[k]:
             lo[why[k]][0] += 1; lo[why[k]][1] += miss[k]
-            if miss[k] > bit and e.kind not in ("hatch", "text", "point") and e.layer in lead: soft[why[k]] += miss[k]; state[(do == k) & ~ok] = 3
+            if miss[k] > bit and e.kind not in ("hatch", "text", "point") and e.layer in lead:
+                soft[why[k]] += miss[k]; state[(do == k) & ~ok] = 3; q = dp[(do == k) & ~ok]
+                violet.append((round(float(miss[k]), 2), e.layer, e.handle, *np.round(np.r_[q.min(0), q.max(0)], 2).tolist(), why[k][:40]))
         elif miss[k] > bit:
             u = un[(e.layer, e.path[0] if e.path else "", e.color)]; u[0] += 1; u[1] += miss[k]; u[2].append((e.handle, round(float(miss[k]), 2), tuple(dp[(do == k) & ~ok].mean(0).round(2).tolist())))
             state[(do == k) & ~ok] = 2; q = dp[(do == k) & ~ok]; spots.append((round(float(miss[k]), 2), e.layer, e.handle, *np.round(np.r_[q.min(0), q.max(0)], 2).tolist()))
     model_only = []
-    if say and os.environ.get("CLAY_SPOTS"):                       # CLAY_SPOTS=1: every unexplained line with its place (x0, y0, x1, y1 in sheet metres)
+    if say and os.environ.get("CLAY_SPOTS"):                       # CLAY_SPOTS=1: every unexplained line with its place (x0, y0, x1, y1 in sheet metres), then the walls that are only excused
         for r in sorted(spots, reverse=True)[:int(os.environ["CLAY_SPOTS"]) * 40]: print("      ", *r)
+        for r in sorted(violet, reverse=True)[:int(os.environ["CLAY_SPOTS"]) * 40]: print("     %", *r)
     for k, p in enumerate(parts):
         n = mo == k; a, b = int(n.sum()), int((n & fine).sum())
         if (a - b) * 0.03 > 0.3:
