@@ -5,7 +5,8 @@
   checks <p> name name ..                    some checks side by side, only what is open
   walk <p> [level ..]                        a walk through the model (clay/walk.py): rooms nobody can reach, holes, open edges; with levels: a map of each -> OUT/test/walk_<level>.png
   wall <out.png> <columns> <width> a.png ..  many pictures on one
-  pack <p> 01 05 ..                          the delivery: zip of all pictures and overlays, page, .blend, .glb and the named pictures -> OUT/pack"""
+  pack <p> 01 05 ..                          the delivery: zip of all pictures and overlays, page, .blend, .glb and the named pictures -> OUT/pack
+On a shared machine: CLAY_AT_ONCE=2 limits pics and checks to two at a time. CLAY_SPOTS=1 makes the checks print the place of every open line (run projects.<p>.checks <name> itself)."""
 from __future__ import annotations
 import collections, glob, importlib, os, re, shutil, subprocess, sys, time
 
@@ -56,8 +57,9 @@ def spot(p, out, eye, target, fov, *more):
 
 
 def checks(p, *names):
-    for i in range(0, len(names), 4):
-        for k, l in [(k, subprocess.Popen([sys.executable, "-m", f"projects.{p}.checks", k], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)) for k in names[i:i + 4]]:
+    n = int(os.environ.get("CLAY_AT_ONCE", 4))
+    for i in range(0, len(names), n):
+        for k, l in [(k, subprocess.Popen([sys.executable, "-m", f"projects.{p}.checks", k], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)) for k in names[i:i + n]]:
             t = l.communicate()[0]; print("\n".join(r[:300] for r in t.splitlines() if l.returncode or re.match(r"==|\s+[?%] |\s*level", r)))
 
 

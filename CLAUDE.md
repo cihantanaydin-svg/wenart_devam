@@ -25,12 +25,12 @@ work on drawings never seen before. The user reads short, simple English and wan
 
 **Run.** New project: `/clay <p>` (`.claude/commands/clay.md`: the steps in order). Finished project: `python3 -m projects.<p>.run` does everything (20 to 40 min): checks, sheet pictures, overlays, clay, .blend, .glb (`clay/run.py`). Single
 steps: `projects.<p>.checks [name]`, `projects.<p>.pictures [name | all:01,16] [width] [samples]`, `projects.<p>.run files`. The results
-land in the work folder (`OUT` in `model.py`). Done: real04, real07, real17, real13, real08, real12. While working: `python3 -m clay.desk` (survey, test pictures, single spots, checks, delivery). `./setup.sh` installs the tools once per machine
+land in the work folder (`OUT` in `model.py`). Done: real04, real07, real17, real13, real08, real12, real14. While working: `python3 -m clay.desk` (survey, test pictures, single spots, checks, delivery). `./setup.sh` installs the tools once per machine
 (Python packages, LibreDWG with one fix). Set `CLAY_DRAWINGS` to the folder that holds `real04/deneme1.dwg` and so on.
 
 **Client drawings, overlays, renders, .blend and .glb never go into git: this repository is public.**
 
-**Order.** The five test projects are done. Next the honest test, each by a fresh session with no hints: real12 (done), real14, real18. A gap is fixed in the method or the kit, never only in the project.
+**Order.** The five test projects are done. Next the honest test, each by a fresh session with no hints: real12, real14 (both built, reviewed), real18. A gap is fixed in the method or the kit, never only in the project.
 
 **Traps hit so far**
 *Reading*
@@ -38,15 +38,18 @@ land in the work folder (`OUT` in `model.py`). Done: real04, real07, real17, rea
 - A file may be drawn in metres of paper (1:50, 1:200, 1:20 side by side): one frame per sheet, scale from its title and a dimension.
 - Exploded blocks leave loose attributes: the level numbers are in their tags (`dwg.py` reads them). Text has `\U+0130` codes. Broken entities: load one by one, print how many were skipped.
 - Old schemes stay in the file next to the final one: choose by title, frame and fit to the site outline (cm). Titles can be swapped (north / south facade): fit the sheet to the plan.
+- Heights can be drawn at another size than they are written (2.95 drawn, 3.00 typed over the dimension). Compare both for every storey; `solid.Warp` is the frame for such sections and facades.
 - Level marks may stand on slab top or underside; the structure in a section may lie 3 cm under the written finish level. Section lines jump: cut where the plan says.
 - Place and size of a thing come from the same sheet. Sections show things behind the viewer; plans decide.
 *Lines to solids*
 - Wall lines stop short of each other, or stay open at a door frame: close them (`faces(cap=)`) and print each closing. Not every gap is a door: small ones between frame piers are walls.
+- A door beside a cross wall leaves no gap in the lines: `sheet.swings` finds it from its arc.
 - Columns a few mm off the wall face give hairline steps: outlines are joined, simplified and snapped before they are raised.
 - Stairs: walking lines and dimension texts cut or misnumber steps. `parts.stair` reports every piece without a number: look at each one.
 - Faces that share a plane flicker, skins render black: cut one solid out of the other. Long sloping strips: cut across the slope (`ribbon`).
 *Checking*
 - A written reason can hide a fault. So can a guess about a small leftover: 0.5 m of "kerb" was the end of a roof 24 cm too low. Excuse single lines, never a box, and look at every excused spot in the clay.
+- `CLAY_SPOTS=1` prints the place of every open line. A rule for a kind of line ("slanted = window sign") needs a length limit, or it swallows a roof slope.
 - A line check does not see earth inside a light well, a slab missing over a room, a slot at a window: only eyes and `buried` do. Two outlines that miss each other by a hair leave a wall 2 to 10 mm thick, as high as the real one: `check.fins` finds it, `solid.clean` removes it.
 - Light at half size, edge lines by rays at double size (`clay/rays.py`; the embree default slips between triangles). Three pictures at once is the limit of 15 GB.
 - Model space may hold exploded copies of the sheets, all level numbers gone; the originals lie in blocks that are drawn nowhere (`survey` lists them, `dwg.load(.., block=)` reads one). Draw lines from one, numbers from the other.

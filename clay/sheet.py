@@ -278,3 +278,21 @@ def written_areas(sheet, spaces, pattern=r"([\d.,]+)\s*M2", text=None):
             if r:
                 out.append((re.sub(r"\s+", " ", e.text).strip()[:40], float(m.group(1).replace(",", ".")), round(min(r, key=lambda q: q.distance(Point(c))).area, 1)))
     return out
+
+
+def swings(sheet, arcs, leaves, jambs, near=0.03):
+    """door openings from the drawn swings: the hinge is the centre of the arc, the other end of the opening is the end of the arc where no leaf is drawn, the thickness of
+    the wall comes from the jamb lines that cross the wall there. Also finds doors at a cross wall, which `gaps` misses.
+    -> [(handle, outline or None if no jamb is drawn, width)]"""
+    import collections
+    J = [q[[0, -1]] for q in (sheet.pts(e) for e in jambs) if len(q) == 2]; Lf = [sheet.pts(e)[[0, -1]] for e in leaves if len(e.pts) > 1]; out = []
+    for e in arcs:
+        c = sheet.f.into([e.data["c"]])[0]; p = sheet.curve(e); a, b = p[0], p[-1]; r = float(np.linalg.norm(a - c)); t = []
+        leaf = [min([np.abs(l - x).max(1).min() + np.abs(l - c).max(1).min() for l in Lf] + [9.0]) for x in (a, b)]; q = b if leaf[0] < leaf[1] else a; u = (q - c) / r; n = np.array([-u[1], u[0]])
+        for l in J:
+            k, m = (l - c) @ u, (l - c) @ n
+            if abs(k[0] - k[1]) < .004 and .07 < abs(m[0] - m[1]) < .62 and min(abs(k[0]), abs(k[0] - r)) < near and np.abs(m).min() < near: t.append((round(float(m.min()), 3), round(float(m.max()), 3)))
+        if not t:
+            out.append((e.handle, None, r)); continue
+        lo, hi = collections.Counter(t).most_common(1)[0][0]; out.append((e.handle, Polygon([c + n * lo, q + n * lo, q + n * hi, c + n * hi]), r))
+    return out

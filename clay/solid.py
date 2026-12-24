@@ -326,6 +326,22 @@ class Frame:
         return m.transform(T)
 
 
+class Warp(Frame):
+    """the frame of a section or facade whose heights are drawn wrong: the written levels and dimensions were changed later, the lines were not (storeys drawn 2.95, written
+    3.00). table: [(height as drawn, height as written)] in metres; between two entries the difference is spread evenly, above and below it stays"""
+    def __init__(self, origin, table, scale=1.0):
+        super().__init__(origin, scale=scale); self.t = np.asarray(sorted(table), float)
+
+    def _z(self, z, a, b):
+        return np.where(z < a[0], z - a[0] + b[0], np.where(z > a[-1], z - a[-1] + b[-1], np.interp(z, a, b)))
+
+    def into(self, p):
+        q = super().into(p).copy(); q[:, 1] = self._z(q[:, 1], self.t[:, 0], self.t[:, 1]); return q
+
+    def out(self, p):
+        q = np.asarray(p, float).reshape(-1, 2).copy(); q[:, 1] = self._z(q[:, 1], self.t[:, 1], self.t[:, 0]); return super().out(q)
+
+
 # ---- shapes drawn on a facade or section: u to the right as the viewer sees it, z up; d = distance along the normal that points at the viewer
 def upright(g, u, d0, d1, o=(0, 0)):
     """an outline in (u, z) raised along the viewer's direction from d0 to d1. u: plan direction of the sheet's right hand side"""
