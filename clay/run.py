@@ -21,6 +21,8 @@ def files(project):
     w = M.build(); w.report()
     for r in check.shared(w)[:8]:
         print("   shared space %.2f m3: %s | %s" % r)
+    for r in check.skins(w)[:12]:
+        print("   ! skin of no thickness: %s at %s, %s m" % r)
     for r in check.buried(w)[:12]:
         print("   ! stands against earth: %s at %s (%s)" % (r[0], r[1], ", ".join(r[2])))
     render.save(w, f"{M.OUT}/{name}.blend", f"{M.OUT}/{name}.glb")

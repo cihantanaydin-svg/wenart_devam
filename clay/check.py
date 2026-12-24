@@ -222,6 +222,15 @@ def shared(world, least=2e-3, skip=("plant", "glass", "water")):
     return sorted(out, reverse=True)
 
 
+def skins(world, thick=5e-4):
+    """loose pieces thinner than half a millimetre, left where two cuts meet: they render as black patches -> [(part, place, size)]"""
+    out = []
+    for p in world.parts:
+        for c in p.solid.decompose():
+            if c.surface_area() > 1e-3 and 2 * c.volume() / c.surface_area() < thick: b = np.array(c.bounding_box()); out.append((p.full, tuple(np.round((b[:3] + b[3:]) / 2, 2).tolist()), tuple(np.round(b[3:] - b[:3], 3).tolist())))
+    return out
+
+
 def buried(world, reach=0.15, kinds=("glass", "door"), earth=("ground", "paving"), share=0.3):
     """windows and doors that stand against earth or another solid ground: every pane is moved `reach` to both sides and must meet air there -> [(part, place, side)]"""
     E = [p for p in world.parts if p.kind in earth and p.group == "site"]; B = [np.array(p.solid.bounding_box()) for p in E]; out = []

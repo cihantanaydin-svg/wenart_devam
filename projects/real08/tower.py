@@ -77,7 +77,7 @@ def windows(X):
     for a, b in BALCONY_DOORS:
         holes.append((wall_of(X, a, b), 0.0, 2.40)); f_, t_ = P.set_in(a, b, f, t); fr.append(f_); gl.append(t_)
     a, b = map(np.array, KITCHEN); w = 1.80; holes.append((wall_of(X, a, b), 0.0, 2.40)); u = (b - a) / w; up = lambda q, d0, d1: S.upright(q, u, d0, d1, o=a); R = box(0, 0, w, 2.40)            # two sliding leaves from the floor
-    f, t = P.casement(w, 0, 2.40, [("o", 1), ("o", 1)], sash=.02); f, t = P.set_in(a, b, f, t, depth=.045); fr.append(f); gl.append(t)
+    f, t = P.casement(w, 0, 2.40, [("o", .95), ("o", .85)], sash=.02); f, t = P.set_in(a, b, f, t, depth=.045); fr.append(f); gl.append(t)
     for a, b, z in (((5.525, 10.70), (5.025, 10.70), 1.60), ((5.70, 10.15), (5.70, 10.65), 1.60)):                                                     # WC and bath to the air shaft (section B-B)
         g = wall_of(X, a, b); holes.append((g, z, z + .50)); f, t = P.casement(.50, z, z + .50, [("o", 1)]); f, t = P.set_in(a, b, f, t, depth=.025); fr.append(f); gl.append(t)
     return holes, fr, gl, sill
