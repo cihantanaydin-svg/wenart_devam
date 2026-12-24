@@ -109,13 +109,13 @@ def _lines(sc, out, size):
     import trimesh
     from PIL import Image
     bpy = _bpy()
-    V, F, n = [], [], 0
+    V, F, I, n, kinds = [], [], [], 0, []
     for o in bpy.data.objects:
         if o.type == "MESH" and not o.hide_render:
             v = np.empty(len(o.data.vertices) * 3); o.data.vertices.foreach_get("co", v); v = v.reshape(-1, 3)
             o.data.calc_loop_triangles()
             f = np.empty(len(o.data.loop_triangles) * 3, int); o.data.loop_triangles.foreach_get("vertices", f)
-            V.append(v); F.append(f.reshape(-1, 3) + n); n += len(v)
+            V.append(v); F.append(f.reshape(-1, 3) + n); n += len(v); I.append(np.full(len(f) // 3, len(I))); kinds.append(o.get("kind", ""))
     me = trimesh.Trimesh(np.vstack(V), np.vstack(F), process=False)
     cam = sc.camera; c = cam.data; W, H = size
     R = np.array(cam.matrix_world)[:3, :3]; e = np.array(cam.matrix_world)[:3, 3]
@@ -131,16 +131,24 @@ def _lines(sc, out, size):
         t = 2 * math.tan(c.angle / 2)
         d = X.ravel()[:, None] * R[:, 0] * sx * t + Y.ravel()[:, None] * R[:, 1] * sy * t - R[:, 2]
         o = np.repeat(e[None], len(d), 0)
-    tri = me.ray.intersects_first(o, d)
-    N = np.zeros((len(o), 3)); D = np.full(len(o), 1e4)
+    def cast(d):
+        tri = me.ray.intersects_first(o, d); D = np.full(len(o), 1e4); h = tri >= 0
+        n = me.face_normals[tri[h]]; den = np.einsum("ij,ij->i", n, d[h])
+        D[h] = np.einsum("ij,ij->i", me.triangles[tri[h]][:, 0] - o[h], n) / np.where(np.abs(den) < 1e-9, 1e-9, den)
+        return tri, D
+    tri, D = cast(d)
+    # a ray can slip through the joint of two triangles: a second one, a hair beside it, closes these holes
+    hair = 0.04 / W * (2 * math.tan(c.angle / 2) if c.type != "ORTHO" else 0.001)
+    tri2, D2 = cast(d + hair * (R[:, 0] + 0.7 * R[:, 1]))
+    m = D2 < D - 0.01; tri = np.where(m, tri2, tri); D = np.where(m, D2, D)
+    I = np.concatenate(I); K = np.where(tri >= 0, I[np.maximum(tri, 0)], -1).reshape(H, W)      # which part a pixel shows
+    N = np.zeros((len(o), 3))
     h = tri >= 0
     N[h] = me.face_normals[tri[h]]
-    p0 = me.triangles[tri[h]][:, 0]
-    den = np.einsum("ij,ij->i", N[h], d[h])
-    D[h] = np.einsum("ij,ij->i", p0 - o[h], N[h]) / np.where(np.abs(den) < 1e-9, 1e-9, den)
     N = N.reshape(H, W, 3); D = D.reshape(H, W)
     # a pixel is on an edge if its neighbour does not lie on the same plane
-    E = np.zeros((H, W), bool)
+    soft = np.array([k == "plant" for k in kinds] + [False]); flat = np.array([k in ("ground", "paving", "water") for k in kinds] + [False])
+    E = np.zeros((H, W), bool); E2 = np.zeros((H, W), bool)
     P = (o + d * np.where(D.ravel()[:, None] > 9e3, 1e4, D.ravel()[:, None])).reshape(H, W, 3)
     for ax in (0, 1):
         a, b = (slice(None, -1), slice(1, None))
@@ -150,8 +158,10 @@ def _lines(sc, out, size):
         tol = 0.012 + 0.0012 * np.minimum(D[s1], 200)
         j = (off > tol) | (np.einsum("ijk,ijk->ij", N[s1], N[s2]) < 0.985)
         j &= ~((D[s1] > 9e3) & (D[s2] > 9e3))
+        j &= ~((K[s1] == K[s2]) & soft[K[s1]])                # no facet lines on plants
         E[s1] |= j
+        E2[s1] |= (K[s1] != K[s2]) & flat[K[s1]] & flat[K[s2]]  # joints between drawn ground surfaces that lie in one plane
     im = np.asarray(Image.open(out).convert("RGB")).astype(float)
     import cv2
-    m = cv2.GaussianBlur(E.astype(np.float32), (0, 0), 0.6)[..., None] * 0.62
+    m = cv2.GaussianBlur(np.maximum(E * 0.62, E2 * 0.40).astype(np.float32), (0, 0), 0.6)[..., None]
     Image.fromarray(np.clip(im * (1 - m) + np.array([45, 42, 40]) * m, 0, 255).astype(np.uint8)).save(out)

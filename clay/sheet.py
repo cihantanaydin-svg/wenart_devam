@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 import numpy as np
 from shapely.geometry import Polygon, LineString, MultiLineString, Point, box as sbox
-from shapely.ops import polygonize, unary_union, snap
+from shapely.ops import polygonize, unary_union
 from .solid import Frame, polys
 
 
@@ -62,41 +62,147 @@ class Sheet:
     def lines(self, es):
         return [LineString(self.pts(e)) for e in es if len(e.pts) > 1 and np.ptp(e.pts, 0).max() > 0]
 
-    def faces(self, es, extra=(), snap_tol=0.004, min_area=1e-4):
-        """every closed shape that the chosen lines (and extra closing lines, in metres) make together"""
-        ls = self.lines(es) + [l if isinstance(l, LineString) else LineString(l) for l in extra]
-        u = noded(ls, snap_tol)
-        return [p for p in polygonize(u) if p.area > min_area]
+    def faces(self, es, extra=(), tol=0.003, reach=0.0, min_area=1e-4, say=True):
+        """every closed shape that the chosen lines make together. tol: near misses that count as touching;
+        reach: open ends are lengthened by at most this much if that makes them meet another chosen line (printed);
+        extra: closing lines in metres, for the ends you closed yourself"""
+        ls = noded(self.lines(es) + [l if isinstance(l, LineString) else LineString(l) for l in extra], tol)
+        if reach:
+            add = closings(ls, reach, tol)
+            if say:
+                for l in add:
+                    print(f"  {self.name}: open end closed over {l.length*100:.1f} cm at ({l.coords[0][0]:.2f}, {l.coords[0][1]:.2f})")
+            ls = noded(ls + add, tol)
+        return [p for p in polygonize(unary_union(ls)) if p.area > min_area]
 
-    def open_ends(self, es, extra=(), tol=0.004):
+    def open_ends(self, es, extra=(), tol=0.003, reach=0.0):
         """points where a chosen line ends without touching another one: a shape does not close there"""
-        ls = self.lines(es) + [l if isinstance(l, LineString) else LineString(l) for l in extra]
-        out = []
-        for i, l in enumerate(ls):
-            if l.is_closed:
+        ls = noded(self.lines(es) + [l if isinstance(l, LineString) else LineString(l) for l in extra], tol)
+        if reach:
+            ls = noded(ls + closings(ls, reach, tol), tol)
+        return [p for p, _ in _loose(ls, tol)]
+
+
+def noded(ls, tol=0.003):
+    """pull line ends and corners that miss each other by less than tol together, so that shapes close"""
+    from scipy.spatial import cKDTree
+    from shapely.geometry import MultiPoint
+    V = np.array([p for l in ls for p in l.coords])
+    own = np.arange(len(V))
+    for i, j in cKDTree(V).query_pairs(tol):
+        a, b = min(own[i], own[j]), max(own[i], own[j])
+        own[own == b] = a
+    V = V[own]
+    U = np.unique(V, axis=0); T = cKDTree(U)
+    out, k = [], 0
+    for l in ls:
+        n = len(l.coords); c = V[k:k + n]; k += n
+        q = [c[0]]
+        for p, r in zip(c[:-1], c[1:]):                 # corners of other lines that lie on this one become its corners
+            d = r - p; L = np.linalg.norm(d)
+            if L < 1e-9:
                 continue
-            for p in (l.coords[0], l.coords[-1]):
-                if not any(j != i and m.distance(Point(p)) < tol for j, m in enumerate(ls)):
-                    out.append(p)
-        return out
+            near = U[T.query_ball_point((p + r) / 2, L / 2 + tol)]
+            t = (near - p) @ d / L; off = np.abs((near - p) @ np.array([-d[1], d[0]]) / L)
+            m = (off < tol) & (t > tol) & (t < L - tol)
+            q += list(near[m][np.argsort(t[m])]) + [r]
+        if len(q) > 1:
+            out.append(LineString(q))
+    return out
 
 
-def noded(ls, tol=0.004):
-    """lines cut at every crossing, with ends that miss a neighbour by less than tol pulled onto it"""
-    from shapely import set_precision, node
-    pts = {}
-    fixed = []
-    for l in ls:                       # lengthen every line by tol at both open ends so that near misses cross
-        c = np.asarray(l.coords, float)
-        if not l.is_closed and len(c) > 1:
-            for a, b in ((0, 1), (-1, -2)):
-                v = c[a] - c[b]; n = np.linalg.norm(v)
-                if n > 0:
-                    c[a] = c[a] + v / n * tol
-        fixed.append(LineString(c))
-    return unary_union(fixed)
+def _loose(ls, tol):
+    from shapely import STRtree
+    T = STRtree(ls); out = []
+    for i, l in enumerate(ls):
+        c = np.asarray(l.coords)
+        if np.allclose(c[0], c[-1], atol=1e-9):
+            continue
+        for p, q in ((c[0], c[1]), (c[-1], c[-2])):
+            P = Point(p)
+            if not any(j != i and ls[j].distance(P) < tol for j in T.query(P.buffer(tol * 2))):
+                out.append((tuple(p), (p - q) / np.linalg.norm(p - q)))
+    return out
+
+
+def closings(ls, reach, tol=0.003):
+    """short straight pieces that carry open ends on to the next line"""
+    from shapely import STRtree
+    T = STRtree(ls); out = []; ends = [(np.asarray(p), u) for p, u in _loose(ls, tol)]
+    paired = set()
+    for i, (p, _) in enumerate(ends):                      # two open ends that miss each other by a few cm belong together
+        for j in range(i + 1, len(ends)):
+            if i not in paired and j not in paired and np.linalg.norm(p - ends[j][0]) < min(reach, 0.05):
+                paired |= {i, j}; out.append(LineString([p, ends[j][0]]))
+    for i, (p, u) in enumerate(ends):
+        if i in paired:
+            continue
+        ray = LineString([p + u * tol, p + u * reach]); best = None
+        for j in T.query(ray):
+            x = ray.intersection(ls[j])
+            for g in getattr(x, "geoms", [x]):
+                if not g.is_empty:
+                    q = np.asarray(g.coords[0]); d = np.linalg.norm(q - p)
+                    if best is None or d < best[0]:
+                        best = (d, q)
+        if best is not None:
+            out.append(LineString([p, p + u * (best[0] + tol / 3)]))
+    return out
 
 
 def thin(faces, wmax, wmin=0.0):
     """faces whose mean width is that of a wall (area / half perimeter between wmin and wmax)"""
     return [f for f in faces if wmin <= 2 * f.area / f.length <= wmax]
+
+
+def at(faces, *points):
+    """the faces that hold the given points: how a model program names a shape it saw in a picture"""
+    out = []
+    for p in points:
+        f = [q for q in faces if q.contains(Point(p))]
+        if not f:
+            raise ValueError(f"no closed shape at {p}")
+        out.append(min(f, key=lambda q: q.area))
+    return out
+
+
+def gaps(walls, lo=0.55, hi=1.35, tmax=0.32):
+    """door openings: pairs of wall ends that face each other. Returns [(opening outline, width, thickness)]"""
+    ends = []
+    for p in polys(unary_union(walls).simplify(1e-4)):
+        for ring in [p.exterior] + list(p.interiors):
+            c = np.asarray(ring.coords)
+            if (ring.is_ccw) == (ring is not p.exterior):
+                c = c[::-1]
+            for a, b in zip(c[:-1], c[1:]):
+                L = np.linalg.norm(b - a)
+                if 0.05 <= L <= tmax:
+                    n = np.array([(b - a)[1], -(b - a)[0]]) / L          # pointing out of the wall
+                    ends.append((a, b, n))
+    out = []
+    for i, (a, b, n) in enumerate(ends):
+        for a2, b2, n2 in ends[i + 1:]:
+            m, m2 = (a + b) / 2, (a2 + b2) / 2; w = np.dot(m2 - m, n)
+            if np.dot(n, n2) < -0.99 and lo <= w <= hi and abs(np.dot(m2 - m, [-n[1], n[0]])) < 0.06:
+                q = Polygon([a, b, a2, b2]).convex_hull
+                if q.intersection(unary_union(walls)).area < 0.02 * q.area:
+                    out.append((q, float(w), float(np.linalg.norm(b - a))))
+    return out
+
+
+def rooms(outline, walls, doors=()):
+    """the spaces of a floor: its outline without the walls, with every door opening closed"""
+    solid = unary_union([q.buffer(0.012, join_style=2) for q in polys(list(walls)) + polys(list(doors))])
+    return [q.buffer(0.012, join_style=2) for q in polys(outline - solid) if q.area > 0.3]
+
+
+def written_areas(sheet, spaces, pattern=r"([\d.,]+)\s*M2", text=None):
+    """compare each room with the area written in it -> [(label, written, measured)]"""
+    out = []
+    for e in sheet.ents(kind="text"):
+        for m in re.finditer(pattern, e.text or "", re.I):
+            c = sheet.pts(e)[0]
+            r = [q for q in spaces if q.distance(Point(c)) < 0.05]
+            if r:
+                out.append((re.sub(r"\s+", " ", e.text).strip()[:40], float(m.group(1).replace(",", ".")), round(min(r, key=lambda q: q.distance(Point(c))).area, 1)))
+    return out

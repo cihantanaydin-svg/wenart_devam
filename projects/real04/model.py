@@ -103,25 +103,12 @@ def drive_level(a, on_edge):
     return z
 
 
-def ground(w, site, detail=True):
-    a = site_areas(site); ring, on_edge, land = edge_levels(site)
-    fr = blocks(site)
-    foot = unary_union([site.poly("2F890", "2FB7C"), site.poly("2F8C8", "2FB7D")]).buffer(0.002, join_style=2)
-    z = drive_level(a, on_edge)
-    for n, g, lv in (("garden platform 40.00", a["low"], LOW), ("court and garden platform 43.00", a["mid"], MID),
-                     ("drive platform 46.00", a["top"], TOP)):
-        w.add(n, S.prism(g.difference(foot), BASE, lv), kind="ground")
-    w.add("drive and parking along the road 40-46", S.tin(a["drive"], z, BASE, step=1.0), kind="ground")
-    out = ring.buffer(14, join_style=2).union(a["plot"]).difference(a["plot"])
-    out = Polygon(out.convex_hull.exterior).difference(a["plot"])
-    w.add("land around the plot", S.tin(out, land, BASE, step=2.5), storey="land", kind="ground")
-    return a, foot, z, on_edge, land
-
-
 def block_model():
     """step 1: each building as a mass on the stepped ground"""
-    d, site = load(); w = World()
-    ground(w, site)
+    d, site = load(); w = World(); a = site_areas(site); ring, on_edge, land = edge_levels(site)
+    for n, lv in (("low", LOW), ("mid", MID), ("top", TOP)):
+        w.add(f"platform {lv:.2f}", S.prism(a[n], BASE, lv), kind="ground")
+    w.add("drive", S.tin(a["drive"], drive_level(a, on_edge), BASE, step=1.0), kind="ground")
     for n, f in blocks(site).items():
         L = 15.172
         w.add("basement and ground floor", f.solid(S.prism(box(0, 0, L, 12), -0.15, 6.0)), n, "mass")
@@ -138,6 +125,17 @@ def block_model():
     return w
 
 
+def build(house_only=False):
+    """the whole site: the twin block modelled once, placed twice, on the ground"""
+    from projects.real04 import house, ground
+    d, site = load(); w = World()
+    ground.build(w, site, [site.poly("2F890", "2FB7C"), site.poly("2F8C8", "2FB7D")])
+    h = house.build(d)
+    for n, f in blocks(site).items():
+        w.place(h, f, n)
+    return w
+
+
 if __name__ == "__main__":
-    w = block_model()
-    w.report(); print(w.bounds())
+    w = build()
+    w.report(); print([round(float(v), 2) for v in w.bounds()])

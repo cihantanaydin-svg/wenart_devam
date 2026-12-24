@@ -23,3 +23,31 @@ def picture(world, out, eye, target, fov=32, ortho=None, size=(2000, 1300), samp
     R.lights(sc, **({"sun": sun} if sun else {}), sky=sky)
     R.camera(sc, eye, target, fov, ortho, up)
     return R.shoot(sc, out, size, samples)
+
+
+def cut(world, point, normal, skip=()):
+    """the model with everything on the side of `normal` taken away (a section or a floor cut)"""
+    from dataclasses import replace
+    n = np.asarray(normal, float); n = n / np.linalg.norm(n); w = World()
+    for p in world.parts:
+        if p.kind in skip:
+            continue
+        m = p.solid.trim_by_plane(tuple(-n), -float(np.dot(n, point)))
+        if not m.is_empty():
+            w.parts.append(replace(p, solid=m))
+    return w
+
+
+def run(jobs, script, args=(), at_once=2):
+    """render pictures in separate processes: jobs = names, each is `python script name args...`"""
+    import subprocess, sys, time
+    todo, live, t0 = list(jobs), [], time.time()
+    while todo or live:
+        while todo and len(live) < at_once:
+            k = todo.pop(0)
+            live.append((k, subprocess.Popen([sys.executable, "-m", script, k, *map(str, args)], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)))
+        for j in list(live):
+            if j[1].poll() is not None:
+                live.remove(j); err = j[1].stderr.read()
+                print(f"  {j[0]}: {'ok' if j[1].returncode == 0 else 'FAILED ' + err[-600:]} ({time.time() - t0:.0f} s)", flush=True)
+        time.sleep(0.3)

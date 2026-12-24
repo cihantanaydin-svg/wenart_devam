@@ -1,0 +1,148 @@
+"""Building parts made from drawn lines: windows, doors, stairs. Metres."""
+from __future__ import annotations
+import numpy as np
+from shapely.geometry import Polygon, LineString, Point, box
+from shapely.ops import unary_union, polygonize
+from . import solid as S
+
+
+def window(p, q, z0, z1, panes=1, rows=(), depth=0.07, bar=0.06, mullion=0.05, glass=0.02):
+    """a glazed opening along the drawn glass line p-q, from sill z0 to head z1: frame, upright bars, glass.
+    rows: heights of cross bars. Returns (frame, glass)"""
+    p, q = np.asarray(p[:2], float), np.asarray(q[:2], float)
+    L = np.linalg.norm(q - p); u = (q - p) / L; n = np.array([-u[1], u[0]])
+    at = lambda s, z: (*(p + u * s), z)
+    up = (*n, 0)
+    b = [S.bar(at(0, z0 + bar / 2), at(L, z0 + bar / 2), depth, bar), S.bar(at(0, z1 - bar / 2), at(L, z1 - bar / 2), depth, bar)]
+    for s in (bar / 2, L - bar / 2):
+        b.append(S.bar(at(s, z0), at(s, z1), depth, bar, up=(*u, 0)))
+    for k in range(1, panes):
+        b.append(S.bar(at(L * k / panes, z0), at(L * k / panes, z1), depth, mullion, up=(*u, 0)))
+    for z in rows:
+        b.append(S.bar(at(0, z), at(L, z), depth, mullion))
+    g = S.prism(Polygon([p + n * glass / 2, q + n * glass / 2, q - n * glass / 2, p - n * glass / 2]), z0 + 0.01, z1 - 0.01)
+    return S.union(b), g
+
+
+def door(p, q, z0, z1, thick=0.05, frame=0.05, depth=0.12):
+    """a closed door leaf with its frame, along p-q"""
+    p, q = np.asarray(p[:2], float), np.asarray(q[:2], float)
+    L = np.linalg.norm(q - p); u = (q - p) / L; n = np.array([-u[1], u[0]])
+    at = lambda s, z: (*(p + u * s), z)
+    fr = [S.bar(at(s, z0), at(s, z1), depth, frame, up=(*u, 0)) for s in (frame / 2, L - frame / 2)] + [S.bar(at(0, z1 - frame / 2), at(L, z1 - frame / 2), depth, frame)]
+    a, b = p + u * frame, q - u * frame
+    leaf = S.prism(Polygon([a + n * thick / 2, b + n * thick / 2, b - n * thick / 2, a - n * thick / 2]), z0 + 0.005, z1 - frame)
+    return S.union(fr + [leaf])
+
+
+def through(walls, p, q, reach=0.5):
+    """the opening outline p-q cut through the wall it lies on or beside (a door drawn on a wall that was never cut)"""
+    p, q = np.asarray(p[:2], float), np.asarray(q[:2], float)
+    u = (q - p) / np.linalg.norm(q - p); n = np.array([-u[1], u[0]]) * reach
+    g = Polygon([p + n, q + n, q - n, p - n]).intersection(unary_union(walls))
+    best = [a for a in S.polys(g) if a.distance(LineString([p, q])) < 0.03]
+    if not best:
+        raise ValueError(f"no wall beside the opening {p.round(2)} - {q.round(2)}")
+    return max(best, key=lambda a: a.area)
+
+
+def door_symbol(leaf, arc):
+    """a door symbol (leaf outline drawn open + swing arc) -> (p, q) the opening on the wall face, hinge side first"""
+    leaf, arc = np.asarray(leaf, float), np.asarray(arc, float)
+    a, b = arc[0], arc[-1]                                      # the arc runs from the leaf tip to the closed position
+    L = Polygon(leaf)
+    tip, shut = (a, b) if L.distance(Point(a)) < L.distance(Point(b)) else (b, a)
+    c = leaf[:4]; far = max(range(4), key=lambda i: np.linalg.norm(c[i] - tip))
+    u = shut - c[far]                                           # along the wall face, from the outer hinge corner
+    h = max((k for k in c if abs(np.dot(k - shut, (tip - shut) - u * np.dot(tip - shut, u) / np.dot(u, u))) < 0.02 * np.linalg.norm(tip - shut)),
+            key=lambda k: np.linalg.norm(k - shut), default=c[far])
+    return h, shut
+
+
+def pairs(lines, apart=0.05):
+    """glass drawn as two close parallel lines -> one centre line per window"""
+    ls = [np.asarray(l.coords if hasattr(l, "coords") else l, float)[[0, -1]] for l in lines]
+    out, used = [], set()
+    for i, a in enumerate(ls):
+        if i in used:
+            continue
+        for j in range(i + 1, len(ls)):
+            b = ls[j]
+            if j in used:
+                continue
+            b = b if np.linalg.norm(a[0] - b[0]) < np.linalg.norm(a[0] - b[1]) else b[::-1]
+            if np.linalg.norm(a[0] - b[0]) < apart and np.linalg.norm(a[1] - b[1]) < apart:
+                used.add(j); a = (a + b) / 2
+                break
+        out.append(a)
+    return out
+
+
+def treads(region, nosings, walk):
+    """the tread outlines of a stair in climbing order: the stair's outline cut by its nosing lines, ordered along the walking line"""
+    ls = []
+    for l in nosings:
+        c = np.asarray(l.coords if hasattr(l, "coords") else l, float)
+        u = (c[-1] - c[0]) / np.linalg.norm(c[-1] - c[0])
+        far = LineString([c[0] - u * 0.35, c[-1] + u * 0.35]).intersection(region)     # a line that a cut symbol shortened runs on to the edge
+        m = Point((c[0] + c[-1]) / 2)
+        q = np.asarray(min(getattr(far, "geoms", [far]), key=lambda g: g.distance(m)).coords)
+        ls.append(LineString([q[0] - u * 0.01, q[-1] + u * 0.01]))
+    rings = [LineString(r.coords) for p in S.polys(region) for r in [p.exterior] + list(p.interiors)]
+    fs = [f for f in polygonize(unary_union(rings + ls)) if region.buffer(1e-6).contains(f.representative_point()) and f.area > 0.002]
+    w = walk if hasattr(walk, "coords") else LineString(walk)
+    key = []
+    for f in fs:
+        i = f.intersection(w)
+        key.append(w.project(i.centroid) if not i.is_empty and i.length > 1e-6 else None)
+    main = sorted((k, i) for i, k in enumerate(key) if k is not None)
+    out = [fs[i] for _, i in main]
+    for f, k in zip(fs, key):                       # slivers that the walking line misses join their longest neighbour
+        if k is None:
+            j = max(range(len(out)), key=lambda j: out[j].buffer(0.002).intersection(f).area)
+            out[j] = unary_union([out[j], f])
+    return out
+
+
+def risers(lines, walk, merge=0.06):
+    """the riser (nosing) lines of a drawn stair in climbing order: the lines that cross the walking line; a second line close
+    behind the first one is the riser face under the nosing and is dropped"""
+    w = walk if hasattr(walk, "coords") else LineString(walk)
+    k = []
+    for l in lines:
+        l = l if hasattr(l, "coords") else LineString(l)
+        x = l.intersection(w)
+        if not x.is_empty and l.length > 0.4:
+            k.append((w.project(x.centroid), l))
+    k.sort(key=lambda t: t[0]); out = []
+    for d, l in k:
+        if not out or d - out[-1][0] > merge:
+            out.append((d, l))
+    return [l for _, l in out]
+
+
+def drape(line, width, zf, h=0.01, step=0.5, base=0.03):
+    """a strip lying on a sloped surface (bay lines, kerbs): h above it, base below it"""
+    l = LineString(line); n = max(1, int(np.ceil(l.length / step)))
+    out = []
+    for k in range(n):
+        a, b = (np.asarray(l.interpolate(l.length * t / n).coords[0]) for t in (k, k + 1))
+        u = (b - a) / np.linalg.norm(b - a); w = np.array([-u[1], u[0]]) * width / 2
+        q = [a + w, b + w, b - w, a - w]
+        out.append(S.M.hull_points(np.array([(*p, zf(*p) + d) for p in q for d in (h, -base)])))
+    return S.union(out)
+
+
+def openings(walls, z0, z1, holes):
+    """walls raised from z0 to z1 with openings. holes: [(outline, sill, head)] in absolute heights;
+    an outline that lies in a drawn gap gets its lintel (and sill) closed by the wall"""
+    g = unary_union([*S.polys(walls)] + [h[0].buffer(0.001, join_style=2) for h in holes])
+    g = g.buffer(0.013, join_style=2).buffer(-0.013, join_style=2)          # hairline slits between wall and column lines
+    return S.cut(S.prism(g, z0, z1), *[S.prism(h[0].buffer(0.002, join_style=2), h[1], h[2]) for h in holes])
+
+
+def wall_along(line, width, zlo, ztop, step=0.5):
+    """a wall over a plan strip whose top follows ztop(x, y); zlo a level. line: a polygon or a path with a width"""
+    if hasattr(line, "geom_type") and "Polygon" in line.geom_type:
+        return S.tin(line, ztop, zlo, step=step)
+    return S.tin(S.band(line, width / 2, width / 2), ztop, zlo, step=step)
