@@ -134,11 +134,12 @@ def reason(e, sheet, rules):
     return None
 
 
-def compare(name, sheet, parts, view, box, rules=(), extra=(), known=(), kinds=None, tol=0.03, out=None, px=2400, bit=0.12, say=True, joints=True):
+def compare(name, sheet, parts, view, box, rules=(), extra=(), known=(), kinds=None, tol=0.03, out=None, px=2400, bit=0.12, say=True, joints=True, also=()):
     """both directions for one sheet, judged point by point along every line.
     rules: written reasons for drawn lines that are no part of the model; known: outlines the model uses although no edge shows them
     (openings, painted lines); extra: reasons for model parts that the sheet does not draw [(name pattern, text)].
-    A leftover shorter than `bit` metres per drawn line is ignored. Returns a report dict"""
+    also: [(parts, view)] what the sheet draws although something covers it (steps above the cut, walls under a roof, a window behind a glass
+    railing): seen on its own, compared like the rest. A leftover shorter than `bit` metres per drawn line is ignored. Returns a report dict"""
     import collections, fnmatch
     from . import look
     from shapely.geometry import LineString
@@ -147,6 +148,7 @@ def compare(name, sheet, parts, view, box, rules=(), extra=(), known=(), kinds=N
     dp, do, es, ls = drawn(sheet, box, **({"kinds": kinds} if kinds else {}))
     kp = [np.array([l.interpolate(t).coords[0] for t in np.arange(0, l.length, 0.02)]) for g in known
           for q in getattr(g, "geoms", [g]) for l in ([q.exterior, *q.interiors] if q.geom_type == "Polygon" else [q]) if l.length > 0]
+    kp += [q for ps, v in also for q in [edges(ps, v, joints=joints)[0]] if len(q)]
     ref = np.vstack([mp] + kp) if kp else mp
     ok = (cKDTree(ref).query(dp)[0] < tol) | inside(parts, view, dp)
     fine = cKDTree(dp).query(mp)[0] < tol
@@ -220,3 +222,30 @@ def height(world, x, y, zmax=1000.0, skip=("plant", "guard", "water", "garden"))
         world._top = Rays(np.vstack(V), np.vstack(F))
     f, z = world._top.hit(np.array([[x, y, zmax]], float), np.array([[0, 0, -1.0]]))
     return float(zmax - z[0]) if f[0] >= 0 else None
+
+
+MARK = r"(?:%%p|±|[+\-])\s*\d+[.,]\d\d"
+number = lambda t: float(re.sub(r"%%p|±|\s", "", t).replace(",", "."))
+
+
+def marks_side(sheet, parts, view, tol=.04, pattern=MARK):
+    """every level written on a section or facade must lie on a level edge of the model -> [(sheet, text, model level, ok)]"""
+    P, _, seg, E = edges(parts, view); Z = np.unique(np.round([(a[1] + b[1]) / 2 for a, b, _ in E if abs(a[1] - b[1]) < 1e-3], 3)); out = []
+    for t in sorted({e.text.strip() for e in sheet.ents(kind="text") if re.fullmatch(pattern, e.text.strip())}):
+        z = float(Z[np.abs(Z - number(t)).argmin()]); out.append((sheet.name, t, round(z, 2), abs(z - number(t)) <= tol))
+    return out
+
+
+def marks_plan(sheet, parts, symbols, reach=1.0, tol=.04, pattern=MARK, near=(0, .15, .3, .5)):
+    """every level written on a plan against the top of the model at the middle of its mark. symbols: the drawn mark circles"""
+    from .world import World
+    w = World(); w.parts = list(parts); C = [(sheet.pts(e).min(0) + sheet.pts(e).max(0)) / 2 for e in symbols]; out = []
+    for e in sheet.ents(kind="text"):
+        t = e.text.strip()
+        if re.fullmatch(pattern, t) and C:
+            p = sheet.pts(e)[0]; c2 = [c for c in sorted(C, key=lambda q: np.hypot(*(q - p)))[:2] if np.hypot(*(c - p)) <= reach]      # a text may stand nearer to the next mark than to its own
+            if not c2:
+                continue
+            zs = [z for c in c2 for r in near for a in np.arange(0, 6.28, .785) for z in [height(w, c[0] + r * np.cos(a), c[1] + r * np.sin(a))] if z is not None]
+            z = min(zs, key=lambda z: abs(z - number(t)), default=None); out.append((sheet.name, t, None if z is None else round(z, 2), z is not None and abs(z - number(t)) <= tol))
+    return out

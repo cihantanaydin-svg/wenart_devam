@@ -25,13 +25,27 @@ PLANS = dict(basement=0, ground=1, typical=2, third=3, attic=4, roof=5)
 SHEETS = {k: (at(2846.02 + STEP * n, 2627.38), region(2252 + STEP * n, 440, 4780 + STEP * n, 3280)) for k, n in PLANS.items()}
 SHEETS.update(
     aa=(at(17882.91, 1160), region(17486, 440, 19600, 3280)),            # looks to the neighbour (+y): right hand = +x
-    bb=(at(21434.9, 1160), region(19640, 440, 21752, 3280)),             # looks to the front street (-x): right hand = +y
+    bb=(at(21336.5, 1160), region(19640, 440, 21752, 3280)),             # looks to the front street (-x): right hand = +y
     front=(at(22125.22, 1160), region(21794, 440, 23905, 3280)),         # ön görünüş, from Halil Fahri Orman Cad.: right hand = -y
     side=(at(24322.55, 1160), region(23947, 440, 26058, 3280)),          # sağ yan görünüş, from 3023 Sokak: right hand = +x
     back=(at(27773.14, 1160), region(26101, 440, 28212, 3280)),          # arka görünüş: right hand = +y
-    site=(at(0, 0), region(300, 440, 2250, 3280)))
+    site=(Frame((X + 1671.20, Y + 1928.40), scale=25), region(1290, 1080, 2250, 2110)))       # the site plan is drawn at a quarter of the scale
 
 
 def load():
     d = dwg.load(DWG, OUT)
     return d, {k: Sheet(d, f, b, k) for k, (f, b) in SHEETS.items()}
+
+
+_B = {}
+
+
+def build():
+    """the whole site"""
+    from projects.real17 import building, ground
+    if "w" not in _B:
+        d, sh = load(); w = World(); b, X = building.build(sh, True); ground.build(w, sh, X); w.place(b, Frame(), "building"); _B["w"] = w
+    return _B["w"]
+
+
+CUT_AA, CUT_BB = -10.027, 8.313               # section lines (plans, layer Standart)

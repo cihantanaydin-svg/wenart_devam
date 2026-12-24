@@ -117,6 +117,26 @@ def ribbon(area, zf, z_base, direction, breaks, step=1.0, lane=1.3):
     return union(out)
 
 
+def between(area, zedge, step=0.5):
+    """a smooth height function over an area from the levels of its edges only: zedge(x, y) gives the level of an edge point.
+    Mean value interpolation: no folds, exact on every edge"""
+    A, B, Z = [], [], []
+    for p in polys(area):
+        p = orient(p)
+        for r in [p.exterior, *p.interiors]:
+            c = np.asarray(r.segmentize(step).coords); A.append(c[:-1]); B.append(c[1:]); z = np.array([zedge(*q) for q in c]); Z.append(np.c_[z[:-1], z[1:]])
+    A, B, Z = np.vstack(A), np.vstack(B), np.vstack(Z); edge = area.boundary
+
+    def f(x, y):
+        q = np.array([x, y])
+        if edge.distance(Point(q)) < 1e-4:
+            return float(zedge(x, y))
+        a, b = A - q, B - q; ra, rb = np.linalg.norm(a, axis=1), np.linalg.norm(b, axis=1)
+        t = np.tan(np.arctan2(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0], (a * b).sum(1)) / 2)
+        return float((t / ra * Z[:, 0] + t / rb * Z[:, 1]).sum() / (t / ra + t / rb).sum())
+    return f
+
+
 class Plane:
     """z = a + b x + c y"""
     def __init__(self, a, b=0.0, c=0.0):

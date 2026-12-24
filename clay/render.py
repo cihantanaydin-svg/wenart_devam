@@ -144,6 +144,7 @@ def _lines(sc, out, size):
         tri[q], D[q], P[q] = f, z, o + d * z[:, None]
 
     soft = np.array([q == "plant" for q in kinds] + [False]); flat = np.array([q in ("ground", "paving", "water") for q in kinds] + [False])
+    land = np.array([q == "ground" for q in kinds] + [False])
     fill = np.array([{"glass": 1, "frame": 2, "door": 2}.get(q, 0) for q in kinds] + [0])
     # a pixel is on an edge if its neighbour does not lie on the same plane
     K = np.where(tri >= 0, I[np.maximum(tri, 0)], -1).reshape(h_, w_); N = np.where(tri[:, None] >= 0, me.normals[np.maximum(tri, 0)], 0).reshape(h_, w_, 3)
@@ -164,10 +165,11 @@ def _lines(sc, out, size):
         j |= fill[K[s1]] != fill[K[s2]]                       # glass, frames and doors against the wall
         j &= ~((D[s1] > 9e3) & (D[s2] > 9e3)) & ~thin[s1] & ~thin[s2]
         j &= ~((K[s1] == K[s2]) & soft[K[s1]])                # no facet lines on plants
+        j &= ~((K[s1] == K[s2]) & land[K[s1]] & (turn > 0.85) & (off < 0.05 + 0.02 * far))      # nor on a bank of earth: only real edges
         joint = (K[s1] != K[s2]) & flat[K[s1]] & flat[K[s2]] & (N[s1][..., 2] > 0.5)      # joints between drawn ground surfaces, seen from above
         E[s1] = np.maximum(E[s1], np.maximum(j * 0.75, joint * 0.5))
     n, lab, st, _ = cv2.connectedComponentsWithStats((E > 0).astype(np.uint8), connectivity=8)         # specks: a line that the picture can only show in bits is left out
-    bit = np.maximum(st[:, cv2.CC_STAT_WIDTH], st[:, cv2.CC_STAT_HEIGHT]) < 7 * k; bit[0] = False; E[bit[lab]] = 0
+    bit = np.maximum(st[:, cv2.CC_STAT_WIDTH], st[:, cv2.CC_STAT_HEIGHT]) < 10 * k; bit[0] = False; E[bit[lab]] = 0
     crowd = cv2.blur((E > 0).astype(np.float32), (13 * k, 13 * k)); E *= np.clip(1.55 - 2.2 * crowd, 0.3, 1.0)      # many lines on a small spot (a far door or ornament) would read as dirt
     E = cv2.GaussianBlur(E, (0, 0), 0.45 * k)
     im = np.asarray(Image.open(out).convert("RGB")).astype(np.float32)

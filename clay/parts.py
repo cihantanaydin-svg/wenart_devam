@@ -140,7 +140,13 @@ def openings(walls, z0, z1, holes):
     g = unary_union([*S.polys(walls)] + [h[0].buffer(0.001, join_style=2) for h in holes])
     g = g.buffer(0.013, join_style=2).buffer(-0.013, join_style=2).simplify(0.003)   # hairline slits and steps between wall and column lines
     g = shapely.set_precision(g, 0.004)
-    return S.cut(S.prism(g, z0, z1), *[S.prism(h[0].buffer(0.002, join_style=2), h[1], h[2]) for h in holes])
+    return S.cut(S.prism(g, z0, z1), *[S.prism(_across(h[0]).buffer(0.002, join_style=2), h[1], h[2]) for h in holes])
+
+
+def _across(g, d=0.006):
+    """an opening made a little deeper than its wall, so that no skin of the smoothed wall outline stays in front of it"""
+    c = np.asarray(g.minimum_rotated_rectangle.exterior.coords); a, b = c[1] - c[0], c[2] - c[1]; n = a if np.linalg.norm(a) < np.linalg.norm(b) else b; n = n / np.linalg.norm(n) * d
+    return unary_union([g, shapely.transform(g, lambda p: p + n), shapely.transform(g, lambda p: p - n)])
 
 
 def wall_along(line, width, zlo, ztop, step=0.5):
@@ -247,4 +253,27 @@ def flight(treads, z0, rise, waist=0.15, base=None):
             lo.append(top - rise - waist + rise * t)
         m = S.M.hull_points(np.array([(*p, top) for p in c] + [(*p, z) for p, z in zip(c, lo)])) ^ S.prism(g, top - 3, top + 0.01)
         out.append(m if base is None else m.trim_by_plane((0, 0, 1), base))
+    return S.union(out)
+
+
+def stair_rail(path, treads, z0, rise, h=0.9, rail=0.05, post=0.03, mids=2, every=1, z1=None, closed=False):
+    """a railing beside a stair: the path runs along the free side; its height follows the steps next to it (their front edges), `h` above.
+    z1: floor level at the upper end when the path goes on past the last step"""
+    l = LineString(path); n = max(2, int(l.length / 0.03)); S_ = np.linspace(0, l.length, n); P = np.array([l.interpolate(s).coords[0] for s in S_])
+    near = np.array([int(np.argmin([t.distance(Point(p)) for t in treads])) for p in P]); k = []; 
+    for i in range(len(treads)):                                # where the path first runs beside tread i
+        j = np.nonzero(near == i)[0]
+        if len(j):
+            k.append((S_[j[0]], z0 + (i + 1) * rise))
+    k = sorted(k); s = [a for a, _ in k]; z = np.maximum.accumulate([b for _, b in k]) if k[0][1] <= k[-1][1] else [b for _, b in k]
+    zf = lambda t: float(np.interp(t, s, z)) if z1 is None or t <= s[-1] else min(z1, float(z[-1]) + (t - s[-1]) * rise / max(1e-6, (s[-1] - s[0]) / max(1, len(s) - 1)))
+    c = [l.project(Point(p)) for p in l.coords]; ts = sorted({0.0, l.length, *c, *s[::every]}); out = []
+    at = lambda t: np.array(l.interpolate(t).coords[0])
+    for t in ts:
+        p = at(t); out.append(S.bar((*p, zf(t) - 0.02), (*p, zf(t) + h - rail / 2), post))
+    for a, b in zip(ts[:-1], ts[1:]):
+        if b - a < 1e-3:
+            continue
+        for q, w in [(h - rail / 2, rail)] + [(h * (j + 1) / (mids + 1), post) for j in range(mids)]:
+            out.append(S.bar((*at(a), zf(a) + q), (*at(b), zf(b) + q), w))
     return S.union(out)
