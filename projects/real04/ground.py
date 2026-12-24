@@ -47,8 +47,8 @@ def build(w, site, footprints):
     e1, e2 = c[1], c[0]                                        # east side: north-east corner, south-east corner
     ue = (e2 - e1) / np.linalg.norm(e2 - e1); wdir = c[3] - c[2]; lw = np.linalg.norm(wdir)
     west = [tuple(c[2] + wdir / lw * q) for q in (0.0, 24.95)]
-    edges = [("west 40", LOW, LineString(west), None), ("north 40", LOW, LineString(xy((0.0, 0.0), (8.0, 0.0))), None),
-             ("north 43", MID, LineString(xy((stairs[0][1][-1], 0.0), (26.58, 0.0))), None),
+    edges = [("west 40", LOW, LineString(west), None), ("north 40", LOW, LineString(xy((0.0, 0.0), (stairs[0][1][0], 0.0))), None),
+             ("north 43", MID, LineString(xy((stairs[0][1][-1], 0.0), (stairs[1][1][0], 0.0))), None),
              ("north 46", TOP, LineString(xy((stairs[1][1][-1], 0.0), (np.linalg.norm(c[1] - c[2]), 0.0))), None),
              ("east 46", TOP, LineString([tuple(e1), tuple(e1 + ue * 25.0)]), None)]
     strips = {n: l.buffer(0.20, cap_style=2, join_style=2) & plot for n, _, l, _ in edges}
@@ -101,7 +101,7 @@ def build(w, site, footprints):
     seg = unary_union([LineString([p, q]) for l in bays for p, q in zip(l.coords[:-1], l.coords[1:]) if Point(p).distance(Point(q)) > .3])
     inside = plot.buffer(-0.05, join_style=2)
     seg = seg & (inside - unary_union([strip(s[-1] - 0.1, 0, s[-1] + 0.2, 1.1) for _, s, _ in stairs]))      # no paint across the head of a stair
-    marks = [P.drape(q, 0.10, level, h=0.012, base=0.02, step=1.0) for q in getattr(seg, "geoms", [seg]) if q.length > 0.2]
+    marks = [P.drape(q, 0.10, level, h=0.025, base=0.03, step=0.25) for q in getattr(seg, "geoms", [seg]) if q.length > 0.2]
     w.add("parking bay lines", S.union(marks), storey="paving", kind="paving")
 
     # ---------------------------------------------------------------- outdoor stairs: 10 risers, landing, 10 risers
@@ -164,16 +164,19 @@ def build(w, site, footprints):
         q = LineString(site.pts(h)).buffer(0.05, cap_style=2) & plot.buffer(-0.20, join_style=2)
         w.add("garden divider " + ("lower" if lv == LOW else "upper"), S.prism(q - foot, lv - 0.2, lv + 0.85), storey="garden", kind="wall",
               inferred="one line between the two gardens of a block; thickness and height are mine")
-    hedge = []; clear = plot.buffer(-0.11, join_style=2) - stair_area.buffer(0.08)
+    hedge = []; clear = plot.buffer(-0.11, join_style=2) - stair_area.buffer(0.08); at = np.zeros((0, 2))
     for e in site.ents(layer="BS_09.*", kind="circle"):
         p = site.pts(e); m = (p.min(0) + p.max(0)) / 2; r = (p.max(0) - p.min(0)).max() / 2
         lv = LOW if a["low"].contains(Point(m)) else MID
+        if len(at) and np.hypot(*(at - m).T).min() < r * 0.95:       # the same bush drawn twice (the rows of two gardens meet here)
+            continue
+        at = np.vstack([at, m])
         # where the circle touches the plot line or a stair, the bush is a little flatter on that side and stands clear of the railing
         near = clear.boundary.distance(Point(m)) if clear.contains(Point(m)) else 0.0; e, turn = max(0.0, (r - near) / 2), 0.0
         if e > 0:
             v = m - np.array(nearest_points(clear.boundary, Point(m))[0].coords[0]); v = v / np.linalg.norm(v); m = m + v * e; turn = np.degrees(np.arctan2(v[1], v[0]))
         hedge.append(S.M.sphere(r, 32).scale(((r - e) / r, 1, 0.45 / r)).rotate((0, 0, turn)).translate((*m, lv + 0.40)))
-    w.add("hedges", S.union(hedge), storey="planting", kind="plant", inferred="height 0.85 m")
+    w.add("hedges", S.union(hedge) - S.union([p.solid for p in w.parts if p.name.startswith("garden divider")]), storey="planting", kind="plant", inferred="height 0.85 m")
     pergola(w, site, MID)
     q = site.ents(block="2FA2D|.*", kind="circle", box=(16.0, 29.5, 18.0, 31.5))
     f = [e for e in q if 0.35 < (site.pts(e).max(0) - site.pts(e).min(0)).max() / 2 < 0.5]

@@ -21,7 +21,7 @@ The bottom row of framed sheets is the presentation set: parcels, (empty), setba
   (outside the frames) has side bays, is 17.17 m wide and cannot stand between the pools: superseded.
 - **Basement: both versions** have the same outline, columns and stair (columns agree to 0.05 cm). I use the **closed kitchen**
   one for all four villas: it carries the plain title, the other is titled as the variant "(açık mutfak)", its extra room has
-  no window at all, and you answered that the separate kitchen is on purpose.
+  no window at all, and you answered that the separate kitchen is on purpose (25 Oct 2026, kept in WenArt_RUN).
 - Attic plan and section: one version. The section stands exactly under the attic plan (same x).
 - Frame 6 (a single 10.8 x 8 m villa with its section) is an older study. It shows the same idea: 3 m step in the ground.
 
@@ -77,5 +77,5 @@ Checks: plot 1,165.9 m² from the lines, 1165 in the text. The four villa outlin
 | white rectangles in the paving at both entrance fronts | no outline, only a hole in the hatch | left over from an older scheme with bays there; paved |
 
 ## Silent, so inferred
-Upper roof faces at front and back, window and door heights, guards, a window for the back bedrooms (you said it belongs in the
+Upper roof faces at front and back, window and door heights, guards, a window for the back bedrooms (your answer of 25 Oct 2026 in WenArt_RUN: it belongs in the
 outer wall), retaining walls on the plot line, height of the pergola. The final list is on the project page.

@@ -114,7 +114,7 @@ def build(d):
         p, q = np.array([x[0], x[1]]), np.array([x[0], x[2]])
         holes.append((P.through(walls, p, q), GF + SILL, GF + HEAD))
         f, g = P.window(p, q, GF + SILL, GF + HEAD, panes=2)
-        w.add("back bedroom window", S.union([f, g]), storey=G, kind="frame", inferred="no window is drawn for this room; you said it belongs in the outer wall")
+        w.add("back bedroom window", S.union([f, g]), storey=G, kind="frame", inferred="no window is drawn for this room; outer wall from the user's answer of 25 Oct 2026 (WenArt_RUN), place and size are mine")
     for o, leaf, p, q, uncut in doors:
         if uncut:                                              # the entrance door: drawn on wall lines that were never cut
             holes.append((o, GF, GF + HEAD)); u = (q - p) / np.linalg.norm(q - p); y = o.centroid.y

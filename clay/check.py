@@ -185,7 +185,7 @@ def compare(name, sheet, parts, view, box, rules=(), extra=(), known=(), kinds=N
             for p in mp[lab]:
                 c.dot(tuple(p), col, r)
         x, y = box[0], box[3]
-        for j, (t, col) in enumerate((("drawn and in the model", (30, 90, 160)), ("drawn, not in the model, no reason", (235, 0, 0)),
+        for j, (t, col) in enumerate((("drawn and in the model (blue or green)", (30, 90, 160)), ("drawn, not in the model, no reason", (235, 0, 0)),
                                       ("drawn, left out for a written reason", (150, 150, 150)), ("in the model, not on this sheet", (255, 140, 0)))):
             c.text((x + 14 / c.s, y - (24 + 20 * j) / c.s), t, col, 16)
         c.save(out)
