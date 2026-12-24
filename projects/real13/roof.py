@@ -5,7 +5,7 @@ from shapely.ops import unary_union, polygonize
 from clay import parts as P, solid as S
 from clay.sheet import noded
 from projects.real13 import openings as O
-from projects.real13.building import AT, SLAB, ST, SLAB, B1, FL, door_leaves, join
+from projects.real13.building import AT, SLAB, ST, SLAB, B1, FL, join
 
 BAND, PLATE, RISE, LIP = 14.20, 0.15, 0.20, 0.05            # parapet (written), thickness of the vault (section B-B), wall tops above the vault, coping
 st, rf = ST[AT], ST["roof"]
@@ -41,9 +41,9 @@ def outlines(X):
 def build(w, X):
     sh = X.sh; V = X.V = Vault(X); outlines(X); X.i8 = box(5.65, -5.45, 7.10, -3.45); X.i7 = box(8.75, -4.40, 11.35, -3.45)
     sw = [m for m in X.stairwin["holes"]]
-    w.add("attic slab", S.prism(X.band_out - unary_union([X.shaft, X.hall_hole, X.i8, X.i7, *X.air]), AT - SLAB, AT) - sw[-1], storey=st, kind="slab")
+    w.add("attic slab", S.prism(X.band_out - unary_union([X.shaft, X.hall_hole, X.i8, X.i7, X.air_attic]), AT - SLAB, AT) - sw[-1], storey=st, kind="slab")
     X.bandall = unary_union(list(X.band.values())); keep = unary_union([q for m, q in X.high.items() if "gable" in m])
-    w.add("parapet", S.prism(X.bandall, AT, BAND - LIP) + S.prism(X.bandall.buffer(LIP, join_style=2) - keep, BAND - LIP, BAND), storey=st, kind="wall"); par = S.prism(X.bandall.buffer(LIP, join_style=2), AT, BAND)
+    w.add("parapet", S.prism(X.bandall, AT, BAND - LIP) + S.prism(X.bandall.buffer(LIP, join_style=2) - keep, BAND - LIP, BAND), storey=st, kind="wall"); par = S.prism(X.bandall, AT, BAND) + S.prism(X.bandall.buffer(LIP, join_style=2), BAND - LIP, BAND)
     # walls that rise through the vault, with their coping
     holes = attic_openings(w, X); flat = {"wall over the north-west terrace", "wall at the common terrace"}; hi = {}
     for n, g in X.high.items():
@@ -56,11 +56,14 @@ def build(w, X):
         w.add(n, m if done is None else m - done, storey=rf, kind="wall"); done = m if done is None else done + m
     X.hi = done
     # rooms: walls up to the underside of the vault
-    W = join(*X.W["attic"], *X.C["attic"]) & box(4.10, -9.2, 11.55, 0) - X.inner_piers; W = W - unary_union(list(X.high.values())); D = [q for q in O.doors(sh["attic"], X.G["attic"]) if 4.3 < q[0].centroid.x < 11.6 and q[0].centroid.y > -7]
+    W = join(*X.W["attic"], *X.C["attic"]) & box(4.10, -9.2, 11.55, 0) - X.inner_piers; W = W - unary_union(list(X.high.values())); w.add("corner walls of the stair hall", S.prism(join(*X.W["third"], *X.C["third"]) & X.hall_hole & X.floor.buffer(-.25), AT - SLAB, AT), storey=st, kind="wall")
+    f, t = P.casement(.50, AT + 1.60, AT + 2.10, [("o", 1)]); f, t = P.set_in((7.868, -5.35), (7.368, -5.35), f, t); w.add("bath window to the air shaft", f, storey=st, kind="frame"); w.add("glass of the bath window", t, storey=st, kind="glass"); holes = holes + [S.prism(box(7.368, -5.41, 7.868, -5.29), AT + 1.60, AT + 2.10)]; W = W | box(7.36, -5.40, 7.876, -5.30)
+    w.add("guard at the lift shaft", S.guard([(5.85, -1.875), (7.45, -1.875)], AT, h=.90), storey=st, kind="guard", inferred="open edge of the shaft in the lift room; no sheet draws a front")
+    D = [q for q in O.doors(sh["attic"], X.G["attic"]) if 4.3 < q[0].centroid.x < 11.6 and q[0].centroid.y > -7]
     if not any(abs(q[0].centroid.y + 3.4) < .1 and q[0].centroid.x < 5.6 for q in D): D.append((box(4.76, -3.45, 5.56, -3.35), .80, "K3"))
     if not any(abs(q[0].centroid.y + 5.5) < .1 and q[0].centroid.x < 5.6 for q in D): D.append((box(4.60, -5.55, 5.50, -5.45), .90, "K2"))
     D = [q for q in D if q[0].centroid.x < 11.3]; X.attic_doors = D; w.add("walls and columns", S.cut(P.openings(W, AT, 17, [(g, AT, AT + 2.10) for g, _, _ in D]) ^ V.under(-PLATE), *holes) - done, storey=st, kind="wall")
-    w.add("doors", door_leaves(D, AT) - done if False else door_leaves(D, AT), storey=st, kind="door")
+    w.add("doors", P.doors(D, AT) - done if False else P.doors(D, AT), storey=st, kind="door")
     vault(w, X, V, done); chimneys(w, X, V); south(w, X, V)
 
 
@@ -90,7 +93,7 @@ def vault(w, X, V, walls):
     for q in X.flues: plate = plate - S.prism(q, 13, 20)
     w.add("vaulted roof", plate, storey=rf, kind="roof")
     # truss in the unused attic (section A-A), one frame at the section line
-    s = X.sh["aa"]; ls = [s.line(e) for e in s.ents(layer="MERD.*", kind=["line", "poly"], box=(.2, 13.2, 5.7, 15.8)) if len(e.pts) == 2]; t = P.bars(ls, lo=.05, hi=.12, least=.3) & box(.5, 13.3, 4.10, 16)
+    s = X.sh["aa"]; ls = [s.line(e) for e in s.ents(layer="MERD.*", kind=["line", "poly"], box=(.2, 13.2, 5.7, 15.8)) if len(e.pts) == 2]; t = P.bars(ls, lo=.05, hi=.12, least=.3, run=.05) & box(.5, 13.3, 4.10, 16)
     w.add("roof truss", S.upright(t, (1, 0), 1.227 - .05, 1.227 + .05) ^ V.under(-PLATE), storey=st, kind="timber", inferred="section A-A draws one frame; how many there are is not written")
 
 
@@ -123,4 +126,7 @@ def chimneys(w, X, V):
 def south(w, X, V):
     """field over the big arch of the south facade: stands out 17 cm (section B-B), between the two tall frames"""
     s = X.sh["south"]; e = max((e for e in s.ents(layer="KOLON|1-UYGULAMA|DUVAR", kind=["arc", "poly"], box=(3.5, 14.5, 11, 15.95)) if np.ptp(s.pts(e)[:, 0]) > 5), key=lambda e: np.ptp(s.pts(e)[:, 1])); c = s.curve(e, 2.0); x = np.linspace(c[-1][0], c[0][0], 60)
-    g = Polygon([*c, *[(a, V.z(a, RISE - LIP)) for a in x]]).buffer(0); w.add("field over the south arch", O.up("south", g, 9.20, 9.37), storey=rf, kind="wall", inferred="the arch is drawn on the south facade, the 17 cm in section B-B only")
+    g = Polygon([*c, *[(a, V.z(a, RISE - LIP)) for a in x]]).buffer(0)
+    x0, x1 = min(q.bounds[0] for _, r in X.tallring for q in [box(r[1][0], 0, r[1][1], 1)]), max(r[1][1] for _, r in X.tallring); lo = max(c[0][1], c[-1][1]); x = np.linspace(x0, x1, 90); full = Polygon([(x0, lo), *[(a, V.z(a, RISE - LIP)) for a in x], (x1, lo)]).buffer(0)
+    legs = unary_union([Polygon(O.moved(q, *r).exterior).buffer(1e-3) for q, r in X.tallring]); over = full - Polygon([(c[0][0], lo - 1), *c, (c[-1][0], lo - 1)]).buffer(0) - legs - unary_union([box(b[0], lo - 1, b[2], b[3] - .8) for b in [q.bounds for q in S.polys(legs)]]); over = unary_union([q for q in S.polys(over) if q.area > .02])       # it runs on over the round heads of the tall frames
+    w.add("field over the south arch", O.up("south", over, 9.20, 9.37), storey=rf, kind="wall", inferred="the arch is drawn on the south facade, the 17 cm in section B-B only")

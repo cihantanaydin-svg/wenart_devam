@@ -173,7 +173,8 @@ def _jumps(K, D, P, N, thin, soft, flat, land, fill):
     for s1, s2 in (((slice(None, -1), slice(None)), (slice(1, None), slice(None))), ((slice(None), slice(None, -1)), (slice(None), slice(1, None)))):
         off = np.abs(np.einsum("ijk,ijk->ij", P[s2] - P[s1], N[s1]))
         turn = np.einsum("ijk,ijk->ij", N[s1], N[s2]); far = np.minimum(D[s1], 200)
-        j = (off > 0.012 + 0.0012 * far) | (turn < 0.985) | ((turn > np.where(K[s1] == K[s2], 0.9995, 0.98)) & (off > 0.010 + 0.0003 * far))    # near parallel faces: 1 to 3 cm apart is a line
+        bend = np.linalg.norm(P[s2] - P[s1], axis=2) * np.sqrt(np.maximum(2 - 2 * turn, 0))                      # what the curve of a round surface alone makes between two pixels
+        j = (off > 0.012 + 0.0012 * far) | (turn < 0.985) | ((turn > np.where(K[s1] == K[s2], 0.9995, 0.98)) & (off > 0.010 + 0.0003 * far)) | ((turn > 0.98) & (off - bend > 0.010 + 0.0003 * far))    # near parallel faces: 1 to 3 cm apart is a line
         j |= fill[K[s1]] != fill[K[s2]]                       # glass, frames and doors against the wall
         j &= ~((D[s1] > 9e3) & (D[s2] > 9e3)) & ~thin[s1] & ~thin[s2]
         j &= ~((K[s1] == K[s2]) & soft[K[s1]])                # no facet lines on plants

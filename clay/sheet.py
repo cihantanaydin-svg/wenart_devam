@@ -74,11 +74,14 @@ class Sheet:
     def lines(self, es):
         return [LineString(self.pts(e)) for e in es if len(e.pts) > 1 and np.ptp(e.pts, 0).max() > 0]
 
-    def faces(self, es, extra=(), tol=0.003, reach=0.0, min_area=1e-4, say=True):
+    def faces(self, es, extra=(), tol=0.003, reach=0.0, min_area=1e-4, say=True, cap=0.0):
         """every closed shape that the chosen lines make together. tol: near misses that count as touching;
         reach: open ends are lengthened by at most this much if that makes them meet another chosen line (printed);
-        extra: closing lines in metres, for the ends you closed yourself"""
+        extra: closing lines in metres, for the ends you closed yourself;
+        cap: walls up to this thick whose two lines end side by side (at a door frame) get their end closed"""
         ls = noded(self.lines(es) + [l if isinstance(l, LineString) else LineString(l) for l in extra], tol)
+        if cap:
+            ls = noded(ls + caps(ls, cap, tol), tol)
         if reach:
             add = closings(ls, reach, tol)
             if say:
@@ -134,6 +137,20 @@ def _loose(ls, tol):
             P = Point(p)
             if not any(j != i and ls[j].distance(P) < tol for j in T.query(P.buffer(tol * 2))):
                 out.append((tuple(p), (p - q) / np.linalg.norm(p - q)))
+    return out
+
+
+def caps(ls, width, tol=0.003, skew=0.02):
+    """the end lines of walls that stay open where a door frame or window stands: two parallel lines that stop side by side"""
+    E = _loose(ls, tol); out, used = [], set(); c = []
+    for i, (p, u) in enumerate(E):
+        for j in range(i + 1, len(E)):
+            q, v = E[j]; d = np.subtract(q, p); L = np.linalg.norm(d)
+            if 0.04 < L <= width and np.dot(u, v) > 0.99 and abs(np.dot(d, u)) < skew:
+                c.append((L, i, j))
+    for L, i, j in sorted(c):
+        if i not in used and j not in used:
+            used |= {i, j}; out.append(LineString([E[i][0], E[j][0]]))
     return out
 
 

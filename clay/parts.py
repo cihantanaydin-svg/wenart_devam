@@ -187,6 +187,49 @@ def leaves(u0, u1, z0, z1, n=2, frame=0.05, sash=0.03, step=0.012, sill=True):
     g = [i.buffer(-sash, join_style=2) for i in inner]; return [(R - unary_union(inner), 0.0)] + [(i - q, step) for i, q in zip(inner, g)], unary_union(g)
 
 
+def casement(w, z0, z1, cols, frame=0.05, sash=0.025, light=0.35, transom=0.05, step=0.012, sill=True):
+    """a window as permit facades draw it, from its division. cols: fields from left to right as (kind, share of the width): "f" fixed pane, "s" sash with a
+    top light above it, "o" sash over the full height. light: height of the top light with its frames. Same result as `fields`, in (s, z) with s from 0 to w"""
+    t = sum(c[1] for c in cols); x = np.r_[0, np.cumsum([c[1] for c in cols])] / t * w; R = box(0, z0, w, z1); gl, sa = [], []; b0 = z0 + (frame if sill else 0)
+    for k, (kind, _) in enumerate(cols):
+        a, b = x[k] + (frame if k == 0 else frame / 2), x[k + 1] - (frame if k == len(cols) - 1 else frame / 2); top = z1 - frame
+        if kind == "s":
+            gl.append(box(a, top - light + frame, b, top)); top = top - light + frame - transom
+        if kind in "so":
+            q = box(a, b0, b, top); n = q.buffer(-sash, join_style=2); sa.append((q - n, step)); gl.append(n)
+        else:
+            gl.append(box(a, b0, b, top))
+    g = unary_union(gl); return [(R - g - unary_union([f for f, _ in sa]), 0.0)] + sa, g
+
+
+def set_in(p, q, parts, glass, depth=0.03, pane=0.012):
+    """frame fields and glass from `casement` / `fields` / `leaves` put upright into the plan along the line p-q (the middle of the drawn window block; left to right as
+    seen from outside) -> (frame solid, glass solid)"""
+    p, q = np.asarray(p[:2], float), np.asarray(q[:2], float); u = (q - p) / np.linalg.norm(q - p); up = lambda g, d0, d1: S.upright(g, u, d0, d1, o=p)
+    return S.union([up(f, -depth + s, depth - s) for f, s in parts]), up(glass, -pane, pane)
+
+
+def doors(items, F, h=2.10, frame=0.05, fields=((.097, .806), (.945, 1.868))):
+    """closed inner doors in drawn openings [(outline, width, ...)]: frame, leaf and raised fields"""
+    out = []
+    for g, w, *_ in items:
+        c = np.asarray(g.minimum_rotated_rectangle.exterior.coords)[:4]; e = [np.linalg.norm(c[(k + 1) % 4] - c[k]) for k in range(4)]; k = 0 if abs(e[0] - w) < .02 else 1
+        a, b = c[k], c[k + 1]; n = c[(k + 2) % 4] - b; t = np.linalg.norm(n); n = n / t; u = (b - a) / w; m = (a + b) / 2 + n * t / 2; W = w / 2
+        q = lambda s0, s1, d: Polygon([m + u * s + n * r for s, r in ((s0, -d), (s1, -d), (s1, d), (s0, d))])
+        out += [S.prism(q(-W, -W + frame, t / 2 + .01), F, F + h), S.prism(q(W - frame, W, t / 2 + .01), F, F + h), S.prism(q(-W, W, t / 2 + .01), F + h - frame, F + h), S.prism(q(-W + frame, W - frame, .02), F + .005, F + h - frame)]
+        out += [S.prism(q(-W + .20, W - .20, .03), F + z0, F + z1) for z0, z1 in fields if W > .3]
+    return S.union(out)
+
+
+def traced(lines, thick=0.012, slim=0.045):
+    """the outline of an ornament from its drawn lines: narrow closed fields are bars, a single line is a thin rod or ring"""
+    from .sheet import noded
+    ls = noded(lines, 0.0015); u = unary_union(ls); fs = [f for f in polygonize(u) if f.area > 1e-6]
+    solid = [f.buffer(1e-4, join_style=2) for f in fs if f.buffer(-slim / 2 * 0.98).is_empty and 2 * f.area / f.length < slim]; edge = unary_union([f.exterior for f in solid]).buffer(1e-3) if solid else Point(1e9, 0)
+    rod = [l.difference(edge) for l in ls]; rod = [q for l in rod for q in getattr(l, "geoms", [l]) if q.length > 1e-3]
+    return unary_union(solid + [q.buffer(thick / 2, quad_segs=1) for q in rod]).buffer(1e-3, quad_segs=1).buffer(-1e-3, quad_segs=1)
+
+
 def pane(u0, u1, z0, z1, cuts=(), bar=0.05):
     """frame with one or more panes: (frame outline, glass outline) in (u, z); cuts: middles of the uprights"""
     c = [u0, *cuts, u1]; g = unary_union([box(a + (bar if i == 0 else bar / 2), z0 + bar, b - (bar if i == len(c) - 2 else bar / 2), z1 - bar) for i, (a, b) in enumerate(zip(c[:-1], c[1:]))])
@@ -199,10 +242,11 @@ def surround(rect, width, sides="lrtb"):
     return g - box(*rect)
 
 
-def bars(lines, lo=0.03, hi=0.125, least=0.08, join=0.06):
+def bars(lines, lo=0.03, hi=0.125, least=0.08, join=0.06, run=0.0):
     """timbers (posts, ties, braces, rafters) drawn as pairs of parallel lines: the outline between each pair, where both lines run side by side.
     Closed shapes are not needed, so a tie that ends open at a wall is found too, and the triangle beside a brace stays open.
-    A level line bounds a timber on one side only (rafter, gap, tie): lines that start and end together belong together. join: level timbers that end this close to a post run into it"""
+    A level line bounds a timber on one side only (rafter, gap, tie): lines that start and end together belong together. join: level timbers that end this close to a post run into it;
+    run: posts and braces are made longer by this at both ends, so that they meet (cut the rest off at floor and roof)"""
     L = [np.asarray(l.coords if hasattr(l, "coords") else l, float)[[0, -1]] for l in lines]; L = [l for l in L if np.linalg.norm(l[1] - l[0]) > least]; out = []; flat = []
     for i, a in enumerate(L):
         d = np.linalg.norm(a[1] - a[0]); u = (a[1] - a[0]) / d; n = np.array([-u[1], u[0]])
@@ -219,7 +263,7 @@ def bars(lines, lo=0.03, hi=0.125, least=0.08, join=0.06):
                 if abs(u[1]) < 0.01 and s1 - s0 > 0.3:
                     flat.append(((s1 - s0) / (max(d, t[1]) - min(0.0, t[0])), i, j, q))
                 else:
-                    out.append(q)
+                    out.append(Polygon([a[0] + u * (s0 - run), a[0] + u * (s1 + run), a[0] + u * (s1 + run) + n * h, a[0] + u * (s0 - run) + n * h]) if run else q)
     side = []                                                     # (line, above or below, from, to) already taken
     post = unary_union([q for q in out if q.bounds[3] - q.bounds[1] > 0.3])
     for _, i, j, q in sorted(flat, key=lambda f: -f[0]):
@@ -247,6 +291,11 @@ def numbered(faces, labels, last=None):
         f = [q for q in faces if q.contains(Point(p))]
         if f and (last is None or n < last):
             T[n] = min(f, key=lambda q: q.area)
+    named = list(T.values())
+    for f in faces:                                             # an arrow head or another small sign drawn inside a step is part of the step
+        if f.area < .08 and not any(f is u for u in named):
+            for n in T:
+                if Polygon(T[n].exterior).buffer(1e-3).covers(f) or T[n].buffer(.002).intersection(f.exterior).length > .55 * f.exterior.length: T[n] = unary_union([T[n].buffer(1e-4), f.buffer(1e-4)]).buffer(-1e-4); break
     miss = [n for n in range(1, max(T) + 1) if n not in T]
     if miss:
         raise ValueError(f"no closed tread for the numbers {miss}")
@@ -260,14 +309,34 @@ def numbered(faces, labels, last=None):
     return [max(S.polys(T[n]), key=lambda q: q.area) for n in sorted(T)]
 
 
+def walking(lines, end=0.08, tread=(0.18, 0.42), least=2):
+    """the walking lines among the lines of a stair: they meet several risers in the middle, one tread apart. A riser meets the stringers and the walking
+    line much further apart"""
+    L = []
+    for l in lines:
+        if not any(l.equals_exact(m, 2e-3) or l.reverse().equals_exact(m, 2e-3) for m in L): L.append(l)
+    bad = []
+    for i, l in enumerate(L):
+        n = []
+        for j, m in enumerate(L):
+            if i == j or m.length < 0.4 or l.distance(m) > 0.02:
+                continue
+            x = l.intersection(m); x = getattr(x, "geoms", [x])[0] if not x.is_empty else min((Point(l.coords[0]), Point(l.coords[-1])), key=m.distance)      # it may start at the first riser
+            if x.geom_type == "Point" and end < m.project(x) < m.length - end: n.append(l.project(x))
+        n = sorted(n); n = [a for k, a in enumerate(n) if k == 0 or a - n[k - 1] > 0.06]          # nosing and riser are one step
+        if sum(tread[0] <= b - a <= tread[1] for a, b in zip(n[:-1], n[1:])) >= least: bad.append(l)
+    return [i for i, l in enumerate(lines) if any(l.equals_exact(b, 2e-3) or l.reverse().equals_exact(b, 2e-3) for b in bad)]
+
+
 def stair(sheet, area, last, layer="MERD.*", walls="DUVAR|KOLON", drop=(), extra=(), labels=(), tol=0.012, reach=0.0):
     """the treads of a drawn stair whose steps carry their numbers: the stair and wall lines round `area` close into faces, the numbers name them.
     last: number of risers (the last one is the floor above). extra: closing lines, labels: numbers the sheet forgot [(point, n)];
-    drop: handles of walking lines and break lines; reach: open ends run on to the next line if it is this near"""
+    walking lines are found and left out; drop: handles of break lines and other strokes; reach: open ends run on to the next line if it is this near"""
     from .sheet import noded, closings
     x0, y0, x1, y1 = area; big = (x0 - 1.5, y0 - 1.5, x1 + 1.5, y1 + 1.5)
     es = [e for e in sheet.ents(layer=layer, kind=["line", "poly", "arc"], box=area) if e.handle not in drop and not (e.kind == "arc" or e.kind == "poly" and not e.closed and len(e.pts) != 2)]
-    ls = noded([sheet.line(e) for e in es] + [sheet.line(e) for e in sheet.ents(layer=walls, kind=["line", "poly"], box=big)] + [LineString(l) for l in extra], tol)
+    own = [sheet.line(e) for e in es]; w = set(walking([l for l in own])); own = [l for i, l in enumerate(own) if i not in w]
+    ls = noded(own + [sheet.line(e) for e in sheet.ents(layer=walls, kind=["line", "poly"], box=big)] + [LineString(l) for l in extra], tol)
     fs = [f for f in polygonize(unary_union(ls + (closings(ls, reach, tol) if reach else []))) if f.area > 1e-4]
     import re
     n = [(sheet.pts(e)[0], int(e.text)) for e in sheet.ents(kind="text", box=area) if re.fullmatch(r"\d{1,2}", e.text.strip()) and int(e.text) <= last and not re.search("L[CÇ][UÜ]", e.layer)]
