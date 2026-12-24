@@ -218,3 +218,19 @@ def clusters(d, gap, min_n=30):
         if len(s) >= min_n:
             out.append((tuple(lo[s].min(0)) + tuple(hi[s].max(0)), len(s)))
     return sorted(out, key=lambda r: (r[0][0], r[0][1]))
+
+
+def sheets(d, jobs, out, px=2300, at_once=4):
+    """clean pictures of the final sheets, straight from the drawing: jobs = {name: box in drawing units}"""
+    import os
+    from concurrent.futures import ProcessPoolExecutor
+    os.makedirs(out, exist_ok=True)
+    with ProcessPoolExecutor(at_once) as ex:
+        list(ex.map(_sheet, [(d.inside(b), b, f"{out}/{n}.png", px) for n, b in jobs.items()]))
+    print("  sheets:", ", ".join(jobs))
+
+
+def _sheet(job):
+    es, box, path, px = job
+    c = Canvas(box, px); draw(c, es, w=2)
+    return c.save(path)

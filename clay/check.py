@@ -28,8 +28,9 @@ class View:
         return View((1, 0, 0), (0, 1, 0), origin, near=z, far=None if depth is None else z - depth)
 
 
-def edges(parts, view, step=0.03, angle=12.0, delta=0.004, eps=0.006):
-    """visible edges of the model in a view -> (points (n,2), part index per point, segment id per point, segments)"""
+def edges(parts, view, step=0.03, angle=12.0, delta=0.004, eps=0.006, joints=True):
+    """visible edges of the model in a view -> (points (n,2), part index per point, segment id per point, segments)
+    joints=False: where two parts lie in one plane their joint is no edge"""
     import trimesh
     V, F, owner, n = [], [], [], 0
     E = []
@@ -58,12 +59,16 @@ def edges(parts, view, step=0.03, angle=12.0, delta=0.004, eps=0.006):
     P = np.vstack(P); own, seg, D = np.array(own), np.array(seg), np.array(D)
     if view.far is not None:
         i = P[:, 2] > view.far; P, own, seg, D = P[i], own[i], seg[i], D[i]
-    vis = np.zeros(len(P), bool); top = me.V[:, 2].max() + 1
+    vis = np.zeros(len(P), bool); top = me.V[:, 2].max() + 1; side = []
     for s in (1, -1):
         o = np.c_[P[:, :2] + s * delta * D, np.full(len(P), top)]
         d = np.repeat([[0.0, 0.0, -1.0]], len(P), 0)
-        z = top - me.hit(o, d)[1]
+        f, t = me.hit(o, d); z = top - t; side.append((f, z))
         vis |= z <= P[:, 2] + eps
+    if not joints:
+        (f1, z1), (f2, z2) = side; ok = (f1 >= 0) & (f2 >= 0); n = np.zeros(len(P), bool)
+        n[ok] = (np.abs(np.einsum("ij,ij->i", me.normals[f1[ok]], me.normals[f2[ok]])) > .9999) & (np.abs(z1[ok] - z2[ok]) < 1.5e-3 + 2 * delta * np.linalg.norm(me.normals[f1[ok], :2], axis=1) / np.maximum(np.abs(me.normals[f1[ok], 2]), 1e-6))
+        vis &= ~n
     return P[vis, :2], own[vis], seg[vis], [(a[:2], b[:2], k) for a, b, k in E]
 
 
@@ -114,13 +119,14 @@ def drawn(sheet, box, kinds=("line", "poly", "arc", "circle", "ellipse", "spline
 
 
 def reason(e, sheet, rules):
-    """the first written reason that fits a drawn entity: rules = [(dict(layer=, block=, kind=, color=, handle=, box=), text)]"""
+    """the first written reason that fits a drawn entity: rules = [(dict(layer=, block=, kind=, color=, handle=, box=, test=), text)]"""
     for r, why in rules:
         if "layer" in r and not re.fullmatch(r["layer"], e.layer): continue
         if "block" in r and not any(re.fullmatch(r["block"], b) for b in (e.path or ("",))): continue
         if "kind" in r and not re.fullmatch(r["kind"], e.kind): continue
         if "color" in r and e.color not in np.atleast_1d(r["color"]): continue
         if "handle" in r and e.handle not in r["handle"]: continue
+        if "test" in r and not r["test"](sheet.pts(e)): continue          # any other property of the line, in sheet metres
         if "box" in r:
             p = sheet.pts(e); c = (p.min(0) + p.max(0)) / 2; b = r["box"]
             if not (b[0] <= c[0] <= b[2] and b[1] <= c[1] <= b[3]): continue
@@ -128,7 +134,7 @@ def reason(e, sheet, rules):
     return None
 
 
-def compare(name, sheet, parts, view, box, rules=(), extra=(), known=(), kinds=None, tol=0.03, out=None, px=2400, bit=0.12, say=True):
+def compare(name, sheet, parts, view, box, rules=(), extra=(), known=(), kinds=None, tol=0.03, out=None, px=2400, bit=0.12, say=True, joints=True):
     """both directions for one sheet, judged point by point along every line.
     rules: written reasons for drawn lines that are no part of the model; known: outlines the model uses although no edge shows them
     (openings, painted lines); extra: reasons for model parts that the sheet does not draw [(name pattern, text)].
@@ -136,7 +142,7 @@ def compare(name, sheet, parts, view, box, rules=(), extra=(), known=(), kinds=N
     import collections, fnmatch
     from . import look
     from shapely.geometry import LineString
-    mp, mo, ms, segs = edges(parts, view)
+    mp, mo, ms, segs = edges(parts, view, joints=joints)
     i = (mp[:, 0] >= box[0]) & (mp[:, 0] <= box[2]) & (mp[:, 1] >= box[1]) & (mp[:, 1] <= box[3]); mp, mo = mp[i], mo[i]
     dp, do, es, ls = drawn(sheet, box, **({"kinds": kinds} if kinds else {}))
     kp = [np.array([l.interpolate(t).coords[0] for t in np.arange(0, l.length, 0.02)]) for g in known

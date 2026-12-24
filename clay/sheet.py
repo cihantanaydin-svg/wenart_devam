@@ -170,9 +170,9 @@ def gaps(walls, lo=0.55, hi=1.35, tmax=0.32):
     """door openings: pairs of wall ends that face each other. Returns [(opening outline, width, thickness)]"""
     ends = []
     for p in polys(unary_union(walls).simplify(1e-4)):
-        for ring in [p.exterior] + list(p.interiors):
+        for k, ring in enumerate([p.exterior] + list(p.interiors)):
             c = np.asarray(ring.coords)
-            if (ring.is_ccw) == (ring is not p.exterior):
+            if ring.is_ccw == (k > 0):                              # the wall lies on the left: outer rings anticlockwise, holes clockwise
                 c = c[::-1]
             for a, b in zip(c[:-1], c[1:]):
                 L = np.linalg.norm(b - a)

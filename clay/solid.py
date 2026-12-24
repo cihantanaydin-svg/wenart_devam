@@ -276,3 +276,21 @@ class Frame:
         """place a solid (metres) in the parent (metres)"""
         T = np.zeros((3, 4)); T[:2, :2] = self.R * self.s; T[2, 2] = 1; T[:2, 3] = self.o; T[2, 3] = self.dz
         return m.transform(T)
+
+
+# ---- shapes drawn on a facade or section: u to the right as the viewer sees it, z up; d = distance along the normal that points at the viewer
+def upright(g, u, d0, d1, o=(0, 0)):
+    """an outline in (u, z) raised along the viewer's direction from d0 to d1. u: plan direction of the sheet's right hand side"""
+    ux, uy = np.asarray(u, float) / np.linalg.norm(u)
+    m = prism(g, min(d0, d1), max(d0, d1))
+    return m.transform(np.array([[ux, 0, uy, o[0]], [uy, 0, -ux, o[1]], [0, 1, 0, 0]], float))
+
+
+def arched(u0, u1, z0, spring, crown, n=28):
+    """the outline of an opening with a round head: straight sides up to `spring`, a circle through both springs and the crown"""
+    a, h = (u1 - u0) / 2, crown - spring
+    if h < 1e-6:
+        return sbox(u0, z0, u1, spring)
+    r = (a * a + h * h) / (2 * h); c = crown - r; t = math.asin(min(1.0, a / r)); t = math.pi - t if h > a else t
+    p = [((u0 + u1) / 2 + r * math.sin(s), c + r * math.cos(s)) for s in np.linspace(t, -t, n)]
+    return Polygon([(u0, z0), (u1, z0)] + p).buffer(0)

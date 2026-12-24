@@ -189,14 +189,14 @@ def load(dwg, cache_dir, sag=None, max_depth=12):
                 for ins in inserts:
                     for v in ins.virtual_entities(skipped_entity_callback=lambda s, why: skipped.update([f"{s.dxftype()}: {why}"])):
                         walk(v, c2, depth + 1)
-            elif t in ("TEXT", "ATTDEF"):
-                if t == "ATTDEF":
+            elif t in ("TEXT", "ATTDEF"):                    # a loose ATTDEF is left when a block is exploded: AutoCAD shows its tag (level marks!)
+                if t == "ATTDEF" and ctx["path"]:            # inside a block it is only a template; the values come with the INSERT
                     return
                 p = e.dxf.insert
                 if (e.dxf.halign or e.dxf.valign) and e.dxf.hasattr("align_point"):
                     p = e.dxf.align_point
                 p = e.ocs().to_wcs(p)
-                add("text", e, ctx, [(p.x, p.y)], text=decode(e.dxf.text), height=e.dxf.height, rot=e.dxf.rotation,
+                add("text", e, ctx, [(p.x, p.y)], text=decode(e.dxf.tag if t == "ATTDEF" else e.dxf.text), height=e.dxf.height, rot=e.dxf.rotation,
                     data=dict(h=int(e.dxf.halign), v=int(e.dxf.valign)))
             elif t == "MTEXT":
                 p = e.dxf.insert

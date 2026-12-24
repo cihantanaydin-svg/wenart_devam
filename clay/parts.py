@@ -148,3 +148,21 @@ def wall_along(line, width, zlo, ztop, step=0.5):
     if hasattr(line, "geom_type") and "Polygon" in line.geom_type:
         return S.tin(line, ztop, zlo, step=step)
     return S.tin(S.band(line, width / 2, width / 2), ztop, zlo, step=step)
+
+
+def joinery(lines, rect, bar=0.055, single=0.02):
+    """window or door exactly as a facade draws it: the drawn lines cut the opening `rect` (u0, z0, u1, z1) into fields;
+    narrow fields are frame, wide ones glass, and a single line between two panes is a glazing bar. Returns (frame outline, glass outline)"""
+    from .sheet import noded
+    R = box(*rect); ls = [l.intersection(R.buffer(1e-3)) for l in lines]; ls = [q for l in ls for q in getattr(l, "geoms", [l]) if q.length > 1e-3 and q.geom_type == "LineString"]
+    fs = [f for f in polygonize(unary_union(noded(ls + [LineString(R.exterior.coords)], 0.004))) if f.area > 1e-6]
+    solid = [f for f in fs if 2 * f.area / f.length < bar or f.buffer(-bar / 2 * 0.98).is_empty]; glass = [f for f in fs if f not in solid]
+    bars = [l.buffer(single / 2, cap_style=2) for i, a in enumerate(glass) for b in glass[i + 1:] for l in getattr(a.intersection(b), "geoms", [a.intersection(b)]) if l.geom_type == "LineString" and l.length > 0.02]
+    fr = unary_union([f.buffer(1e-4, join_style=2) for f in solid] + bars) & R
+    return fr, R - fr
+
+
+def surround(rect, width, sides="lrtb"):
+    """the band round an opening (söve), as an outline on the facade"""
+    u0, z0, u1, z1 = rect; g = box(u0 - (width if "l" in sides else 0), z0 - (width if "b" in sides else 0), u1 + (width if "r" in sides else 0), z1 + (width if "t" in sides else 0))
+    return g - box(*rect)
