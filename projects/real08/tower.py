@@ -15,6 +15,7 @@ MID = 17.30                                                                     
 flip = lambda m: m.mirror((0, 1, 0)).translate((0, MID, 0)); fg = lambda g: shapely.transform(g, lambda p: np.c_[p[:, 0], MID - p[:, 1]])
 both = lambda ms: S.union([*ms, *map(flip, ms)])
 join = lambda *g: unary_union([q.buffer(2e-3, join_style=2) for p in g for q in S.polys(p)]).buffer(-2e-3, join_style=2)
+RAIL = ((.06, .10), (.65, .69), (.79, .85))                                          # stair railing: level bars over the edge of the steps (section A-A)
 SASH, WIDE = .675, .50                                                               # widths of the fields (facades)
 W270, W180, W130, W160, W90 = [("s", 1), ("f", 1), ("f", 1), ("s", 1)], [("s", SASH), ("f", WIDE), ("s", SASH)], [("f", .625), ("s", SASH)], [("f", .825), ("s", SASH)], [("s", 1)]
 
@@ -62,7 +63,7 @@ def balcony_door(w=.80, h=2.40):
     """top light, leaf with two by four small panes, closed below (facades)"""
     R = box(0, 0, w, h); g = [box(.037, 2.14, w - .037, 2.35)]; pan = [box(x0, z, x1, z + .223) for x0, x1 in ((.129, .382), (.418, .672)) for z in (1.037, 1.288, 1.538, 1.789)]
     leaf = box(.037, .03, w - .037, 2.103); inn = leaf.buffer(-.03, join_style=2); low = box(.129, .16, .672, .96)
-    return [(R - g[0] - leaf, 0.0), (leaf - inn, .012), (inn - unary_union(pan) - low, .018), (low, .008)], unary_union(g + pan)
+    return [(R - g[0] - leaf, 0.0), (leaf - inn, .012), (inn - unary_union(pan) - low, .008), (low, .014)], unary_union(g + pan)
 
 
 def windows(X):
@@ -70,7 +71,7 @@ def windows(X):
     holes, fr, gl, sill = [], [], [], []
     for a, b, cols in WINDOWS:
         a, b = np.array(a), np.array(b); w = np.linalg.norm(b - a); u = (b - a) / w; n = np.array([u[1], -u[0]]); g = wall_of(X, a, b); holes.append((g, .85, 2.40)); f, t = P.casement(w, .90, 2.40, cols); f, t = P.set_in(a, b, f, t); fr.append(f); gl.append(t)
-        q = np.asarray(g.exterior.coords); d0, d1 = ((q - a) @ n).min(), ((q - a) @ n).max(); o = .05 if cols is W180 else 0.0; i = .05 if cols is W180 else .025; up = lambda s0, s1, e0, e1: S.upright(box(s0, .85, s1, .90), u, e0, e1, o=a)
+        q = np.asarray(g.exterior.coords); d0, d1 = ((q - a) @ n).min(), ((q - a) @ n).max(); o = .05 if cols is W180 else .015; i = .05 if cols is W180 else .025; up = lambda s0, s1, e0, e1: S.upright(box(s0, .85, s1, .90), u, e0, e1, o=a)
         sill += [up(0, w, d0, d1), up(-.025, w + .025, d0 - i, d0)] + ([up(-.025, w + .025, d1, d1 + o)] if o else [])
     f, t = balcony_door()
     for a, b in BALCONY_DOORS:
@@ -128,23 +129,23 @@ def stairs(X, w, F, up=True, escape=True):
     """main stair and escape stair from this floor to the next"""
     r = 3.0 / 18; st = ST[F]; y0, y1 = 8.525, 8.775
     if up:
-        w.add("main stair", P.flight(X.main, F, r), "tower", st, "stair"); p = [(3.80, y0), (6.25, y0), (6.25, y1), (3.80, y1)]; z = [F + .153, F + 1.514, F + 1.66, F + 3.0]
-        w.add("railing of the main stair", S.balustrade(p, z, ends=0, wide=.04), "tower", st, "guard")
+        w.add("main stair", P.flight(X.main, F, r, waist=.185), "tower", st, "stair"); p = [(3.80, y0), (6.25, y0), (6.25, y1), (3.80, y1)]; z = [F + .153, F + 1.514, F + 1.66, F + 3.0]
+        w.add("railing of the main stair", S.balustrade(p, z, RAIL, ends=0, wide=.04), "tower", st, "guard")
     if escape:
-        w.add("escape stair", P.flight(X.escape, F, r, waist=.13), "tower", st, "stair"); w.add("railing of the escape stair", S.balustrade([(8.80, 8.575), (10.85, 8.575), (10.85, 8.725), (8.80, 8.725)], [F + .15, F + 1.516, F + 1.65, F + 3.0], ends=0, wide=.04), "tower", st, "guard")
+        w.add("escape stair", P.flight(X.escape, F, r, waist=.18), "tower", st, "stair"); w.add("railing of the escape stair", S.balustrade([(8.80, 8.575), (10.85, 8.575), (10.85, 8.725), (8.80, 8.725)], [F + .15, F + 1.516, F + 1.65, F + 3.0], RAIL, ends=0, wide=.04), "tower", st, "guard")
         w.add("parapet of the escape stair", S.prism(box(11.825, 7.60, 12.025, 9.70), F + 1.5 - HALL, F + 2.40), "tower", st, "wall", "two lines on the plan; height 90 cm over the landing as at the technical storey")
 
 
 def top(X, w):
     """roof terrace +28.30: parapet, corner railings, stair tower with lift machine room, chimneys, roof plate"""
     sh = X.sh; s = sh["terraceA"]; st = ST[ROOF]; add = lambda n, m, kind, why="": w.add(n, m, "tower", st, kind, why); flues = [p.buffer(.07) for p in X.flues]; Z = TOP - .10
-    room = box(-.10, 5.50, 2.83, 9.80); core = box(2.0, 7.15, 7.775, 10.15); lobby = box(2.63, 6.45, 4.23, 7.35); block = unary_union([room, core, lobby])
+    room = box(-.10, 5.50, 2.83, 9.80); core = box(2.0, 7.15, 7.775, 10.15); lobby = box(2.63, 6.45, 4.23, 7.35); block = unary_union([room, core, lobby, box(1.75, 9.75, 2.05, 10.15)])
     full = X.out - X.lift.buffer(.001) - unary_union([X.stair, *X.air, *flues]); ring = X.full - X.full.buffer(-.20, quad_segs=10); band = unary_union([g & ring for g in X.balc]); band = band | fg(band)
     add("roof slab", S.prism(full - X.hall - band, ROOF - SLAB, ROOF) + S.prism(full & X.hall.buffer(.01), ROOF - HALL, ROOF), "slab")
     edge, rail = balconies(X); add("corner edges", both([m.translate((0, 0, ROOF)) for m in edge]), "slab"); add("corner railings", both([m.translate((0, 0, ROOF)) for m in rail]), "guard"); add("ornament railings", both([ornament(X).translate((0, 0, ROOF))]), "guard", "the north and south facades draw them once more in front of the parapet")
     par = (X.out - X.inner) - band - block; par = unary_union([q for q in S.polys(par) if q.area > .05]); add("parapet", S.prism(par, ROOF, ROOF + .85) + S.prism(par.buffer(.015, join_style=2) - band.buffer(.02) - block, ROOF + .85, ROOF + .90), "wall")
     fs = [f for f in s.faces(s.ents(layer="DUVAR|KOLON", kind=["line", "poly"], box=(-1, 5.3, 8, 10.95)), tol=.006, cap=.32) if 2 * f.area / f.length < .32]
-    W = (join(*fs) & (block | box(2.0, 9.80, 4.3, 10.16))) - box(4.231, 5, 6.2, 7.149) - box(-1, 9.5, -.1, 9.9) | box(-.10, 5.50, .10, 9.80) | box(4.13, 6.45, 4.23, 7.20); door, mdoor, win = box(2.825, 9.95, 3.825, 10.15), box(2.63, 6.85, 2.83, 7.65), box(.86, 5.50, 1.86, 5.70)
+    W = (join(*fs) & (block | box(1.75, 9.80, 4.3, 10.16))) - box(4.231, 5, 6.2, 7.149) - box(-1, 9.5, -.1, 9.9) | box(-.10, 5.50, .10, 9.80) | box(4.13, 6.45, 4.23, 7.20); door, mdoor, win = box(2.825, 9.95, 3.825, 10.15), box(2.63, 6.85, 2.83, 7.65), box(.86, 5.50, 1.86, 5.70)
     lift = box(1.75, 7.99, 2.0, 9.31)
     add("walls of the stair tower", P.openings(join(W - unary_union(flues)), ROOF, Z, [(door, ROOF, ROOF + 2.20), (mdoor, ROOF, ROOF + 2.20), (win, 30.0, 30.70)]) + S.prism(box(-.10, 7.5, .15, 9.8), ROOF, ROOF + 1.08) + S.prism(lift, ROOF, ROOF + 1.08), "wall")
     add("platform of the lift machine", S.prism(box(.10, 7.70, 2.0, 9.60), ROOF + 1.08, ROOF + 1.20), "slab"); add("steps to the platform", S.steps([box(.10, 6.45 + .25 * k, 1.05, 6.70 + .25 * k) for k in range(5)], ROOF, .20, base=ROOF), "stair")
@@ -162,7 +163,7 @@ def lift_glass(X, w):
     s = X.sh["north"]; y0, y1, z0, z1 = 7.75, 9.55, .60, ROOF; z = [.60 + 0, *[v for F in (0, *[f - 3 for f in FLOORS[1:]], FLOORS[-1]) for v in ()]]
     hz = sorted({round(float(s.pts(e)[0][1]), 2) for e in s.ents(layer="PENCERE", kind="line", box=(-9.56, .3, -7.74, 28.35)) if abs(np.ptp(s.pts(e)[:, 1])) < 1e-3 and np.ptp(s.pts(e)[:, 0]) > .3}); pairs = [(a, b) for a, b in zip(hz[:-1], hz[1:]) if .02 < b - a < .04]
     R = box(-y1, z0, -y0, z1); bars = [box(-y1, a, -y0, b) for a, b in pairs] + [box(u - h, z0, u + h, z1) for u, h in ((-9.112, .015), (-8.652, .02), (-8.192, .015))]; f = (R - R.buffer(-.05, join_style=2)) | unary_union(bars) & R
-    up = lambda g, d0, d1: S.upright(g, (0, -1), d0, d1); w.add("lift glass bars", up(f, .02, .10), "tower", "12 lift front", "frame"); w.add("lift glass", up(R - f, .05, .065), "tower", "12 lift front", "glass")
+    up = lambda g, d0, d1: S.upright(g, (0, -1), d0, d1); w.add("lift glass bars", up(f, .02, .085), "tower", "12 lift front", "frame"); w.add("lift glass", up(R - f, .05, .065), "tower", "12 lift front", "glass")
 
 
 def build(sh):

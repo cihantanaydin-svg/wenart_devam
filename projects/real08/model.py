@@ -37,7 +37,8 @@ def load():
 
 
 _B = {}
-CUT_AA, CUT_BB = None, None
+# section lines (layer KESİT, the same on every plan): they jump. A-A: from x, to x, y; B-B: from y, to y, x
+CUT_AA = ((-3.0, 8.35, 8.10), (8.35, 30.20, 6.93), (30.20, 57.5, 8.10)); CUT_BB = ((10.61, 22.8, 5.27), (6.84, 10.61, 8.11), (-3.2, 6.84, 5.43))
 
 
 @once

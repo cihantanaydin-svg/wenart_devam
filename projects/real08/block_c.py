@@ -8,7 +8,7 @@ from clay.sheet import opening
 from clay.solid import Frame
 from clay.world import World
 from projects.real08 import base as B, tower as T
-from projects.real08.tower import SLAB, HALL, join
+from projects.real08.tower import SLAB, HALL, RAIL, join
 
 PLACE = Frame((57.783, 37.043), np.pi / 2)                                          # axes H / 5 of the basement plan of C = axes A / 5A of tower A, turned
 LOW, YARD = -3.25, -.25                                                             # written levels
@@ -39,8 +39,8 @@ def low(w, sh):
         x0, y0, x1, y1 = g.bounds; gr += [S.prism(box(x, y0, x + .025, y1) if x1 - x0 > y1 - y0 else box(x0, x, x1, x + .025), YARD - .05, YARD - .005) for x in np.arange((x0 if x1 - x0 > y1 - y0 else y0) + .06, (x1 if x1 - x0 > y1 - y0 else y1) - .03, .10)]
     a("gratings of the light wells", S.union(gr), "equipment", "no sheet draws the cover"); a("ceiling of the link", S.prism(link.buffer(.26, join_style=2) - own - park, YARD - .30, YARD - .02), "slab", "the link lies under the yard")
     tm = P.stair(s, (47.6, 38.9, 50.6, 44.7), 18); te = P.stair(s, (56.3, 37.1, 59.1, 41.5), 18, labels=[((58.39, 39.15), 9)]); r = -LOW / 18; a("main stair", P.flight(tm, LOW, r), "stair", "18 risers up to +-0.00 (18 cm); the text 16.66 would end at -0.25")
-    p, z = P.climb([(49.258, 40.85), (49.258, 43.28), (49.008, 43.28), (49.008, 40.85)], tm, LOW, r, z1=0); a("railing of the main stair", S.balustrade(p, z, ends=0, wide=.04), "guard"); r = 3.0 / 18; a("escape stair", P.flight(te, LOW, r, base=LOW), "stair")
-    p, z = P.climb([(57.43, 40.05), (57.43, 38.55), (57.86, 38.55), (57.86, 41.30)], te, LOW, r, z1=YARD); a("railing of the escape stair", S.balustrade(p, z, ends=0, wide=.04), "guard")
+    p, z = P.climb([(49.258, 40.85), (49.258, 43.28), (49.008, 43.28), (49.008, 40.85)], tm, LOW, r, z1=0); a("railing of the main stair", S.balustrade(p, z, RAIL, ends=0, wide=.04), "guard"); r = 3.0 / 18; a("escape stair", P.flight(te, LOW, r, base=LOW), "stair")
+    p, z = P.climb([(57.43, 40.05), (57.43, 38.55), (57.86, 38.55), (57.86, 41.30)], te, LOW, r, z1=YARD); a("railing of the escape stair", S.balustrade(p, z, RAIL, ends=0, wide=.04), "guard")
     hole = box(57.883, 38.85, 58.933, 41.39); a("cover over the lower flight", S.prism(esc - own - hole, YARD - .25, YARD - .02), "slab", "the upper flight comes out into the yard; the rest lies under it"); rim = [(57.95, 38.82), (59.06, 38.82), (59.06, 41.30)]; a("guard at the escape stair", S.balustrade(rim, YARD, ends=.05), "guard", "3 m drop beside the yard")
     # ---- car park
     a = lambda n, m, k, y="": add(n, m, P0, C0, k, y); wl = [box(53.40, y0, 53.95, y0 + 2.20) for y0 in (26.55, 17.05, 7.05)]; gate = box(41.90, 22.40, 42.15, 24.90); ld = box(50.533, 35.15, 51.533, 35.40)
@@ -80,8 +80,8 @@ def storeys(TX, BX):
     H, f_, g_ = win(G, (-.10, 10.53, 17.40)); walls = join(ring(foot) - box(-.2, 7.75, .1, 9.55) - box(10.3, 7.6, 10.6, 9.7), col, legs, inner("ground"), ring(shaft) & box(8, 7, 10.53, 10))
     add("walls and columns", P.openings(walls, G, MZ - SLAB, H + [(door, G, 2.10), (lo, G, 2.10)]) + S.prism(box(-.10, 7.75, .10, 9.55), G, .60), st[0], "wall"); q = unary_union(B.low_leaf(0, 1.0) + B.low_leaf(1.0, 1.75)); gap = box(.995, 0, 1.005, 2.10); f, t = P.set_in((0, 11.55), (0, 9.80), [(box(0, 0, 1.75, 2.10) - q - gap, 0.0), (gap, .02)], q, depth=.04)
     add("window frames and entrance door", S.union([*f_, f]), st[0], "frame"); add("glass", S.union([*g_, t]), st[0], "glass"); lf = P.casement(1.30, 0, 2.10, [("o", 1), ("o", 1)], sash=.012); lf = P.set_in((1.88, 8.0), (1.88, 9.30), *lf, depth=.05, pane=.02); add("lift door", lf[0] + lf[1], st[0], "door")
-    add("floor slab", S.prism(foot - unary_union([TX.stair, box(.10, 7.75, 1.75, 9.55), *[p.buffer(.07) for p in TX.flues]]), -SLAB, 0) + S.prism(foot & esc, YARD - SLAB, YARD + .001) - S.prism(esc, YARD, 1), st[0], "slab"); r = 3 / 18; rail = lambda z: S.balustrade([(3.80, 8.525), (6.25, 8.525), (6.25, 8.775), (3.80, 8.775)], z, ends=0, wide=.04)
-    add("main stair", P.flight(BX.t_ground, 0, r), st[0], "stair"); add("railing of the main stair", rail([.153, 1.514, 1.66, 3.0]), st[0], "guard"); add("main stair", P.flight(BX.t_mezz, MZ, 4.30 / 25), st[1], "stair"); add("railing of the main stair", rail([MZ + .155, 4.56, 5.90, F1]), st[1], "guard")
+    add("floor slab", S.prism(foot - unary_union([TX.stair, box(.10, 7.75, 1.75, 9.55), *[p.buffer(.07) for p in TX.flues]]), -SLAB, 0) + S.prism(foot & esc, YARD - SLAB, YARD + .001) - S.prism(esc, YARD, 1), st[0], "slab"); r = 3 / 18; rail = lambda z: S.balustrade([(3.80, 8.525), (6.25, 8.525), (6.25, 8.775), (3.80, 8.775)], z, RAIL, ends=0, wide=.04)
+    add("main stair", P.flight(BX.t_ground, 0, r, waist=.185), st[0], "stair"); add("railing of the main stair", rail([.153, 1.514, 1.66, 3.0]), st[0], "guard"); add("main stair", P.flight(BX.t_mezz, MZ, 4.30 / 25, waist=.185), st[1], "stair"); add("railing of the main stair", rail([MZ + .155, 4.56, 5.90, F1]), st[1], "guard")
     # mezzanine and technical storey on the building line of the site plan
     H, f_, g_ = win(MZ, (line.bounds[0], line.bounds[2], line.bounds[3]), .60, 2.10); body = line - box(-.11, 7.75, .1, 9.55) - box(11.8, 7.6, 12.1, 9.7); W = join(ring(line) - box(-.2, 7.75, .1, 9.55) - box(11.8, 7.6, 12.1, 9.7), col - box(-.2, 7, .2, 10), legs, ring(shaft) - box(11.8, 7.6, 12.1, 9.7))
     add("walls and columns", P.openings(join(W, inner("mezzanine")), MZ, SV - SLAB, H) + S.prism(lo.buffer(.004), MZ, SV - SLAB), st[1], "wall"); add("window frames", S.union(f_), st[1], "frame"); add("glass", S.union(g_), st[1], "glass"); full = body - void
@@ -89,7 +89,7 @@ def storeys(TX, BX):
     add("walls and columns", P.openings(join(W, inner("serviceA")), SV, F1 - SLAB, [(low, 5.73, 6.98)]), st[2], "wall"); add("floor slab", S.prism(full, SV - SLAB, SV), st[2], "slab"); add("small stair door", P.doors([(low, .75, "")], 5.73, 1.25, fields=((.10, .55), (.65, 1.15))), st[2], "door")
     # escape stair on down to the yard: two more storeys of the same stair, the last flight starts in the yard at -0.25
     for k, z in enumerate((F1 - 3, F1 - 6)):
-        n = st[1] if k == 0 else st[0]; add("escape stair", P.flight(TX.escape, z, r, waist=.13), n, "stair"); add("railing of the escape stair", S.balustrade([(8.80, 8.575), (10.85, 8.575), (10.85, 8.725), (8.80, 8.725)], [z + .15, z + 1.516, z + 1.65, z + 3.0], ends=0, wide=.04), n, "guard"); add("parapet of the escape stair", S.prism(box(11.825, 7.60, 12.025, 9.70), z + 1.35, z + 2.40), n, "wall")
+        n = st[1] if k == 0 else st[0]; add("escape stair", P.flight(TX.escape, z, r, waist=.18), n, "stair"); add("railing of the escape stair", S.balustrade([(8.80, 8.575), (10.85, 8.575), (10.85, 8.725), (8.80, 8.725)], [z + .15, z + 1.516, z + 1.65, z + 3.0], RAIL, ends=0, wide=.04), n, "guard"); add("parapet of the escape stair", S.prism(box(11.825, 7.60, 12.025, 9.70), z + 1.35, z + 2.40), n, "wall")
     z = F1 - 9; add("last flight of the escape stair", P.flight(TX.escape[9:], z + 9 * r, r, waist=.13, base=YARD), st[0], "stair")
     return w
 
