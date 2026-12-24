@@ -156,7 +156,7 @@ def shop(w, X):
     arc = lambda s, u0, u1: opening_outline(s, u0, u1)
     front([arc(S_, 2.3, 4.7)], None, 2.40, 4.55, (2.40, -9.2), (4.55, -9.2)); front([arc(S_, 4.7, 9.7)], None, 4.85, 9.55, (4.85, -9.2), (9.55, -9.2)); front([arc(S_, 9.7, 14.6)], None, 9.85, 14.345, (9.85, -9.2), (14.345, -9.2))
     g = arc(S_, -1.8, 2.15); O.note("south", g, g.bounds[::2], (-1.04, 2.10)); front([g], None, *g.bounds[::2], (-1.04, -8.773), (2.10, -9.2))
-    g = arc(E, -9.3, -6.6); front([g], None, *g.bounds[::2], (14.643, -9.2), (16.30, -6.698), out=.06)          # the glass runs past the column, whose corner touches it
+    g = arc(E, -9.3, -6.6); front([g], None, *g.bounds[::2], (14.643, -9.2), (16.30, -6.698), out=.045)          # the glass runs past the column, whose corner touches it
     ea = [arc(E, -6.55, -4.5), arc(E, -2.2, -.1)]; front(ea, None, -6.40, -.30, (16.30, -6.40), (16.30, -.30), ends=(0, 0))
     door = S.prism(box(16.0, -4.35, 16.4, -2.35), B1, top); wall = [m - door if k == len(wall) - 1 else m for k, m in enumerate(wall)]
     p = next(p for p in w.parts if p.storey == st and p.name == "walls and columns"); p.solid = p.solid - S.union(free)
