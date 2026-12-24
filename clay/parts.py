@@ -288,11 +288,14 @@ def panelled(leaf, z0, z1, fields, edge=0.10, relief=0.01):
 def numbered(faces, labels, last=None):
     """stair treads named by the numbers written on them: faces of the drawn stair lines, labels [(point, number)] -> outlines in climbing order.
     Strips between a nosing line and the riser line behind it join the tread above. last: leave out this and higher numbers (they stand on the landing)"""
-    T = {}
+    T, C = {}, {}
     for p, n in labels:
         f = [q for q in faces if q.contains(Point(p))]
         if f and (last is None or n < last):
-            T[n] = min(f, key=lambda q: q.area)
+            f = min(f, key=lambda q: q.area); C.setdefault(n, []); C[n] += [f] if not any(f is g for g in C[n]) else []
+    side = lambda f, n: sum(any(g is not f and f.buffer(.045).intersection(g).area > .04 * .25 for g in C.get(m, [])) for m in (n - 1, n + 1))      # a dimension text may be the same number: the step is the one beside its neighbours
+    for n, fs in C.items():
+        T[n] = max(fs, key=lambda f: (side(f, n), -abs(f.area - .3)))
     named = list(T.values())
     for f in faces:                                             # an arrow head or another small sign drawn inside a step is part of the step
         if f.area < .08 and not any(f is u for u in named):
@@ -342,7 +345,12 @@ def stair(sheet, area, last, layer="MERD.*", walls="DUVAR|KOLON", drop=(), extra
     fs = [f for f in polygonize(unary_union(ls + (closings(ls, reach, tol) if reach else []))) if f.area > 1e-4]
     import re
     n = [(sheet.pts(e)[0], int(e.text)) for e in sheet.ents(kind="text", box=area) if re.fullmatch(r"\d{1,2}", e.text.strip()) and int(e.text) <= last and not re.search("L[CÇ][UÜ]", e.layer)]
-    return numbered(fs, n + list(labels), last=last)
+    T = numbered(fs, n + list(labels), last=last); U = unary_union([t.buffer(2e-3) for t in T])
+    for f in fs:                                               # a piece of a step that carries no number is a hole in the stair: say so
+        r = f - U; touch = [t for t in T if t.buffer(4e-3).intersection(f.exterior).length > .10]
+        if r.area > .02 and len(touch) and f.area < .5 and 2 * f.area / f.length > .06 and any(f.equals_exact(g, 1e-6) for g in fs if g.buffer(1e-3).within(unary_union(T).convex_hull.buffer(.02))):
+            print(f"  ? {sheet.name}: a piece of {f.area:.2f} m2 beside the steps has no number, at ({f.centroid.x:.2f}, {f.centroid.y:.2f})")
+    return T
 
 
 def flight(treads, z0, rise, waist=0.15, base=None):
