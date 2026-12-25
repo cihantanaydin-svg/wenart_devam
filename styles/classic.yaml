@@ -63,6 +63,7 @@ stuff:
   front:   {kind: lacquer, colour: "#dfd9ca", gloss: .4}
   vanity:  {kind: wood, wood: walnut_veneer_02, dye: "#55341f", depth: .9, gloss: .58}
   metal:   {kind: metal, colour: "#b08d55", gloss: .70}
+  gilt:    {kind: metal, colour: "#94805a", gloss: .50, metal: .85}          # old leaf gold of picture frames
   tap:     {kind: metal, colour: "#b08d55", gloss: .78}
   trim:    {kind: lacquer, colour: "#f3eee3", gloss: .42}
   switch:  {kind: metal, colour: "#b08d55", gloss: .6}
@@ -137,7 +138,7 @@ decor:
   curtains: {side: .32, over: .18, sheer: true, stack: .28}
   runner:   {how: tuft, art: B071J4VYW4, wide: .90, long: 2.7}
   books:    ["#5a2f22", "#2f4437", "#7a3329", "#b89a63", "#3a2a20"]
-  pictures: {size: [.66, .54], kinds: ["photo:venice_sunset:60:oil", "photo:evening_meadow:220:oil", "photo:venice_sunset:0:oil", "photo:evening_meadow:140:oil"], frame: metal}
+  pictures: {size: [.66, .54], kinds: ["met:11311", "met:437549", "met:11312", "met:435922", "met:11234", "met:435962"], frame: metal}
   stems:    leaf
   vase:     round
   loose:    0

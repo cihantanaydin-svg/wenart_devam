@@ -18,6 +18,7 @@ def role(part, space, side, rules, kinds, cover={}, zone=None):
     if part.kind == "roof": return "out/fascia" if side == "wall" else "out/eaves" if side == "ceiling" else "out/roof"       # tiles lie on the roof, never round its edge
     if part.kind == "door" and any(q in part.full.lower() for q in ("balcony", "terrace", "sliding", "glass door")): return "out/frame"          # a glazed door is of one family with the windows beside it
     if part.kind == "door" and space.startswith("in"): return "in/door"
+    if part.kind == "glass" and any(q in part.full.lower() for q in ("railing", "guard", "screen")): return "out/guard glass"
     if part.kind in FITTINGS + ("glass", "water", "paving", "ground", "roof", "paint", "garden"): return "out/" + OUT[part.kind]
     if space == "out" and part.kind == "slab": return {"ceiling": "out/eaves", "floor": "out/terrace"}.get(side, "out/wall")          # the edge of a slab lies in the face of the wall
     if space == "out": return "out/" + ("roof" if part.kind == "roof" and side == "slope" else OUT.get(part.kind, "wall"))
@@ -28,6 +29,7 @@ def finish(style, r, texts=()):
     """the style's entry for a tag: the room's own, else the one for all rooms"""
     if r == "out/unseen": return dict(kind="unseen")            # sides and underside of water lie on the pool shell: only its top is a surface
     F = style["finishes"]; a, b = r.split("/", 1); S = style.get("stuff", {})
+    if r == "out/guard glass": return dict(finish(style, "out/glass"), still=True)          # the view through a window is held down once, not again by the railing behind it
     if r == "out/pipe" and r not in F:                          # rain pipes are painted like the wall they run on
         w = finish(style, "out/wall"); return dict(kind="lacquer", colour=w.get("colour") or w.get("to") or w.get("dye") or "#d8d4cb", gloss=.35)
     if r == "out/fitting" and r not in F: return S.get("doorset", S.get("handle", S.get("metal", dict(kind="metal", colour="#4a4d4f", gloss=.6))))

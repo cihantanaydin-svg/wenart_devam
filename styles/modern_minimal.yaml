@@ -75,7 +75,7 @@ stuff:
   linen:   {kind: cloth, tex: rough_linen, dye: "#d3d2cf", relief: 1.0, crease: .25}
   wool:    {kind: cloth, tex: poly_wool_herringbone, dye: "#5b5753", relief: 1.0}
   knit:    {kind: cloth, tex: cotton_jersey, dye: "#dddcd9", relief: .9}
-  accent:  {kind: cloth, tex: scuba_suede, dye: "#2c2d2f", relief: .8}
+  accent:  {kind: cloth, tex: poly_wool_herringbone, dye: "#2c2d2f", relief: 1.1}
   sheet:   {kind: cloth, tex: cotton_jersey, dye: "#f2f2f1", relief: .4, crease: .4}
   duvet:   {kind: cloth, tex: stretch_poplin, dye: "#ecebe9", relief: .5, crease: .5}
   bedcloth: {kind: cloth, tex: rough_linen, dye: "#8d8985", relief: 1.0}

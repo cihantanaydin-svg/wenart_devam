@@ -263,10 +263,19 @@ def _word(t, had={}):
 
 def picture(g, w, h, s, art="shapes", seed=0, frame="wood", mat_=.07, depth=.028):
     """a framed print on the wall: frame, passe-partout, paper, glass. Back at y = 0"""
+    if art.startswith("met:"): return painting(g, w, h, s, art, seed, frame)
     f = .018; fr = s[frame]
     for a, b in (((-w / 2, -depth, 0), (-w / 2 + f, 0, h)), ((w / 2 - f, -depth, 0), (w / 2, 0, h)), ((-w / 2 + f, -depth, 0), (w / 2 - f, 0, f)), ((-w / 2 + f, -depth, h - f), (w / 2 - f, 0, h))): g.block(a, b, fr, .0015)
     m = max(w, h) * mat_; W, H = w - 2 * f, h - 2 * f; g.block((-W / 2, -.012, f), (W / 2, -.010, h - f), dict(kind="lacquer", colour="#f7f5ef", gloss=.08), 0); p = _art(art, W - 2 * m, H - 2 * m, seed, s.get("art", ["#c9b79c", "#8a9489", "#3b3d3c", "#d9cfbf"])); a, b = (W - 2 * m) / 2, (H - 2 * m) / 2; c = h / 2
     g.add([(-a, -.0126, c - b), (a, -.0126, c - b), (a, -.0126, c + b), (-a, -.0126, c + b)], [(0, 1, 2, 3)], dict(kind="print", file=p), smooth=0, uv=[(0, 0), (1, 0), (1, 1), (0, 1)]); g.add([(-W / 2, -.02, f), (W / 2, -.02, f), (W / 2, -.02, h - f), (-W / 2, -.02, h - f)], [(0, 1, 2, 3)], dict(kind="glass", still=True, mirror=.035), smooth=0)
+
+
+def painting(g, w, h, s, art, seed=0, frame="metal"):
+    """an oil painting: a wide frame with a hollow and a raised rim, mitred corners, no glass, no passe-partout"""
+    f = min(.072, .11 * min(w, h)); m = s.get("gilt", s[frame]); P = [(0, .0), (0, .030), (.10, .036), (.24, .036), (.34, .029), (.62, .017), (.80, .020), (.90, .024), (1.0, .018), (1.0, .004)]; V, F = [], []
+    for t, d in P: x, z0, z1 = w / 2 - t * f, t * f, h - t * f; V += [(-x, -d, z0), (x, -d, z0), (x, -d, z1), (-x, -d, z1)]
+    for k in range(len(P) - 1): F += [(4 * k + i, 4 * k + (i + 1) % 4, 4 * k + 4 + (i + 1) % 4, 4 * k + 4 + i) for i in range(4)]
+    g.add(V, F, m, smooth=28); a, z0, z1 = w / 2 - f, f, h - f; p = _art(art, 2 * a, z1 - z0, seed, ["#ffffff"]); g.add([(-a, -.010, z0), (a, -.010, z0), (a, -.010, z1), (-a, -.010, z1)], [(0, 1, 2, 3)], dict(kind="print", file=p, gloss=.42), smooth=0, uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
 
 
 def _art(kind, w, h, seed, tones):
@@ -296,6 +305,8 @@ def _art(kind, w, h, seed, tones):
         im = Image.fromarray(a.astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.2)); d = ImageDraw.Draw(im); d.rectangle((w_ * .78, h_ * .86, w_ * .82, h_ * .86 + w_ * .04), fill="#a5442f")
     elif kind == "block":                                      # large quiet fields that touch each other
         x, y = w_ * r.uniform(.35, .62), h_ * r.uniform(.38, .6); d.rectangle((0, 0, w_, h_), fill=tones[0]); d.rectangle((x, 0, w_, y), fill=tones[1 % len(tones)]); d.rectangle((0, y, x * .72, h_), fill=tones[2 % len(tones)]); d.ellipse((x - w_ * .2, y - w_ * .2, x + w_ * .2, y + w_ * .2), fill=tones[3 % len(tones)]); im = im.filter(ImageFilter.GaussianBlur(1.5))
+    elif kind.startswith("met:"):                              # a painting of the open museum collection, cut to the frame round its middle
+        Image.MAX_IMAGE_PIXELS = None; q = Image.open(A.met(kind[4:])).convert("RGB"); a, b = q.size; q = q.crop((round(a * .03), round(b * .03), round(a * .97), round(b * .97))); a, b = q.size; c = min(a / w, b / h); W = 1400; H = round(W * h / w); im = q.crop((round((a - c * w) / 2), round((b - c * h) / 2), round((a + c * w) / 2), round((b + c * h) / 2)))
     elif ":" in kind:                                          # photo:<sky of the library>:<degrees>:<bw | colour | oil>: a real view, as a photograph or painted
         import cv2
         _, id, yaw, how = kind.split(":"); q = cv2.imread(A.haven(id, "4k"), cv2.IMREAD_UNCHANGED)[..., :3].astype(np.float32); hh, ww = q.shape[:2]; f = .5 * W / math.tan(math.radians(29)); X_, Y_ = np.meshgrid(np.arange(W) - W / 2 + .5, np.arange(H) - H * .46); lon = np.arctan2(X_, f) + math.radians(float(yaw)); lat = np.arctan2(-Y_, np.hypot(X_, f)); q = cv2.remap(q, ((lon / (2 * math.pi) + .5) % 1 * ww).astype(np.float32), ((.5 - lat / math.pi) * hh).astype(np.float32), cv2.INTER_CUBIC); q = np.maximum(q, 0); l = q @ np.array([.0722, .7152, .2126], np.float32); q = q * (.30 / max(float(np.median(l)), 1e-4)); q = np.clip(q * (1 + q / 9) / (1 + q), 0, 1) ** (1 / 2.2) * 255; q = q.astype(np.uint8)
@@ -381,9 +392,9 @@ T_BLACK = dict(kind="lacquer", colour="#0a0a0a", gloss=.8)
 
 
 # ------------------------------------------------------------------ lamps
-def bulb(g, at, watt=9, kelvin=2900, r=.03, on=True):
-    """a frosted bulb and its real light: 9 W LED = 800 lm"""
-    g.lathe([(.012, -.055), (.014, -.045), (r, -.012), (r, .006), (r * .7, r * .8), (0.0005, r * 1.05)], dict(kind="glow", kelvin=kelvin, strength=1.2), at=at, tag="bulb").visible_shadow = False
+def bulb(g, at, watt=9, kelvin=2900, r=.03, on=True, up=False):
+    """a frosted bulb and its real light: 9 W LED = 800 lm. It hangs from its socket; up: it stands on it (a table lamp)"""
+    P = [(.012, -.055), (.014, -.045), (r, -.012), (r, .006), (r * .7, r * .8), (0.0005, r * 1.05)]; g.lathe(P if up else [(a, -b) for a, b in P[::-1]], dict(kind="glow", kelvin=kelvin, strength=1.2), at=at, tag="bulb").visible_shadow = False
     l = bpy.data.lights.new(g.name + " light", "POINT"); l.energy = watt * LUX; l.shadow_soft_size = r; l.use_temperature = True; l.temperature = kelvin; o = bpy.data.objects.new(l.name, l); g.col.objects.link(o); o.location = at; o["lamp"] = watt; g.obs.append(o)
 
 
@@ -478,7 +489,7 @@ def fruit(n, k): p = n.node("ShaderNodeTexCoord", 3); n.end(Base_Color=n.mix(n.n
 def wax(n, k): n.end(Base_Color=k.get("colour", "#f1ead9"), Roughness=.45, Subsurface_Weight=.5, Subsurface_Scale=.005, Subsurface_Radius=(1.0, .75, .5))          # red must not run much further than green, or a thin bar of soap turns green
 
 
-def print_(n, k): u = n.node("ShaderNodeUVMap", at=dict(uv_map="m")); n.end(Base_Color=n.image(k["file"], u), Roughness=.8, Specular_IOR_Level=.2)
+def print_(n, k): u = n.node("ShaderNodeUVMap", at=dict(uv_map="m")); n.end(Base_Color=n.image(k["file"], u), Roughness=1 - k.get("gloss", .2), Specular_IOR_Level=.2 + .3 * (k.get("gloss", .2) > .3))
 
 
 def cane(n, k):

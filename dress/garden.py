@@ -1,4 +1,4 @@
-"""What stands around the building, the same in every style: lawn, trees where the site plan draws them, hedges, beds, road, neighbours, the far edge of the land. Nothing here is part of the building."""
+"""What stands around the building, the same in every style: lawn, trees where the site plan draws them, hedges, beds, road, neighbours, street lamps, the far edge of the land. Nothing here is part of the building."""
 from __future__ import annotations
 import math, os
 import numpy as np
@@ -24,6 +24,19 @@ def store(name):
     c = bpy.data.collections.get(name)
     if c is None: c = bpy.data.collections.new(name)
     return c
+
+
+SLABS = dict(kind="tiles", size=[.4, .4], stone="concrete_floor_01", to="#b4ada1", much=.50, gloss=.12, joint=.006, grout="#79746a", differ=.14, tilt=.006)          # the public footpath: the same plain slabs in every style
+KERBS = dict(kind="tiles", size=[1.0, .5], stone="concrete_floor_01", to="#c3bfb6", much=.45, gloss=.15, joint=.008, grout="#7d786f", differ=.10)          # and the stones at its edge
+
+
+def public(*names, spec=SLABS):
+    """what the town has laid is no matter of the style: parts of the clay (patterns of their names) that carry the slabs of the public footpath"""
+    import fnmatch
+    m = stuff.make(spec); O = [o for o in collection("building").objects if o.type == "MESH" and any(fnmatch.fnmatch(o.get("full", ""), n) for n in names)]
+    for o in O:
+        for k in range(len(o.data.materials)): o.data.materials[k] = m
+    return O
 
 
 PAINT = dict(white="#d9d9d4", silver="#8f9496", graphite="#2b2e31", navy="#141f2e", sand="#8d8272")
@@ -241,6 +254,15 @@ def plant(id, res="2k", part=None, most=None):
     c["size"] = [float(v) for v in hi - lo]; return c, list(c["size"])
 
 
+def foot(c):
+    """where the trunk of a plant stands, seen from the origin of its collection"""
+    if "foot" not in c:
+        P = []
+        for o in c.objects: n = len(o.data.vertices); v = np.empty(n * 3); o.data.vertices.foreach_get("co", v); M = np.array(o.matrix_world); P.append(v.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3])
+        P = np.vstack(P); lo = P[:, 2].min(); q = P[P[:, 2] < lo + .035 * np.ptp(P[:, 2])]; c["foot"] = [float(x) for x in np.median(q[:, :2], 0)]
+    return np.array(list(c["foot"]))
+
+
 def _green(m, hue=.5):
     """leaves let light through; bark is no metal. hue: some library leaves are bluer than any in a garden (.5 = as they are)"""
     if m is None or m.get("green"): return
@@ -363,12 +385,41 @@ def louvre(n, k):
     v = n.uv()[1]; f = n.frac(n.div(v, .052)); p = n.node("ShaderNodeTexCoord", 3); q = n.node("ShaderNodeRGB"); q.default_value = stuff.rgb(k["colour"]); n.end(Base_Color=n.tone(q, 1.0, n.mul(n.add(.45, n.mul(n.step(f, .0, .30), .55)), n.add(.88, n.mul(n.noise(p, 6.0, 3.0), .24)))), Roughness=.55, Specular_IOR_Level=.4, Normal=n.bump(n.mul(f, .024), 1.0, 1.0))
 
 
-stuff.KINDS.update(pane=pane, louvre=louvre)
+def pantiles(E, wall=1.0, wide=.23, long=.36):
+    """clay tiles on one side of a roof, each a real piece: E: its corners, the eaves first (left, right), then the ridge -> triangles, for each one the two numbers of its tile"""
+    E = np.asarray(E, float); u = E[1] - E[0]; L = np.linalg.norm(u); u /= L; n = np.cross(u, E[-1] - E[0]); n /= np.linalg.norm(n); s = np.cross(n, u); P = np.c_[(E - E[0]) @ u, (E - E[0]) @ s]; top = P[:, 1].max(); a, b = P[-1], P[2]; rng = np.random.default_rng(int(L * 100)); X, Y = [], []
+    for y in np.arange(-.05, top, long):
+        f = np.clip((y + long * .5) / top, 0, 1); x0, x1 = P[0, 0] + (a[0] - P[0, 0]) * f, P[1, 0] + (b[0] - P[1, 0]) * f; x = np.arange(P[0, 0] + wide / 2, P[1, 0], wide); x = x[(x > x0 + .02) & (x < x1 - .02)]; X.append(x); Y.append(np.full(len(x), y))
+    X, Y = np.concatenate(X), np.concatenate(Y); m = len(X)
+    if not m: return np.zeros((0, 3, 3)), np.zeros((0, 2))
+    t = np.linspace(-.5, .5, 6); arch = .062 * np.sqrt(np.clip(1 - (t / .40) ** 2, 0, 1)); g = rng.random((m, 2)); slip = rng.normal(0, .006, m); at = lambda k, y, z: E[0] + (X + t[k] * wide)[:, None] * u + (Y + y + slip)[:, None] * s + z * n; T = []
+    for k in range(5):
+        z0, z1 = arch[k], arch[k + 1]; a, b, c, d, e, f = at(k, 0, z0 + .040), at(k + 1, 0, z1 + .040), at(k + 1, long + .04, z1 + .008), at(k, long + .04, z0 + .008), at(k, .004, .0), at(k + 1, .004, .0); T += [np.stack(q, 1) for q in ((a, b, c), (a, c, d), (e, f, b), (e, b, a))]
+    return np.concatenate(T), np.tile(g, (len(T), 1))
+
+
+def pantile(n, k):
+    """burnt clay: every tile a little lighter, darker, redder; grey where rain and lichen have been"""
+    w = n.uv("piece"); p = n.node("ShaderNodeNewGeometry", 0); a, b = n.noise(p, .9, 4.0, .6), n.noise(p, 14.0, 3.0, .6); q = n.node("ShaderNodeRGB"); q.default_value = stuff.rgb(k["colour"]); c = n.tone(q, n.add(.80, n.mul(w[1], .35)), n.add(.66, n.mul(w[0], .62)), n.add(.488, n.mul(w[1], .018))); c = n.mix(n.mul(n.step(n.add(n.mul(a, .7), n.mul(b, .3)), .48, .68), .55), c, "#6f6a60"); n.end(Base_Color=c, Roughness=.88, Specular_IOR_Level=.25, Normal=n.bump(b, 1.0, .004))
+
+
+def woods(n, k):
+    """the crowns of far woods: every one with a green of its own, paler and bluer the farther they stand"""
+    r = n.node("ShaderNodeObjectInfo", "Random"); g = n.node("ShaderNodeNewGeometry", 0); q = n.node("ShaderNodeVectorMath", None); q.operation = "LENGTH"; n.put(q, 0, g); d = q.outputs["Value"]; a = n.noise(g, .006, 3.0, .6); c = n.mix(n.add(n.mul(r, .5), n.mul(n.step(a, .35, .65), .5)), k.get("dark", "#43523a"), k.get("light", "#6d7a4e")); c = n.tone(c, .9, n.add(.72, n.mul(n.frac(n.mul(r, 7.31)), .5))); n.end(Base_Color=n.mix(n.step(d, 1350.0, 2400.0, .16, .58), c, "#728591"), Roughness=1.0, Specular_IOR_Level=0.0)
+
+
+def housewall(n, k):
+    """the render of a neighbour: an uneven coat, thin runs of rain; no wet foot, for that one is measured from the level 0 of the picture and these houses stand higher or lower"""
+    p = n.node("ShaderNodeTexCoord", 3); a, b, c_ = n.noise(p, .35, 3.0), n.noise(p, 2.2, 4.0), n.noise(p, 160.0, 4.0, .65); u, v = n.uv(); r = n.noise(n.xy(n.mul(u, 9.0), n.mul(v, .35)), 1.0, 3.0, .6); q = n.node("ShaderNodeRGB"); q.default_value = stuff.rgb(k["colour"])
+    n.end(Base_Color=n.tone(q, 1.0, n.sub(n.sub(1.0, n.mul(n.add(n.mul(a, .55), n.mul(b, .45)), .26)), n.mul(n.step(r, .60, .82), .08))), Roughness=.92, Specular_IOR_Level=.25, Normal=n.bump(n.add(n.mul(c_, .0022), n.mul(b, .0008)), 1.0, 1.0))
+
+
+stuff.KINDS.update(pane=pane, louvre=louvre, pantile=pantile, woods=woods, housewall=housewall)
 ROOFS = (("clay_roof_tiles_03", 1.0), ("roof_09", .64), ("clay_roof_tiles_02", 1.5), ("roof_07", 1.55))          # with a factor that makes a tile about 21 cm wide, as on any house
 
 
-def house(at, size, floors=2, turn=0.0, seed=0, wall="#ddd6c9", roof="#8d5a45", lit=.12):
-    """a finished, quiet neighbour: hip roof of clay tiles with ridges, eaves, gutter and downpipes, windows with frames, curtains, sills and louvred shutters, a plinth, a balcony, a chimney; a few windows are lit in the evening"""
+def house(at, size, floors=2, turn=0.0, seed=0, wall="#ddd6c9", roof="#8d5a45", lit=.12, near=True):
+    """a finished, quiet neighbour: hip roof of clay tiles (near: every tile a piece of its own) with ridges, eaves, gutter and downpipes, windows with frames, curtains and sills, a door with a canopy and balconies on its front (local -y) and on some also at one side, a plinth, a chimney; louvred shutters only on some, a few of them closed; a few windows are lit in the evening"""
     g = np.random.default_rng(seed); w, d = size; h = 3.0 * floors + .35; c, s = math.cos(turn), math.sin(turn); z0 = at[2] if len(at) > 2 else 0; T, slot, own, rnd = [], [], {}, {}
     put = lambda p: (at[0] + p[0] * c - p[1] * s, at[1] + p[0] * s + p[1] * c, p[2] + z0)
     def quad(a, b, cc, dd, k): T.extend([(put(a), put(b), put(cc)), (put(a), put(cc), put(dd))]); slot.extend([k, k])
@@ -377,29 +428,34 @@ def house(at, size, floors=2, turn=0.0, seed=0, wall="#ddd6c9", roof="#8d5a45", 
     def tube(a, b, r_, k, m=6):                                 # a round bar between two points: ridge tiles, pipes
         a, b = np.array(a, float), np.array(b, float); d = (b - a) / np.linalg.norm(b - a); u = np.cross(d, (0, 0, 1.0) if abs(d[2]) < .9 else (1.0, 0, 0)); u /= np.linalg.norm(u); w_ = np.cross(d, u); R_ = [r_ * (math.cos(2 * math.pi * i / m) * u + math.sin(2 * math.pi * i / m) * w_) for i in range(m)]; [quad(tuple(a + R_[i]), tuple(a + R_[(i + 1) % m]), tuple(b + R_[(i + 1) % m]), tuple(b + R_[i]), k) for i in range(m)]
     def window(a, b, cc, dd): own[len(T)] = [(0, 0), (1, 0), (1, 1)]; own[len(T) + 1] = [(0, 0), (1, 1), (0, 1)]; rnd[len(T)] = rnd[len(T) + 1] = g.random(2); quad(a, b, cc, dd, 1)
-    shut = g.random() < .6
-    def side(o, u, n, long, main):
+    shut = g.random() < .38; solid = g.random() < .45          # shutters; balconies with a closed parapet, not with bars
+    def side(o, u, n, long, main, front=False):
         o, u, n = map(np.array, (o, u, n)); P = lambda a, z, t=0.0: tuple(np.r_[o + u * a - n * t, z]); m = max(1, int(long / 3.3)); gap = long / m
         def slab(a0, a1, e0, e1, t0, t1, k): A = [P(a0, e0, t0), P(a1, e0, t0), P(a1, e1, t0), P(a0, e1, t0), P(a0, e0, t1), P(a1, e0, t1), P(a1, e1, t1), P(a0, e1, t1)]; [quad(*(A[i] for i in f), k) for f in ((0, 1, 2, 3), (0, 4, 5, 1), (3, 2, 6, 7), (0, 3, 7, 4), (1, 5, 6, 2))]
         for i in range(m):
             a0, a1 = gap * i, gap * (i + 1); q = min(float(g.choice([1.1, 1.4, 1.7])), gap * .5); b0, b1 = (a0 + a1 - q) / 2, (a0 + a1 + q) / 2; z = 0.0; quad(P(a0, 0), P(b0, 0), P(b0, h), P(a0, h), 0); quad(P(b1, 0), P(a1, 0), P(a1, h), P(b1, h), 0)
             for f in range(floors):
-                door = main and (f > 0) and (i % 2 == 0); e0, e1 = 3.0 * f + (.1 if door else .95), 3.0 * f + 2.45; quad(P(b0, z), P(b1, z), P(b1, e0), P(b0, e0), 0); window(P(b0, e0, .16), P(b1, e0, .16), P(b1, e1, .16), P(b0, e1, .16)); [quad(*x, 0) for x in ((P(b0, e0), P(b1, e0), P(b1, e0, .16), P(b0, e0, .16)), (P(b0, e1, .16), P(b1, e1, .16), P(b1, e1), P(b0, e1)), (P(b0, e0), P(b0, e0, .16), P(b0, e1, .16), P(b0, e1)), (P(b1, e0, .16), P(b1, e0), P(b1, e1), P(b1, e1, .16)))]
+                door = main and (f > 0) and (i % 2 == 0); entry = front and f == 0 and i == m // 2; e0, e1 = 3.0 * f + (.1 if door or entry else .95), 3.0 * f + 2.45; quad(P(b0, z), P(b1, z), P(b1, e0), P(b0, e0), 0); window(P(b0, e0, .16), P(b1, e0, .16), P(b1, e1, .16), P(b0, e1, .16)); [quad(*x, 0) for x in ((P(b0, e0), P(b1, e0), P(b1, e0, .16), P(b0, e0, .16)), (P(b0, e1, .16), P(b1, e1, .16), P(b1, e1), P(b0, e1)), (P(b0, e0), P(b0, e0, .16), P(b0, e1, .16), P(b0, e1)), (P(b1, e0, .16), P(b1, e0), P(b1, e1), P(b1, e1, .16)))]
                 [slab(x0, x1, y0, y1, .10, .155, 3) for x0, x1, y0, y1 in ((b0, b0 + .06, e0, e1), (b1 - .06, b1, e0, e1), (b0 + .06, b1 - .06, e0, e0 + .06), (b0 + .06, b1 - .06, e1 - .06, e1), ((b0 + b1) / 2 - .035, (b0 + b1) / 2 + .035, e0 + .06, e1 - .06))]; slab(b0 - .06, b1 + .06, e0 - .05, e0, -.05, .02, 3); z = e1
-                if shut and not door:
+                if entry: slab(b0 + .06, b1 - .06, e0 + .06, e1 - .06, .08, .15, 5); slab(b0 - .45, b1 + .45, 2.62, 2.74, -1.05, .0, 3); slab(b0 - .25, b1 + .25, -.3, .10, -.75, .0, 7)
+                if shut and not door and not entry and g.random() < .93:
+                    if g.random() < .13: slab(b0 + .02, b1 - .02, e0 + .02, e1 - .02, .03, .07, 4); continue          # closed
                     for x in (b0 - q / 2 - .02, b1 + .02): slab(x + .05, x + q / 2 - .05, e0 + .06, e1 - .06, -.036, -.005, 4); [slab(x0, x1, y0, y1, -.050, -.005, 5) for x0, x1, y0, y1 in ((x, x + .055, e0, e1), (x + q / 2 - .055, x + q / 2, e0, e1), (x + .055, x + q / 2 - .055, e0, e0 + .07), (x + .055, x + q / 2 - .055, e1 - .07, e1), (x + .055, x + q / 2 - .055, (e0 + e1) / 2 - .03, (e0 + e1) / 2 + .03))]
-                if door: slab(b0 - .5, b1 + .5, 3.0 * f - .06, 3.0 * f + .10, -1.15, .0, 0); [slab(x, x + .02, 3.0 * f + .1, 3.0 * f + 1.05, -1.12, -1.10, 6) for x in np.arange(b0 - .48, b1 + .49, .12)]; slab(b0 - .5, b1 + .5, 3.0 * f + 1.03, 3.0 * f + 1.07, -1.13, -1.09, 6)
+                if door: slab(b0 - .5, b1 + .5, 3.0 * f - .06, 3.0 * f + .10, -1.25, .0, 0)
+                if door and solid: slab(b0 - .5, b1 + .5, 3.0 * f + .10, 3.0 * f + 1.0, -1.25, -1.13, 0); [slab(x, x + .12, 3.0 * f + .10, 3.0 * f + 1.0, -1.13, .0, 0) for x in (b0 - .5, b1 + .38)]
+                elif door: [slab(x, x + .02, 3.0 * f + .1, 3.0 * f + 1.05, -1.22, -1.20, 6) for x in np.arange(b0 - .48, b1 + .49, .12)]; [slab(x, x + .02, 3.0 * f + .1, 3.0 * f + 1.05, t - .02, t, 6) for x in (b0 - .49, b1 + .47) for t in np.arange(-1.08, 0, .12)]; slab(b0 - .5, b1 + .5, 3.0 * f + 1.03, 3.0 * f + 1.07, -1.23, -1.19, 6); [slab(x, x + .04, 3.0 * f + 1.03, 3.0 * f + 1.07, -1.23, .0, 6) for x in (b0 - .5, b1 + .46)]
             quad(P(b0, z), P(b1, z), P(b1, h), P(b0, h), 0)
         slab(0, long, -2.6, .45, -.02, .0, 7)
-    X, Y = w / 2, d / 2; side((-X, -Y), (1, 0), (0, -1), w, True); side((X, -Y), (0, 1), (1, 0), d, False); side((X, Y), (-1, 0), (0, 1), w, False); side((-X, Y), (0, -1), (-1, 0), d, False); o = .6; A_, B_ = X + o, Y + o; r = min(A_, B_) * .46; k = abs(A_ - B_) + .01; R = [(-k, 0, h + .12 + r), (k, 0, h + .12 + r)] if X > Y else [(0, -k, h + .12 + r), (0, k, h + .12 + r)]; e_ = h + .12; E = [(-A_, -B_, e_), (A_, -B_, e_), (A_, B_, e_), (-A_, B_, e_)]
+    X, Y = w / 2, d / 2; more = int(g.integers(4)); side((-X, -Y), (1, 0), (0, -1), w, True, True); side((X, -Y), (0, 1), (1, 0), d, more == 1); side((X, Y), (-1, 0), (0, 1), w, more == 0); side((-X, Y), (0, -1), (-1, 0), d, more == 2); o = .6; A_, B_ = X + o, Y + o; r = min(A_, B_) * .46; k = abs(A_ - B_) + .01; R = [(-k, 0, h + .12 + r), (k, 0, h + .12 + r)] if X > Y else [(0, -k, h + .12 + r), (0, k, h + .12 + r)]; e_ = h + .12; E = [(-A_, -B_, e_), (A_, -B_, e_), (A_, B_, e_), (-A_, B_, e_)]
     if X > Y: quad(E[0], E[1], R[1], R[0], 2); quad(E[2], E[3], R[0], R[1], 2); T += [(put(E[1]), put(E[2]), put(R[1])), (put(E[3]), put(E[0]), put(R[0]))]
     else: quad(E[1], E[2], R[1], R[0], 2); quad(E[3], E[0], R[0], R[1], 2); T += [(put(E[0]), put(E[1]), put(R[0])), (put(E[2]), put(E[3]), put(R[1]))]
     slot.extend([2, 2]); quad((-A_, -B_, h), (-A_, B_, h), (A_, B_, h), (A_, -B_, h), 3); [quad((a[0], a[1], h), (b[0], b[1], h), b, a, 6) for a, b in zip(E, E[1:] + E[:1])]; cx = X * .3; box_((cx, -.3, h + r * .5), (cx + .6, .3, h + r + .62), 0); box_((cx - .07, -.37, h + r + .62), (cx + .67, .37, h + r + .72), 7); [tube((cx + .16 + .28 * i, 0, h + r + .7), (cx + .16 + .28 * i, 0, h + r + .98), .09, 8) for i in (0, 1)]
-    up_ = lambda p: (p[0], p[1], p[2] + .03); [tube(up_(a), up_(b), .085, 8) for a, b in ((R[0], R[1]), *(((E[0], R[0]), (E[3], R[0]), (E[1], R[1]), (E[2], R[1])) if X > Y else ((E[0], R[0]), (E[1], R[0]), (E[2], R[1]), (E[3], R[1]))))]; [tube((a[0] * 1.008, a[1] * 1.008, e_ - .06), (b[0] * 1.008, b[1] * 1.008, e_ - .06), .065, 6) for a, b in zip(E, E[1:] + E[:1])]
+    up_ = lambda p: (p[0], p[1], p[2] + .05); [tube(up_(a), up_(b), .115, 8) for a, b in ((R[0], R[1]), *(((E[0], R[0]), (E[3], R[0]), (E[1], R[1]), (E[2], R[1])) if X > Y else ((E[0], R[0]), (E[1], R[0]), (E[2], R[1]), (E[3], R[1]))))]; [tube((a[0] * 1.008, a[1] * 1.008, e_ - .06), (b[0] * 1.008, b[1] * 1.008, e_ - .06), .065, 6) for a, b in zip(E, E[1:] + E[:1])]
     for x_, y_ in ((-X - .06, -Y + .25), (X + .06, Y - .25)): tube((x_, y_, .1), (x_, y_, h - .45), .045, 6); tube((x_, y_, h - .45), (x_ + math.copysign(o - .08, x_), y_, h + .04), .045, 6)
-    paint_ = str(g.choice(["#5b6b5c", "#6b5a48", "#50606b"])); T = np.array(T, float); n_ = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); n_ /= np.maximum(np.linalg.norm(n_, axis=1), 1e-9)[:, None]; uv = np.zeros((len(T), 3, 2)); up = np.abs(n_[:, 2]) > .35; a = np.stack([-n_[:, 1], n_[:, 0]], 1); a /= np.maximum(np.linalg.norm(a, axis=1), 1e-9)[:, None]; uv[..., 0] = np.einsum("ijk,ik->ij", T[:, :, :2], a); uv[..., 1] = np.where(up[:, None], np.einsum("ijk,ik->ij", T, np.cross(n_, np.c_[a, np.zeros(len(a))])), T[:, :, 2]); pc = np.zeros((len(T), 2))
+    paint_ = str(g.choice(["#6d6a5c", "#7a6d5c", "#5d6259", "#857c6c", "#54493f", "#736a62"])); S_ = [pantiles([put(p) for p in q]) for q in (((E[0], E[1], R[1], R[0]), (E[2], E[3], R[0], R[1]), (E[1], E[2], R[1], R[1]), (E[3], E[0], R[0], R[0])) if X > Y else ((E[1], E[2], R[1], R[0]), (E[3], E[0], R[0], R[1]), (E[0], E[1], R[0], R[0]), (E[2], E[3], R[1], R[1])))] if near else []; T = np.array(T, float); few = len(T); T = np.vstack([T, *(q[0] for q in S_)]); slot.extend([9] * (len(T) - few)); n_ = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); n_ /= np.maximum(np.linalg.norm(n_, axis=1), 1e-9)[:, None]; uv = np.zeros((len(T), 3, 2)); up = np.abs(n_[:, 2]) > .35; a = np.stack([-n_[:, 1], n_[:, 0]], 1); a /= np.maximum(np.linalg.norm(a, axis=1), 1e-9)[:, None]; uv[..., 0] = np.einsum("ijk,ik->ij", T[:, :, :2], a); uv[..., 1] = np.where(up[:, None], np.einsum("ijk,ik->ij", T, np.cross(n_, np.c_[a, np.zeros(len(a))])), T[:, :, 2]); pc = np.zeros((len(T), 2))
     for i, q in own.items(): uv[i] = q; pc[i] = rnd[i]
-    return mesh_object(f"neighbour {seed}", T, uv, slot, [stuff.make(m) for m in (dict(kind="render", colour=wall, weather=2.2, relief=2.0), dict(kind="pane", lit=lit), dict(kind="photo", tex=ROOFS[seed % len(ROOFS)][0], scale=ROOFS[seed % len(ROOFS)][1], res="1k", to=roof, much=.46, sat=.82, relief=.8, deep=.022), dict(kind="lacquer", colour="#e8e6e0"), dict(kind="louvre", colour=paint_), dict(kind="lacquer", colour=paint_, gloss=.3), dict(kind="lacquer", colour="#3a3c3d", gloss=.4), dict(kind="render", colour="#a59c8e", weather=2.0), dict(kind="lacquer", colour=roof, gloss=.1))], piece=pc, col=collection("land"))
+    if near: pc[few:] = np.vstack([q[1] for q in S_])
+    return mesh_object(f"neighbour {seed}", T, uv, slot, [stuff.make(m) for m in (dict(kind="housewall", colour=wall), dict(kind="pane", lit=lit), dict(kind="photo", tex=ROOFS[seed % len(ROOFS)][0], scale=ROOFS[seed % len(ROOFS)][1], res="1k", to=roof, much=.30, val=.80, relief=1.0, deep=.03), dict(kind="lacquer", colour="#e8e6e0"), dict(kind="louvre", colour=paint_), dict(kind="lacquer", colour=paint_, gloss=.3), dict(kind="lacquer", colour="#3a3c3d", gloss=.4), dict(kind="housewall", colour="#a59c8e"), dict(kind="lacquer", colour=roof, gloss=.1), dict(kind="pantile", colour=roof))], piece=pc, col=collection("land"))
 
 
 def _leaves(g, C, N, leaf_, deep, up=.35):
@@ -586,17 +642,18 @@ def ways(W, hole, z):
 ASPHALT = dict(kind="photo", tex="asphalt_04", val=.75)
 
 
-def quarter(plot, taken, seed=1, eye=None, first=24.0, z=0.0, ground=None, floors=(1, 2, 2, 3), streets=None):
+def quarter(plot, taken, seed=1, eye=None, first=24.0, z=0.0, ground=None, floors=(1, 2, 2, 3), streets=None, houses=()):
     """the neighbourhood: hedges and groups of shrubs where the next plots begin, quiet houses with trees between them, then fields with hedgerows and small woods up to the hills. taken: ground that stays free (roads, the plot); eye: ground that must stay free for cameras (an outline);
-    ground: f(x, y) -> level of the land where it is not z; floors: how high the neighbours are; streets: outline of the roads, no shrub stands at their kerb"""
+    ground: f(x, y) -> level of the land where it is not z; floors: how high the neighbours are; streets: outline of the roads, no shrub stands at their kerb; houses: (x, y, wide, deep, floors, direction in degrees of the front, 0 = -y) of some that have to stand at a place"""
     zed = (lambda p: z) if ground is None else lambda p: float(ground(p[0], p[1])); tall = max(floors) > 3
-    taken = taken if eye is None else taken | eye; g = np.random.default_rng(seed); L = collection("land"); used = []; trees = []; front = []; yards = []; W = ("#c9bda8", "#d6cbb8", "#b9a890", "#cdc3b4", "#bfae9a"); R = ("#8d5a45", "#9a6a52", "#7a5a4a", "#6b6460"); n = 0
+    taken = taken if eye is None else taken | eye; g = np.random.default_rng(seed); L = collection("land"); used = []; trees = []; front = []; yards = []; W = ("#cfc6b6", "#dcd6c9", "#bfb09a", "#d3cfc6", "#c4a98c", "#b9bab2", "#d8c3a4"); R = ("#85604f", "#8d6a58", "#745547", "#6a5f57"); n = 0; wayside = Polygon() if streets is None else streets.buffer(3.2, join_style=2)          # between a house and the road lies a pavement and a strip of garden
+    for x, y, w, d, f, t in houses: b = shapely_box((x, y), w + 3, d + 3, math.radians(t)); house((x, y, max(zed(q) for q in b.exterior.coords)), (w, d), f, math.radians(t), seed=n + 50, wall=W[n * 3 % 7], roof=R[n % 4]); used.append(b); n += 1; [front.append((int(g.choice(4)), np.array([x, y]) + np.array([math.cos(q), math.sin(q)]) * (max(w, d) / 2 + g.uniform(3, 6)))) for q in g.uniform(0, 6.28, 5)]
     for ring, gap in ((first + 10, 38.0), (first + 44, 46.0)) if not tall else ((first + 19, 44.0), (first + 56, 48.0), (first + 96, 54.0)):
         line = plot.buffer(ring, join_style=1).exterior; s = g.uniform(0, 8)
         while s < line.length - 12:
             p, q = (np.asarray(line.interpolate(v).coords[0]) for v in (s, s + .5)); a = math.atan2(*(q - p)[::-1]) + g.normal(0, .04); w, d = (g.uniform(10, 14), g.uniform(8.5, 11)) if not tall else (g.uniform(13, 19), g.uniform(11, 13.5)); foot = shapely_box(p, w + 3, d + 3, a)
-            if not foot.intersects(taken) and all(not foot.intersects(u) for u in used):
-                h = max(zed(q) for q in [p, *foot.exterior.coords]); house((*p, h), (w, d), int(g.choice(floors if ring < first + 40 or tall else [2, 3])), a + math.pi, seed=n, wall=W[n % 5], roof=R[n % 4]); used.append(foot); yards.append(shapely_box(p, w + g.uniform(11, 15), d + g.uniform(12, 16), a)); n += 1; v_ = np.asarray(plot.centroid.coords[0]) - p; v_ /= np.linalg.norm(v_)
+            if not foot.intersects(taken) and not foot.intersects(wayside) and all(not foot.intersects(u) for u in used):
+                h = max(zed(q) for q in [p, *foot.exterior.coords]); v_ = np.asarray(plot.centroid.coords[0]) - p; house((*p, h), (w, d), int(g.choice(floors if ring < first + 40 or tall else [2, 3])), a if v_ @ (math.sin(a), -math.cos(a)) > 0 else a + math.pi, seed=n, wall=W[n * 3 % 7], roof=R[n % 4], near=ring < first + 60); used.append(foot); yards.append(shapely_box(p, w + g.uniform(11, 15), d + g.uniform(12, 16), a)); n += 1; v_ = np.asarray(plot.centroid.coords[0]) - p; v_ /= np.linalg.norm(v_)
                 [front.append((int(g.choice(6, p=[w_[4] for w_ in WOOD])), p + v_ * (d / 2 + g.uniform(3.2, 5.5)) + np.array([-v_[1], v_[0]]) * g.uniform(-w * .62, w * .62))) for _ in range(4)]
             s += gap * g.uniform(.85, 1.35)
     free = unary_union(used + [taken]); road = streets if streets is not None else Polygon(); trees += [t for t in front if free.distance(Point(t[1])) > 1.8]
@@ -632,14 +689,14 @@ def quarter(plot, taken, seed=1, eye=None, first=24.0, z=0.0, ground=None, floor
     return used
 
 
-def pavement(plot, road, drives=(), wide=1.5, high=.055, spec=None):
-    """a paved footpath along the plot where a road runs, with a low kerb of stone that cars can cross: one even plane that rises from 1.5 cm at the wall to the kerb, so no steps, ramps or gaps where a gate or a drive comes in"""
+def pavement(plot, road, drives=(), wide=1.5, high=.007, spec=None):
+    """a paved footpath along the plot where a road runs, with a kerb of stone, all let into the street: the ground of the clay is the truth, nothing stands higher than a centimetre over it, no step, no ramp, no gap where a gate or a drive comes in"""
     from .tags import _tri
     from clay.solid import polys
     P_ = lambda d: plot.buffer(d, join_style=2, mitre_limit=2); near = road.buffer(.05); E_ = [np.asarray(plot.simplify(.05).exterior.coords)[k:k + 2] for k in range(len(plot.simplify(.05).exterior.coords) - 1)]
     def turn(p): a, b = min(E_, key=lambda e: LineString(e).distance(Point(p))); d = (b - a) / np.hypot(*(b - a)); return np.array([[d[0], -d[1]], [d[1], d[0]]])          # the joints run with the side of the plot, not with north
-    lift = lambda q: .015 + (high - .015) * min(plot.exterior.distance(Point(q)), wide) / wide; m = [stuff.make(q) for q in (spec or dict(kind="tiles", size=[.4, .4], stone="brushed_concrete_2", to="#a9a59c", much=.55, gloss=.12, joint=.008, grout="#5f5a51", differ=.20, tilt=.006, shift=.5), dict(kind="tiles", size=[1.0, .5], stone="brushed_concrete_2", to="#b7b4ad", much=.62, gloss=.15, joint=.010, grout="#6b665d", differ=.12), dict(kind="tiles", size=[.20, .10], stone="brushed_concrete_2", to="#76726a", much=.6, gloss=.15, joint=.010, grout="#57534b", differ=.30, tilt=.02))]; out = []          # slabs, kerb, and a row of dark setts that parts the footpath from the drives
-    for area, up, k in (((P_(wide) - P_(.20)) & near, 0.0, 0), ((P_(wide + .14) - P_(wide)) & near, .006, 1), ((P_(.20) - plot) & near, .003, 2)):
+    lift = lambda q: high; m = [stuff.make(q) for q in (spec or SLABS, KERBS, dict(kind="tiles", size=[.20, .10], stone="brushed_concrete_2", to="#76726a", much=.6, gloss=.15, joint=.010, grout="#57534b", differ=.30, tilt=.02))]; out = []          # slabs, kerb, and a row of dark setts that parts the footpath from the drives
+    for area, up, k in (((P_(wide) - P_(.20)) & near, 0.0, 0), ((P_(wide + .14) - P_(wide)) & near, .002, 1), ((P_(.20) - plot) & near, .001, 2)):
         T, uv = [], []
         for t in _tri(area): t = t if (t[1] - t[0])[0] * (t[2] - t[0])[1] - (t[1] - t[0])[1] * (t[2] - t[0])[0] > 0 else t[::-1]; T.append(np.c_[t, [lift(q) + up for q in t]]); uv.append(t @ turn(t.mean(0)))
         for q in polys(area):
@@ -670,12 +727,76 @@ def border(area, line, z=0.0, seed=4, wide=.95, spec=None):
     bushes(low, f"border balls {seed}", seed=seed + 30, leaf_size=.55, dense=1.1, loose=.15); bushes(tall, f"border shrubs {seed}", seed=seed + 31, leaf_size=.8, loose=.9, spec=[dict(kind="leaf", **q) for q in MIXED]); return strip
 
 
+def crown(seed):
+    """the top of a tree as one sees it from a kilometre away: a lumpy dome of 1 m radius"""
+    import bmesh
+    b = bmesh.new(); bmesh.ops.create_icosphere(b, subdivisions=3, radius=1.0); g = np.random.default_rng(seed); D = g.normal(0, 1, (14, 3)); D /= np.linalg.norm(D, axis=1)[:, None]; bmesh.ops.delete(b, geom=[v for v in b.verts if v.co.z < -.45], context="VERTS")
+    for v in b.verts: d = np.array(v.co); v.co = d * (.80 + .34 * float(np.max(np.exp(-(1 - D @ d) / .10)))) * (1, 1, 1.15)
+    me = bpy.data.meshes.new(f"crown {seed}"); b.to_mesh(me); b.free(); me.materials.append(stuff.make(dict(kind="woods"))); me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), bool)); return me
+
+
 def hills(r=1500, high=150, seed=3):
-    """low wooded hills far away, blue with distance, a line of treetops against the sky"""
-    g = np.random.default_rng(seed); n = 1500; a = np.linspace(0, 2 * math.pi, n, endpoint=False); ph = g.uniform(0, 6.28, 8); V, F = [], []
-    for j, q in enumerate(np.linspace(1.0, 1.9, 19)):          # close rings, each with treetops of its own: with a few wide ones the slopes show streaks from top to bottom
-        k = np.interp(q, (1.0, 1.16, 1.4, 1.9), (0, .55, 1.0, 1.25)); h = high * k * (.45 + .22 * np.sin(3 * a + ph[0]) + .16 * np.sin(7 * a + ph[1]) + .10 * np.sin(13 * a + ph[2] + j / 6) + .05 * np.sin(29 * a + ph[3])) + (g.uniform(-3, 3, n) + 4 * np.sin(97 * a + ph[4]) * np.sin(61 * a + ph[5])) * k; V += list(np.c_[r * q * np.cos(a), r * q * np.sin(a), np.maximum(h, 14 * k) - 1.5])
-    F = [(j * n + i, j * n + (i + 1) % n, j * n + n + (i + 1) % n, j * n + n + i) for j in range(18) for i in range(n)]; F = [f[::-1] for f in F]; return _raw("hills", V, F, [stuff.make(dict(kind="field", green="#4c5b50", dry="#626b57", dark="#3e4c46"))], smooth=True, col=collection("land"))
+    """low hills far away under woods: every treetop stands there by itself, with clearings between them, paler and bluer with the distance"""
+    g = np.random.default_rng(seed); n = 900; a = np.linspace(0, 2 * math.pi, n, endpoint=False); ph = g.uniform(0, 6.28, 9); Q = np.linspace(1.0, 1.9, 16)
+    up = lambda a, q: high * np.interp(q, (1.0, 1.10, 1.22, 1.40, 1.9), (0, .28, .68, 1.0, 1.2)) * (.45 + .22 * np.sin(3 * a + ph[0]) + .16 * np.sin(7 * a + ph[1]) + .10 * np.sin(13 * a + ph[2] + 5 * q) + .05 * np.sin(29 * a + ph[3] + 9 * q)) - 1.5
+    V = [p for q in Q for p in np.c_[r * q * np.cos(a), r * q * np.sin(a), np.maximum(up(a, q), -1.5)]]; F = [(j * n + n + i, j * n + n + (i + 1) % n, j * n + (i + 1) % n, j * n + i)[::-1] for j in range(len(Q) - 1) for i in range(n)]; o = _raw("hills", V, F, [stuff.make(dict(kind="woods", dark="#66704a", light="#8d8c5e"))], smooth=True, col=collection("land"))
+    m = 120000; b = g.uniform(0, 2 * math.pi, m); q = np.sqrt(g.uniform(1.0, 1.56 ** 2, m)); x, y = r * q * np.cos(b), r * q * np.sin(b); bare = sum(np.sin(x * k * math.cos(t) + y * k * math.sin(t) + ph[j]) for j, (k, t) in enumerate(((.012, .4), (.017, 1.7), (.023, 2.9), (.031, 4.1)))); ok = (bare < 1.15) & (up(b, q) > -1); x, y, b, q = x[ok], y[ok], b[ok], q[ok]; m = len(x)
+    scatter("country crowns", [crown(k) for k in range(5)], np.c_[x, y, np.maximum(up(b, q), -1.5) + 1.5, g.uniform(0, 6.28, m), g.uniform(3.4, 6.6, m), g.normal(0, .06, m), g.integers(0, 5, m)], collection("land")); return o
+
+
+# ------------------------------------------------------------------ life in the streets
+def lamp_post(high=7.0, arm=1.15):
+    """a plain modern street lamp, its arm to +x"""
+    if (m := bpy.data.meshes.get("lamp post")): return m
+    V, F, slot = [], [], []; n = 14
+    def tube(P):
+        """P: rows of point, radius"""
+        k = len(V)
+        for j, (p, r_) in enumerate(P):
+            d = np.subtract(P[min(j + 1, len(P) - 1)][0], P[max(j - 1, 0)][0]).astype(float); d /= np.linalg.norm(d); u = np.cross(d, (0, 1.0, 0)); u /= np.linalg.norm(u); w = np.cross(d, u); V.extend(tuple(np.asarray(p) + r_ * (math.cos(t) * u + math.sin(t) * w)) for t in 2 * np.pi * np.arange(n) / n)
+        for j in range(len(P) - 1): F.extend((k + j * n + i, k + j * n + (i + 1) % n, k + j * n + n + (i + 1) % n, k + j * n + n + i) for i in range(n))
+        slot.extend([0] * (len(P) - 1) * n)
+    def block(lo, hi, s):
+        k = len(V); (a, b, c), (d, e, f) = lo, hi; V.extend([(a, b, c), (d, b, c), (d, e, c), (a, e, c), (a, b, f), (d, b, f), (d, e, f), (a, e, f)]); F.extend(tuple(k + i for i in q) for q in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7))); slot.extend([s] * 6)
+    tube([((0, 0, -.3), .085), ((0, 0, .95), .085), ((0, 0, .97), .072), ((0, 0, high), .042)]); tube([((-.02, 0, high - .06), .030), ((arm, 0, high + .04), .028)]); block((arm - .05, -.13, high + .0), (arm + .55, .13, high + .07), 0); block((arm + .02, -.10, high - .006), (arm + .50, .10, high + .001), 1); block((.066, -.045, .45), (.086, .045, .80), 0)
+    o = _raw("lamp post", V, F, [stuff.make(dict(kind="lacquer", colour="#5d6163", gloss=.4)), stuff.make(dict(kind="lacquer", colour="#dedfda", gloss=.5))], slot=slot, smooth=True); o.data.set_sharp_from_angle(angle=.7); me = o.data; me.name = "lamp post"; bpy.data.objects.remove(o); return me
+
+
+def mass():
+    """the outline of the buildings of the picture on the ground"""
+    from shapely.geometry import MultiPoint
+    bpy.context.view_layer.update(); P = [tuple((o.matrix_world @ mathutils.Vector(q))[:2]) for o in collection("building").objects if o.type == "MESH" and o.get("full") and not o["full"].startswith("site/") for q in o.bound_box]; return MultiPoint(P).convex_hull if P else None
+
+
+def seen_from(v, p):
+    """a place in a view: distance from the camera (m), and how far it lies beside the edge of the picture (radians, below 0 = in the picture)"""
+    e, t = (np.asarray(v[k][:2], float) for k in ("eye", "to")); d = np.asarray(p, float)[:2] - e; a = math.atan2(d[1], d[0]) - math.atan2(*(t - e)[::-1]); return float(np.hypot(*d)), abs((a + math.pi) % (2 * math.pi) - math.pi) - math.atan(18 / v.get("lens", 24))
+
+
+def life(axes, eyes, at, plot, keep=None, seed=11, every=27.0, parked=()):
+    """the same in every style: street lamps along the kerbs, 27 m apart, none before a building of the picture and none close before a camera; and two cars farther off on the streets. axes: [(axis, width)]; keep: ground that stays free (gates, drives, crossings); parked: the cars that stand there already"""
+    g = np.random.default_rng(seed); col = collection("land"); B = mass() or plot; c = np.asarray(plot.centroid.coords[0]); roads = unary_union([a.buffer(w / 2 + .15, cap_style=2, join_style=2) for a, w in axes]); P, C = [], []
+    def before(v, p):
+        """does it stand between the camera and the building?"""
+        e = np.asarray(v["eye"][:2], float); m = np.asarray(B.centroid.coords[0]) - e; w = [(math.atan2(*(np.asarray(q[:2]) - e)[::-1]) - math.atan2(m[1], m[0]) + math.pi) % (2 * math.pi) - math.pi for q in B.exterior.coords]; d = np.asarray(p, float)[:2] - e; a = (math.atan2(d[1], d[0]) - math.atan2(m[1], m[0]) + math.pi) % (2 * math.pi) - math.pi; return min(w) - .035 < a < max(w) + .035 and np.hypot(*d) < np.hypot(*m) + 4
+    for a, w in axes:
+        s0 = a.project(Point(c)); n = lambda s: (lambda p, q: (p, (q - p) / np.hypot(*(q - p))))(*(np.asarray(a.interpolate(v).coords[0][:2]) for v in ((s, s + .5) if s < a.length - .5 else (s - .5, s)))); p, d = n(s0); left = 1 if (c - p) @ (-d[1], d[0]) > 0 else -1
+        for side in (left, -left) if w > 11 else (left,):
+            for s in np.arange(s0 + every * (.5 if side == left else 0) - 6 * every, s0 + 6.4 * every, every):
+                if not 0 < s < a.length: continue
+                p, d = n(s); q = p + side * np.array([-d[1], d[0]]) * (w / 2 + .50); f = [seen_from(v, q) for v in eyes]
+                if roads.contains(Point(q)) or (keep is not None and keep.distance(Point(q)) < .6) or any(e < 9 or e < 13 and o < .05 for e, o in f) or any(before(v, q) for v in eyes) or any(np.hypot(*(q - k[:2])) < 9 for k in P): continue
+                i = -side * np.array([-d[1], d[0]]); P.append((*q, at(*q), math.atan2(i[1], i[0]), 1.0))
+        if w < 6: continue
+        for s in np.arange(max(6, s0 - 120), min(a.length - 6, s0 + 120), 6.5):
+            for way in (1, -1):
+                p, d = n(s); d = d * way; q = p + np.array([d[1], -d[0]]) * min(w / 4, 3.4 if w < 14 else w * .33); f = [seen_from(v, q) for v in eyes]
+                if any(e < 26 or o < .06 and e < 34 for e, o in f) or not any(o < -.05 and 36 < e < 95 and not before(v, q) for v, (e, o) in zip(eyes, f)) or roads.distance(Point(q)) > .1: continue
+                C.append((*q, at(*q), facing(d)))
+    copies(lamp_post(), P, col, "far lamp"); out = []; C = [C[i] for i in g.permutation(len(C))]
+    for q in C:
+        if len(out) < 2 and all(np.hypot(q[0] - k[0], q[1] - k[1]) > 24 for k in [*out, *parked]): out.append((*q, ("compact white", "graphite")[len(out)]))
+    n0 = set(bpy.data.objects); out and cars(out, col, at); [setattr(o, "name", "far " + o.name) for o in bpy.data.objects if o not in n0]; print(f"  street: {len(P)} lamps, {len(out)} cars farther off {[tuple(np.round(q[:2], 1).tolist()) for q in out]}", flush=True)
 
 
 def sight(views):
@@ -718,7 +839,7 @@ def pool_sun():
 # ------------------------------------------------------------------ all of it
 def around(g, views, every=None):
     """everything outside the walls, the same in every style and for every choice of views (every: all cameras of the project, so that a shrub does not move when fewer pictures are made). g (projects/<p>/scene.py: garden()): plot, road (outlines), z (level of the street), lawn, beds (outlines, or pairs (outline, level)), trees, palms, shrubs (x, y, radius [, level]), bed (x, y, radius, height) of the plants in
-    the beds, drives, first (distance of the first neighbours), levels: f(x, y) -> height of the ground where it is not flat, border: a planted strip of this width (m) along the inside of the plot line, cut out of the lawn; border_free: ground where it stops;
+    the beds, drives, first (distance of the first neighbours), levels: f(x, y) -> height of the ground where it is not flat, gates: ground where no street lamp stands (drives, ramps, steps), lamps: [(axis, width)] of the streets with lamps if they are not the `ways`, houses: neighbours at a given place, border: a planted strip of this width (m) along the inside of the plot line, cut out of the lawn; border_free: ground where it stops;
     ways: [(axis, width)] of the streets, carried on to the horizon; streets: their outline near the plot; floors: how high the neighbours are (more than 3 = blocks of flats, farther apart); cars: x, y, direction, paint; loose: the shrubs are not drawn as clipped ones, they grow as they like"""
     r = np.random.default_rng(7); col = collection("garden"); out = [v for v in views if v.get("room") is None]; eyes = [v for v in (every or views) if v.get("room") is None]; at = g.get("levels") or (lambda x, y: g.get("z", 0.0)); z = lambda q, k: q[k] if len(q) > k else at(q[0], q[1]); lawns = g.get("lawn"); lawns = list(lawns) if isinstance(lawns, list) else [(lawns, g.get("z", 0.0))] if lawns is not None else []
     if g.get("border"):
@@ -738,13 +859,18 @@ def around(g, views, every=None):
     if g.get("shrubs") and g.get("loose"): mixed([(q[0], q[1], q[2] * 1.05, min(1.25, q[2] * 1.9), z(q, 3)) for q in g["shrubs"]], "garden shrubs")          # nothing drawn there: as they grow
     elif g.get("shrubs"): bushes([(q[0], q[1], q[2] * 1.02, 1.2, z(q, 3)) for q in g["shrubs"]], "shrubs", seed=3, leaf_size=.95, dense=1.7, loose=.45)
     for i, q in enumerate(g.get("trees", [])):
-        c, s = plant(("island_tree_01", "island_tree_02", "tree_small_02")[i % 3], most=700000); k = 2 * q[2] / max(s[0], s[1]) * 1.12; copies(c, [(q[0], q[1], z(q, 3), r.uniform(0, 6.28), k)], col, f"tree {i}")
+        c, s = plant(("island_tree_01", "island_tree_02", "tree_small_02")[i % 3], most=700000); k = 2 * q[2] / max(s[0], s[1]) * 1.12; a = r.uniform(0, 6.28); f = foot(c) * k; copies(c, [(q[0] - f[0] * math.cos(a) + f[1] * math.sin(a), q[1] - f[0] * math.sin(a) - f[1] * math.cos(a), z(q, 3), a, k)], col, f"tree {i}")          # the foot of the trunk stands on the drawn place, not the middle of a leaning crown
     cars([(q[0], q[1], at(q[0], q[1]), q[2], q[3] if len(q) > 3 else "cover") for q in g.get("cars", [])], col, at if g.get("levels") else None)          # x, y, direction, paint
     for i, q in enumerate(g.get("palms", [])): copies(palm(i % 3), [(q[0], q[1], z(q, 3), r.uniform(0, 6.28), r.uniform(.94, 1.08))], col, f"palm {i}")
     plot, road = g["plot"], g.get("road"); h = g.get("z", 0.0)
     if road is not None and g.get("pavement", True): pavement(plot, road, g.get("drives", []))
     first = g.get("first", 14); near = first + 58 + (52 if max(g.get("floors", (3,))) > 3 else 0); rows, woods = country(plot, near); hole = g.get("hole") or plot.buffer(13.9, join_style=2, mitre_limit=2); W = ways(g["ways"], hole, h) if g.get("ways") else None; road = road if W is None else W if road is None else road | W; ground = None if not g.get("levels") else lambda x, y: at(x, y) if g.get("hole") is not None and g["hole"].contains(Point(x, y)) else h
-    ground_plane(h - .02, hole=hole); quarter(plot, unary_union([plot.buffer(2.2)] + ([road] if road is not None else [])), eye=sight(eyes), first=first, z=h, ground=ground, floors=g.get("floors", (1, 2, 2, 3)), streets=g.get("streets") if W is None else W if g.get("streets") is None else W | g["streets"]); countryside(plot, near, rows, woods, W, lambda p: h); air(plot.centroid.coords[0], h)
+    ground_plane(h - .02, hole=hole); quarter(plot, unary_union([plot.buffer(2.2)] + ([road] if road is not None else [])), eye=sight(eyes), first=first, z=h, ground=ground, floors=g.get("floors", (1, 2, 2, 3)), streets=g.get("streets") if W is None else W if g.get("streets") is None else W | g["streets"], houses=g.get("houses", ())); countryside(plot, near, rows, woods, W, lambda p: h); air(plot.centroid.coords[0], h)
     for o in list(col.objects):
         if o.name.startswith("lawn") and "scatter" in o.modifiers: off_walls(o); lay(o)
+    axes = g.get("lamps", g.get("ways")); axes and life(axes, eyes, at, plot, g.get("gates"), parked=g.get("cars", ()))
+    for o in collection("land").objects:                        # a house behind the camera is not in the picture: its shadow would lie there as a dark field with sharp corners that nobody can explain
+        if o.name.startswith("neighbour") and eyes and not any(seen_from(v, (o.matrix_world @ mathutils.Vector(q))[:2])[1] < .05 for v in eyes for q in o.bound_box): o.visible_shadow = False
+    from . import slope
+    if slope.Slope.last: slope.covered(slope.D.kept(slope.Slope.last + "/model.pkl"))
     pool_sun()

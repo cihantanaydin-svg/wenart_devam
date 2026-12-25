@@ -76,6 +76,13 @@ def haven(id, res="2k"):
     return out
 
 
+def met(id):
+    """an old painting of The Metropolitan Museum of Art, from its open collection of works without copyright"""
+    p = f"{STORE}/met/{id}.jpg"
+    if not os.path.exists(p): os.makedirs(os.path.dirname(p), exist_ok=True); get(f"https://storage.googleapis.com/gcs-public-data--met/{id}/0.jpg", p)
+    note(f"met:{id}", f"https://www.metmuseum.org/art/collection/search/{id}", "The Metropolitan Museum of Art, Open Access", "CC0"); return p
+
+
 def abo(id):
     """one product of Amazon Berkeley Objects as .glb"""
     p = f"{STORE}/abo/{id}_2k.glb"

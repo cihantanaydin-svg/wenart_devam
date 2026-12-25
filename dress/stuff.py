@@ -253,7 +253,7 @@ def wood(n, k):
 
 def cloth(n, k):
     """woven fabric: colour and weave from the photo, soft light at the edges in the colour of its fibres. matt: least roughness, wool and linen never shine like leather"""
-    k = dict(dict(sheen=.35, relief=.9, shine=.2, matt=0 if any(q in k["tex"] for q in ("satin", "leather", "velvet", "suede")) else .85), **k); photo(n, k)
+    k = dict(dict(sheen=.16, relief=.9, shine=.2, matt=0 if any(q in k["tex"] for q in ("satin", "leather", "velvet", "suede")) else .85), **k); photo(n, k)
 
 
 def lacquer(n, k):
