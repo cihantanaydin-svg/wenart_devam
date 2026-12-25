@@ -47,7 +47,7 @@ def meter(sc, q, out):
     at = lambda w, end=(): next(v for n, v in C.items() if any(x in n for x in w) and (not end or n.endswith(end))); px = np.stack([at(("Combined",), "." + c) for c in "RGB"], -1); idx = at(("IndexMA", "Material Index", "MaterialIndex"))
     alb = np.stack([at(("Denoising Albedo",), "." + c) for c in "RGB"], -1); f = np.isin(np.round(idx), list(spec)) & (np.abs(idx - np.round(idx)) < .01) & (alb.min(-1) > .03); E = [np.c_[px[f] / alb[f], alb[f].mean(-1)]]          # light = what the wall shows / the colour of the wall
     if sum(map(len, E)) < 400: print("@ meter: no wall to measure", flush=True); return None
-    E = np.vstack(E); l = E[:, :3] @ [.2126, .7152, .0722]; inside = q.get("inside"); cut = np.percentile(l, (15, 85) if inside else (55, 95)); f = (l >= cut[0]) & (l <= cut[1]); c = np.median(E[f, :3], 0); lum = float(np.median(l[f])); dark = float(np.median(E[:, 3])); want = (.66 if inside else 1.75) / .8 * min(1, dark / .8) ** (.62 if inside else .55); ev = math.log2(want / lum); ev = min(ev, 1.6 + .3 * (ev - 1.6)) if not inside else ev; ev += q.get("bright", 0)          # a court in the shade stays a little darker than one in the sun
+    E = np.vstack(E); l = E[:, :3] @ [.2126, .7152, .0722]; inside = q.get("inside"); cut = np.percentile(l, (15, 85) if inside else (55, 95)); f = (l >= cut[0]) & (l <= cut[1]); c = np.median(E[f, :3], 0); lum = float(np.median(l[f])); dark = float(np.median(E[:, 3])); want = (.66 if inside else 1.53) / .8 * min(1, dark / .8) ** (.62 if inside else .55); ev = math.log2(want / lum); ev = min(ev, 1.6 + .3 * (ev - 1.6)) if not inside else ev; ev += q.get("bright", 0)          # a court in the shade stays a little darker than one in the sun
     white = (c / c.max()) ** (.70 if inside else .45) * (np.array([.975, 1, 1.045]) if inside else 1); nd = q.get("nd", 1.0); n_ = 0
     if inside and not q.get("held"):                           # a second look with the windows at half: what became darker is the view through them, and by how much tells how many faces of glass are in the way
         C = snap(.5, 32); lum_ = lambda a: a @ [.2126, .7152, .0722]; a, b = lum_(px), lum_(np.stack([at(("Combined",), "." + c) for c in "RGB"], -1)); m = b < .6 * a; n_ = int(m.sum())
@@ -62,12 +62,15 @@ for name in views:
         if w: o.hide_render = v not in w.split(",")
     for o in bpy.data.objects:
         if o.type == "LIGHT" and "lamp" in o: o.data.energy = o["watt"] * q.get("dim", 1.0) if q["lamps"] and not (o.get("out") and q.get("meter", True)) else 0          # lamps outside are dark by day
-        elif o.type == "LIGHT" and "full" in o: o.data.energy = o["full"] * q.get("sun", 1.0)
+        if o.type == "LIGHT" and "lamp" in o:                    # by day a photographer takes the orange out of the lamps
+            if "kelvin" not in o.data: o.data["kelvin"] = o.data.temperature
+            o.data.temperature = o.data["kelvin"] + (1100 if q.get("meter", True) else 0)
+        if o.type == "LIGHT" and "full" in o: o.data.energy = o["full"] * q.get("sun", 1.0)
     for m in bpy.data.materials:
         if m.node_tree and "view" in m.node_tree.nodes: m.node_tree.nodes["view"].outputs[0].default_value = q.get("nd", 1.0)
         if m.get("glow") is not None:
             for n in m.node_tree.nodes:
-                if n.type == "EMISSION": n.inputs["Strength"].default_value = m["glow"] * q.get("dim", 1.0) if q["lamps"] and not (m.get("out") and q.get("meter", True)) else 0.0
+                if n.type == "EMISSION": n.inputs["Strength"].default_value = m["glow"] * min(q.get("dim", 1.0), 1.0) if q["lamps"] and not (m.get("out") and q.get("meter", True)) else 0.0
     sc.render.image_settings.file_format = "PNG"; sc.render.resolution_x = width; sc.render.resolution_y = round(width * q["ratio"]); sc.render.resolution_percentage = 100; sc.cycles.samples = int(samples * q.get("more", 1)); sc.cycles.device = "GPU" if gpu else "CPU"; sc.cycles.denoising_use_gpu = bool(gpu); sc.cycles.use_denoising = True; vs = sc.view_settings; vs.exposure = q["ev"]; vs.look = q["look"]; vs.use_white_balance = bool(q["white"])
     if q["white"]: vs.white_balance_temperature = q["white"]
     if how != "clay" and q.get("meter", True):

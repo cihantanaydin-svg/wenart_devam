@@ -29,9 +29,9 @@ def model(g, id, w=None, d=None, h=None, turn=0.0, dyes=None, at=(0, 0, 0), res=
     for o in keep: m = M @ o.matrix_world; o.parent = None; o.matrix_world = m; [z.objects.unlink(o) for z in list(o.users_collection)]; g.col.objects.link(o); o.name = f"{g.name} {id}"
     for o in new:
         if o not in keep: bpy.data.objects.remove(o)
-    if dyes:
+    if keep:                                                     # how high each point lies: dyes and lamp shades ask for it
         for o in keep: v = np.empty(len(o.data.vertices) * 3, np.float32); o.data.vertices.foreach_get("co", v); m = np.array(o.matrix_world); z = (v.reshape(-1, 3) @ m[:3, :3].T + m[:3, 3])[:, 2] - at[2]; a = o.data.attributes.get("up") or o.data.attributes.new("up", "FLOAT", "POINT"); a.data.foreach_set("value", z.astype(np.float32))
-        dye(keep, dyes)
+        if dyes: dye(keep, dyes)
     for o in keep:
         for m in o.data.materials:
             b = next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None) if m and m.node_tree else None
@@ -267,14 +267,14 @@ def picture(g, w, h, s, art="shapes", seed=0, frame="wood", mat_=.07, depth=.028
 def _art(kind, w, h, seed, tones):
     """prints of our own: quiet shapes, brush lines, a horizon, a study of leaves. Drawn here, so nobody else holds rights"""
     from PIL import Image, ImageDraw, ImageFilter
-    path = f"{A.STORE}/art/{kind.replace(':', '_')}_{0 if ':' in kind else seed}_{round(w * 100)}x{round(h * 100)}_{abs(sum(ord(c) * (i + 1) for i, c in enumerate(''.join(tones)))) % 99991}.png"
+    path = f"{A.STORE}/art/{'line2' if kind == 'line' else kind.replace(':', '_')}_{0 if ':' in kind else seed}_{round(w * 100)}x{round(h * 100)}_{abs(sum(ord(c) * (i + 1) for i, c in enumerate(''.join(tones)))) % 99991}.png"
     if os.path.exists(path): return path
     r = np.random.default_rng(seed + 11); W = 900; H = int(W * h / w); k = 2; im = Image.new("RGB", (W * k, H * k), "#f3efe6"); d = ImageDraw.Draw(im); w_, h_ = W * k, H * k; blob = lambda cx, cy, rx, ry, p=3: [(cx + rx * math.copysign(abs(math.cos(t)) ** (2 / p), math.cos(t)) * (1 + .05 * math.sin(3 * t + seed)), cy + ry * math.copysign(abs(math.sin(t)) ** (2 / p), math.sin(t)) * (1 + .05 * math.cos(2 * t + seed))) for t in np.linspace(0, 6.283, 240)]
     if kind == "shapes":
         for i in range(4): d.polygon(blob(w_ * r.uniform(.3, .7), h_ * (.2 + .2 * i + r.uniform(-.04, .04)), w_ * r.uniform(.14, .30), h_ * r.uniform(.07, .16), r.uniform(1.8, 3.2)), fill=tones[i % len(tones)])
     elif kind == "line":
         for i in range(3):
-            t = np.linspace(0, 1, 400); a = r.uniform(0, 6.28, 4); x = w_ * (.5 + .30 * np.sin(2.2 * math.pi * t + a[0]) * np.cos(math.pi * t * r.uniform(.6, 1.6) + a[1])); y = h_ * (.12 + .76 * t) + h_ * .05 * np.sin(7 * t + a[2]); d.line(list(zip(x, y)), fill=tones[-1] if i else tones[0], width=int(w_ * (.006 if i else .05)), joint="curve")
+            t = np.linspace(0, 1, 400); a = r.uniform(0, 6.28, 4); x = w_ * (.5 + .30 * np.sin(2.2 * math.pi * t + a[0]) * np.cos(math.pi * t * r.uniform(.6, 1.6) + a[1])); y = h_ * (.12 + .76 * t) + h_ * .05 * np.sin(7 * t + a[2]); x, y = (np.interp(np.linspace(0, 1, 4000), t, q) for q in (x, y)); e = w_ * (.003 if i else .025); [d.ellipse((a_ - e, b_ - e, a_ + e, b_ + e), fill=tones[-1] if i else tones[0]) for a_, b_ in zip(x, y)]          # drawn with a round pen: a wide line of short pieces gets cracks in its curves
     elif kind == "horizon":
         a = np.linspace(0, 1, h_)[:, None]; n = np.cumsum(r.normal(0, 1, (6, w_)), axis=1); c = np.zeros((h_, w_, 3)); base = [np.array(stuff_rgb(t)) for t in tones]; c[:] = base[-1] * .15 + np.array([240, 235, 225]) * .85
         for i, y in enumerate((.42, .55, .66, .80)): e = y + .05 * n[i] / max(np.abs(n[i]).max(), 1); m = np.clip((a - e[None]) * h_ / 60, 0, 1)[..., None]; c = c * (1 - m * .8) + base[i % len(base)] * m * .8
@@ -330,7 +330,7 @@ def stems(g, at, h=.55, n=9, seed=0, kind="branch", tone="#7d6b52"):
             for _ in range(130): q = r.uniform(.62, 1.0); c = pos(q); d = r.normal(0, .55, 3) + (pos(1) - pos(.7)) / max(np.linalg.norm(pos(1) - pos(.7)), 1e-6) * 1.6; L_.append((*c, *d, r.uniform(.020, .042) * (1.25 - q * .6), .0011))
         else:
             for _ in range(9): q = r.uniform(.3, .98); L_.append((*pos(q), *r.normal(0, 1, 3), r.uniform(.006, .012), .0032))
-    col = dict(leaf=("#66786a", "#97a89a"), olive=("#4f6142", "#8b9a77"), grass=("#b9a27a", "#e2d4b8"), branch=("#8a7a5c", "#b7a88a"))[kind]; leaves(g, L_, stuff.make(dict(kind="leaf", foot=col[0], tip=col[1], dry=.1, patch=.25)), seed)
+    col = dict(leaf=("#56644a", "#8a9877"), olive=("#4f6142", "#8b9a77"), grass=("#b9a27a", "#e2d4b8"), branch=("#8a7a5c", "#b7a88a"))[kind]; leaves(g, L_, stuff.make(dict(kind="leaf", foot=col[0], tip=col[1], dry=.1, patch=.25)), seed)
 
 
 def bowl(g, at, r=.14, h=.07, mat=None, t=.006): p = [(r * math.sqrt(1 - (1 - q) ** 2) * .97 + .012, h * q) for q in np.linspace(.0, 1, 16)]; g.lathe([(.03, 0)] + p + [(a - t, b) for a, b in p[::-1]] + [(.0005, t * 1.3)], mat, at=at)
@@ -380,6 +380,15 @@ def bulb(g, at, watt=9, kelvin=2900, r=.03, on=True):
     """a frosted bulb and its real light: 9 W LED = 800 lm"""
     g.lathe([(.012, -.055), (.014, -.045), (r, -.012), (r, .006), (r * .7, r * .8), (0.0005, r * 1.05)], dict(kind="glow", kelvin=kelvin, strength=1.2), at=at, tag="bulb").visible_shadow = False
     l = bpy.data.lights.new(g.name + " light", "POINT"); l.energy = watt * LUX; l.shadow_soft_size = r; l.use_temperature = True; l.temperature = kelvin; o = bpy.data.objects.new(l.name, l); g.col.objects.link(o); o.location = at; o["lamp"] = watt; g.obs.append(o)
+
+
+def shade(obs, low, watt, area, kelvin=2900):
+    """the fabric shade of a library lamp glows with the light inside it: everything above `low` metres"""
+    for m in {m for o in obs if o.type == "MESH" for m in o.data.materials if m and m.node_tree and "glow" not in m}:
+        t = m.node_tree; out = next(n for n in t.nodes if n.type == "OUTPUT_MATERIAL"); b = next((n for n in t.nodes if n.type == "BSDF_PRINCIPLED"), None)
+        if b is None: continue
+        N = lambda k: t.nodes.new(k); a = N("ShaderNodeAttribute"); a.attribute_name = "up"; r = N("ShaderNodeMapRange"); r.inputs["From Min"].default_value, r.inputs["From Max"].default_value = low, low + .004; k = N("ShaderNodeBlackbody"); k.inputs[0].default_value = kelvin + 500; x = N("ShaderNodeMix"); x.data_type = "RGBA"; e = N("ShaderNodeEmission"); q = N("ShaderNodeAddShader")
+        t.links.new(a.outputs["Fac"], r.inputs["Value"]); t.links.new(r.outputs[0], x.inputs[0]); x.inputs[6].default_value = (0, 0, 0, 1); t.links.new(k.outputs[0], x.inputs[7]); t.links.new(x.outputs[2], e.inputs[0]); m["glow"] = e.inputs[1].default_value = opal(watt * 1.6, area)["strength"]; t.links.new(out.inputs[0].links[0].from_socket, q.inputs[0]); t.links.new(e.outputs[0], q.inputs[1]); t.links.new(q.outputs[0], out.inputs[0])
 
 
 def opal(watt, area, kelvin=2900):

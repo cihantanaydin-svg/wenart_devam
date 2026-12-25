@@ -100,7 +100,7 @@ pieces:
   sideboard: {id: B07HSLVMP2, w: 1.6, dye: [{colour: "#cfb389", cloth: false, depth: .6}]}
   console:  {id: B07QGG24Z5, w: 1.25, dye: [{sat: .28, colour: "#d9bb90", cloth: false, depth: .8}]}
   night:    {id: B07RR3K7M8, own: true, dye: [{colour: "#cfb389", cloth: false, depth: .6}]}
-  tablelamp: {id: B0825CP3NS, own: true}
+  tablelamp: {id: B0825CP3NS, own: true, shade: .50}
   desk:     {id: B07K6N3XKZ, dye: [{colour: "#cfb389", cloth: false, depth: .6}]}
   deskchair: {id: B084RZVHD2, dye: [{sat: .45, colour: "#cdb187", depth: .6, cloth: false}]}
   pendant_table: {shade: dome, size: .40, drop: 1.05, count: 2, mat: shade}

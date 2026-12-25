@@ -1,6 +1,6 @@
 """One RunPod GPU for the final pictures. The pod gets only packed scenes, never drawings, never this repository. It stops itself: after its time, or when nothing has asked for it for a while.
     python3 -m dress.pod gpus | status | spent
-    python3 -m dress.pod start [--minutes 60] [--gpu "NVIDIA GeForce RTX 4090"] [--volume] [--idle 12]
+    python3 -m dress.pod start [--minutes 60] [--gpu "NVIDIA GeForce RTX 4090"] [--volume] [--idle 12] [--cards 2]
     python3 -m dress.pod render <scene.blend> <view:out.png> .. [--width 2560] [--samples 600]
     python3 -m dress.pod sh "command"  |  get <file on the pod> <file here>  |  put <file here> <file on the pod>  |  stop"""
 from __future__ import annotations
@@ -100,24 +100,24 @@ def write(row):
 def live(): return [p for p in api("GET", "/v2/pods")["pods"] if p["status"] not in ("EXITED", "TERMINATED")]
 
 
-def start(minutes=60, gpu=None, volume=False, idle=12, why="pictures", again=2):
-    """a host whose container does not start within three minutes is given back and another one taken"""
+def start(minutes=60, gpu=None, volume=False, idle=12, why="pictures", again=2, cards=1):
+    """a host whose container does not start within three minutes is given back and another one taken. cards: two in one pod cost the same per picture and take half the time"""
     if live(): raise SystemExit("a pod is running already: " + str([(p["id"], p.get("name")) for p in live()]))
     if minutes > MAX_MIN: raise SystemExit(f"over {MAX_MIN} minutes: ask the user")
     G = gpus(); today = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d"); tok = secrets.token_hex(24)
     for g in [gpu] if gpu else CHOICE:
         price, mem, stock = G.get(g, (None, 0, None))
         if price is None or stock is None or mem < 24: continue
-        worst = price * minutes / 60
-        if price > PER_HOUR or spent(today) + worst > PER_DAY or spent() + worst > TASK: raise SystemExit(f"{g} at {price} USD/h for {minutes} min would pass a limit (today {spent(today):.2f}, task {spent():.2f} USD): ask the user")
-        body = dict(name="wenart-dress", image=IMAGE, cloud="SECURE", gpu=dict(id=g, count=1), disk=40, ports=["8000/http"], dataCenterIds=[CENTRE], env=dict(DOOR=tok, MINUTES=str(minutes), IDLE=str(idle), ENTRY=base64.b64encode(SERVER.encode()).decode()), cmd=["bash", "-c", "echo $ENTRY | base64 -d > /tmp/door.py && python3 /tmp/door.py"])
+        price *= cards; worst = price * minutes / 60
+        if price / cards > PER_HOUR or price > 2 * PER_HOUR or spent(today) + worst > PER_DAY or spent() + worst > TASK: raise SystemExit(f"{g} at {price} USD/h for {minutes} min would pass a limit (today {spent(today):.2f}, task {spent():.2f} USD): ask the user")
+        body = dict(name="wenart-dress", image=IMAGE, cloud="SECURE", gpu=dict(id=g, count=cards), disk=40, ports=["8000/http"], dataCenterIds=[CENTRE], env=dict(DOOR=tok, MINUTES=str(minutes), IDLE=str(idle), ENTRY=base64.b64encode(SERVER.encode()).decode()), cmd=["bash", "-c", "echo $ENTRY | base64 -d > /tmp/door.py && python3 /tmp/door.py"])
         if volume: body["mounts"] = {"network": [{"volumeId": VOLUME, "path": "/workspace"}]}
         try: p = api("POST", "/v2/pods", body)
         except RuntimeError as e: print("  ", g, str(e)[:200]); continue
-        t = dt.datetime.now(dt.timezone.utc); json.dump(dict(id=p["id"], door=tok, gpu=g, price=price, start=time.time(), why=why), open(KEEP, "w")); os.chmod(KEEP, 0o600); write([t.strftime("%Y-%m-%d %H:%M"), p["id"], g.replace("NVIDIA ", ""), minutes, f"{worst:.2f}", why + " (running, worst case)"]); print("pod", p["id"], g, price, "USD/h", flush=True)
+        t = dt.datetime.now(dt.timezone.utc); json.dump(dict(id=p["id"], door=tok, gpu=(f"{cards} x " if cards > 1 else "") + g, cards=cards, price=price, start=time.time(), why=why), open(KEEP, "w")); os.chmod(KEEP, 0o600); write([t.strftime("%Y-%m-%d %H:%M"), p["id"], (f"{cards} x " if cards > 1 else "") + g.replace("NVIDIA ", ""), minutes, f"{worst:.2f}", why + " (running, worst case)"]); print("pod", p["id"], g, price, "USD/h", flush=True)
         if wait(): return
         stop()
-        if again: return start(minutes, gpu, volume, idle, why, again - 1)
+        if again: return start(minutes, gpu, volume, idle, why, again - 1, cards)
         raise SystemExit("three hosts did not start")
     raise SystemExit("no GPU free that fits")
 
@@ -205,18 +205,26 @@ def setup():
 
 
 def lend(blend, out, width, samples, views):
-    """a small test picture for whoever asks for one on this machine: when a pod is running it does the work, one after the other. False = no pod, do it yourself"""
+    """a picture for whoever asks for one on this machine: when a pod is running it does the work, one job on each of its cards; the next scene travels while they render. False = no pod, do it yourself"""
     import fcntl, hashlib
     if not os.path.exists(KEEP): return False
-    with open(os.path.join(os.path.dirname(KEEP), "pod.lock"), "w") as l:
+    d_ = os.path.dirname(KEEP); f = "/tmp/" + hashlib.md5(f"{os.path.abspath(blend)} {os.path.getmtime(blend)}".encode()).hexdigest()[:12] + ".blend"
+    with open(f"{d_}/pod.up", "w") as l:
         fcntl.flock(l, fcntl.LOCK_EX)
         try: door("state", tries=2, timeout=15).read()
         except Exception: return False
-        f = "/tmp/" + hashlib.md5(f"{os.path.abspath(blend)} {os.path.getmtime(blend)}".encode()).hexdigest()[:12] + ".blend"; have = sh(f"ls {f} && ls /opt | grep -q blender && which blender", quiet=True, every=1)[0] == 0
-        if not have: sh("ls -t /tmp/*.blend | tail -n +6 | xargs -r rm", quiet=True, every=1); put(blend, f)
-        put(os.path.join(HERE, "shot.py"), "/tmp/shot.py"); d = "/tmp/out" + secrets.token_hex(3); sh(f"mkdir -p {d}; blender -b --factory-startup --python /tmp/shot.py -- {f} {d} {width} {samples} " + " ".join(views) + f" 2>&1 | tee {d}/log | grep --line-buffered -E '^@|Error|error|Stop|File'", every=2)
+        if sh(f"ls {f} && ls /opt | grep -q blender && which blender", quiet=True, every=1)[0]: sh("ls -t /tmp/*.blend | tail -n +9 | xargs -r rm", quiet=True, every=1); put(blend, f)
+    locks = [open(f"{d_}/pod.card{k}", "w") for k in range(here().get("cards", 1))]; card = None
+    try:
+        while card is None:
+            for k, l in enumerate(locks):
+                try: fcntl.flock(l, fcntl.LOCK_EX | fcntl.LOCK_NB); card = k; break
+                except BlockingIOError: pass
+            else: time.sleep(1)
+        d = "/tmp/out" + secrets.token_hex(3); put(os.path.join(HERE, "shot.py"), f"{d}/shot.py"); sh(f"CUDA_VISIBLE_DEVICES={card} blender -b --factory-startup --python {d}/shot.py -- {f} {d} {width} {samples} " + " ".join(views) + f" 2>&1 | tee {d}/log | grep --line-buffered -E '^@|Error|error|Stop|File'", every=2)
         for v in views: get(f"{d}/{v}.png", f"{out}/{v}.png")
-        return True
+    finally: [l.close() for l in locks]
+    return True
 
 
 def render(blend, jobs, width=2560, samples=600, sent=False):
@@ -237,7 +245,7 @@ if __name__ == "__main__":
     if c == "gpus": [print(k, *v) for k, v in sorted(gpus().items(), key=lambda q: q[1][0]) if v[1] >= 24 and v[2]]
     elif c == "status": print("live pods:", [(p["id"], p.get("name"), p["status"]) for p in live()]); print("known here:", {k: v for k, v in here().items() if k != "door"} if os.path.exists(KEEP) else None); print("balance", gql("query{myself{clientBalance}}")["myself"]["clientBalance"])
     elif c == "spent": print(f"today {spent(dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%d')):.2f} USD, task {spent():.2f} USD of {TASK}")
-    elif c == "start": start(int(o.get("minutes", 60)), o.get("gpu"), o.get("volume", False), float(o.get("idle", 12)), o.get("why", "pictures")); setup()
+    elif c == "start": start(int(o.get("minutes", 60)), o.get("gpu"), o.get("volume", False), float(o.get("idle", 12)), o.get("why", "pictures"), cards=int(o.get("cards", 1))); setup()
     elif c == "render": render(r[0], [tuple(q.split(":")) for q in r[1:]], int(o.get("width", 2560)), int(o.get("samples", 600)))
     elif c == "sh": print("exit", sh(r[0])[0])
     elif c == "get": get(*r)

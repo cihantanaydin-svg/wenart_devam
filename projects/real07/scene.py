@@ -50,12 +50,12 @@ def layout(site):
 
 
 def outside(F):
-    """terrace and pool deck: a sofa on the closed wall between the two garden doors looks to the pool, two chairs with a small table in the free bay, so that both doors stay open; two loungers side by side with their feet to the water; pots at closed walls, 80 cm of terrace free before the step;
+    """terrace and pool deck: a sofa on the closed wall between the two garden doors looks to the pool, two chairs with a small table in the free bay, so that both doors stay open; two loungers one behind the other along the pool, 1.1 m of deck stay free; pots at closed walls, 80 cm of terrace free before the step;
     two chairs on the balcony; lamps at doors, lanterns and low garden lights for the evening"""
-    F.lounge(11.58, 12.22, .5, 180, w=1.55, chairs=(), table=(0, -1.02)); F.seat_out(6.28, 13.40, .5, 187); F.seat_out(7.34, 13.40, .5, 173); F.table_out(6.81, 13.52, .5, .19, .42, ("book",)); [F.lounger(5.20, y, .15, 90, seed=k) for k, y in enumerate((16.05, 17.65))]; F.table_out(4.95, 16.85, .15, .22, .40, ("glass",))
+    F.lounge(11.58, 12.22, .5, 180, w=1.55, chairs=(), table=(0, -1.02)); F.seat_out(6.28, 13.40, .5, 187); F.seat_out(7.34, 13.40, .5, 173); F.table_out(6.81, 13.52, .5, .19, .42, ("book",)); [F.lounger(4.66, y, .15, 174, seed=k) for k, y in enumerate((16.55, 19.15))]; F.table_out(4.58, 17.85, .15, .20, .40, ("glass",))
     F.pot_out(15.30, 12.15, .5, 0, 1.5, size=.95); F.pot_out(6.35, 12.35, .5, 2, 1.45); F.pot_out(7.02, 12.10, .5, 1, size=.62, grass=True)
     F.seat_out(12.02, 13.35, 3.5, 188); F.seat_out(11.02, 13.35, 3.5, 172); F.table_out(11.52, 13.45, 3.5, .20, .44, ("glass",)); F.pot_out(12.12, 12.15, 3.5, 4, 1.45, size=.8)
-    F.lantern(12.42, 11.95, .5); F.lantern(14.98, 12.0, .5, .75); F.lantern(4.36, 15.28, .15); F.lantern(4.60, 15.08, .15, .7); [F.path_light(16.98, y, 0) for y in (2.6, 6.6, 10.6, 14.6)]; [F.path_light(3.95, y, 0) for y in (10.4, 14.0)]
+    F.lantern(12.42, 11.95, .5); F.lantern(14.98, 12.0, .5, .75); F.lantern(5.86, 14.98, .15); F.lantern(5.62, 14.80, .15, .7); [F.pool_light(x, y, -.55, a) for x, y, a in ((6.70, 17.4, 90), (6.70, 21.4, 90), (14.70, 17.4, 270), (14.70, 21.4, 270))]; [F.path_light(16.98, y, 0) for y in (2.6, 6.6, 10.6, 14.6)]; [F.path_light(3.95, y, 0) for y in (10.4, 14.0)]
     for x in (10.92, 12.24): F.lamp_wall(x, 11.7, 2.45, 180)
     F.lamp_wall(7.15, 11.7, 2.45, 180); F.lamp_wall(8.75, 11.7, 5.45, 180); F.lamp_wall(9.45, 0, 2.45, 0); F.lamp_wall(4.05, 0, 2.45, 0); F.doormat(10.75, -.42, .5, 0); F.pot_out(9.35, -.42, .5, 3, size=.75, grass=True); F.pot_out(5.75, -.42, .15, 4, 1.35, size=.9)
 

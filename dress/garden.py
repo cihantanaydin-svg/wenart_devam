@@ -327,14 +327,15 @@ def bush(name, r=1.0, h=1.2, leaf_=.042, many=2600, seed=0, loose=.5, mat=None, 
 
 BOX = dict(foot="#3d4f26", tip="#6f8a3f", dry=.75, straw="#9db258", patch=.35)         # box, privet: dark leaves, light green new shoots
 WILD = dict(foot="#46552f", tip="#7f9150", dry=.7, straw="#a9b06a", patch=.5)          # what grows by itself farther away
+MIXED = [WILD, dict(foot="#37472c", tip="#62794a", dry=.5, straw="#8a9a5c", patch=.4), dict(foot="#525c3a", tip="#93a06a", dry=.8, straw="#b8b67c", patch=.5)]          # three kinds of shrub side by side: olive, dark, grey-green
 
 
 def bushes(items, name="bushes", mat=None, seed=3, leaf_size=1.0, dense=1.0, loose=.5, spec=None):
-    """round shrubs. items: (x, y, radius, height [, z]). Three shrubs are made for each size and stand there many times, turned: light in memory"""
+    """round shrubs. items: (x, y, radius, height [, z]); spec: a leaf or a list of leaves, one for each kind. Three shrubs are made for each size and stand there many times, turned: light in memory"""
     g = np.random.default_rng(seed); items = [q for q in items if q[2] > .05]; made = {}; out = []; col = collection("garden")
     for k, q in enumerate(items):
         x, y, r, h = q[:4]; z = q[4] if len(q) > 4 else 0; w = min((.18, .30, .50, .85, 1.3), key=lambda v: abs(math.log(v / r))); j = int(g.integers(0, 3 if len(items) > 5 else 2)); f = min((.7, 1.1, 1.6, 2.4), key=lambda v: abs(math.log(v * r / h)))
-        if (w, f, j) not in made: made[w, f, j] = bush(f"{name} {w} {f} {j}", w, w * f, .042 * leaf_size, min(2600 * dense / leaf_size ** 2, 26000 / (w * w * 3.14 * (1 + f))), seed * 100 + j, loose, mat, spec)
+        if (w, f, j) not in made: made[w, f, j] = bush(f"{name} {w} {f} {j}", w, w * f, .042 * leaf_size, min(2600 * dense / leaf_size ** 2, 26000 / (w * w * 3.14 * (1 + f))), seed * 100 + j, loose, mat, spec[j % len(spec)] if isinstance(spec, list) else spec)
         out += copies(made[w, f, j], [(x, y, z, g.uniform(0, 6.28), (r / w, r / w, h / (w * f)))], col, f"{name} {k}")
     return out
 
@@ -407,10 +408,10 @@ def quarter(plot, taken, seed=1, eye=None, first=24.0, z=0.0, ground=None):
         p = np.asarray(ring.interpolate(t).coords[0]) + g.normal(0, .35, 2); r_ = g.uniform(1.0, 1.6); t += r_ * g.uniform(1.0, 1.7)
         if free.distance(Point(p)) > r_ + .5: B.append((*p, r_, r_ * g.uniform(1.3, 2.0), zed(p)))
         if g.random() < .16: q = np.asarray(plot.buffer(g.uniform(7.5, 11), join_style=1).exterior.interpolate(g.random(), normalized=True).coords[0]); free.distance(Point(q)) > 2.5 and trees.append((int(g.choice([0, 1, 3])), q, g.uniform(4.5, 6.5)))
-    bushes(B, "far bushes", seed=9, leaf_size=1.9, dense=1.25, loose=1.0, spec=dict(kind="leaf", **WILD))
+    bushes(B, "far bushes", seed=9, leaf_size=1.3, dense=1.3, loose=1.0, spec=[dict(kind="leaf", **q) for q in MIXED])
     if not any(t.type == "TEX_ENVIRONMENT" and t.image and "puresky" not in t.image.name for w in bpy.data.worlds if w.node_tree for t in w.node_tree.nodes): hills()          # a photographed landscape brings its own
     for k, (id, h0) in enumerate(kinds):
-        c, _ = plant(id, "1k", most=260000); copies(c, [(*p, zed(p) - .05, g.uniform(0, 6.28), h / h0) for q, p, h in trees if q == k], L, f"far {id}")
+        c, _ = plant(id, "1k", most=260000); copies(c, [(*p, zed(p) - .05, g.uniform(0, 6.28), min(h / h0, 1.35)) for q, p, h in trees if q == k], L, f"far {id}")          # a small tree blown up twice has leaves like hands
     return used
 
 
@@ -449,7 +450,7 @@ def border(area, line, z=0.0, seed=4, wide=.95, spec=None):
         s += g.uniform(.1, .5)
     if lav: lavender(lav, f"border lavender {seed}", seed=seed + 20)
     if grass: tall_grass(grass, f"border grasses {seed}", seed=seed + 5)
-    bushes(low, f"border balls {seed}", seed=seed + 30, loose=.15); bushes(tall, f"border shrubs {seed}", seed=seed + 31, loose=.9, spec=dict(kind="leaf", **WILD)); return strip
+    bushes(low, f"border balls {seed}", seed=seed + 30, leaf_size=.55, dense=1.1, loose=.15); bushes(tall, f"border shrubs {seed}", seed=seed + 31, leaf_size=.8, loose=.9, spec=[dict(kind="leaf", **q) for q in MIXED]); return strip
 
 
 def hills(r=1500, high=150, seed=3):
@@ -515,7 +516,7 @@ def around(g, views, every=None):
     B = g.get("bed", [])
     if B:
         B = [kept_in(q, [b[0] if isinstance(b, tuple) else b for b in g.get("beds", [])]) for q in B]
-        lavender(B[::2]); tall_grass(B[1::4]); bushes([(*q[:3], q[3]) for q in B[3::4]], "box balls", seed=6, loose=.12)
+        lavender(B[::2]); tall_grass(B[1::4]); bushes([(*q[:3], q[3]) for q in B[3::4]], "box balls", seed=6, leaf_size=.55, dense=1.1, loose=.12)
     if g.get("shrubs"): bushes([(q[0], q[1], q[2] * 1.02, 1.2, z(q, 3)) for q in g["shrubs"]], "shrubs", seed=3, leaf_size=.95, dense=1.7, loose=.45)
     for i, q in enumerate(g.get("trees", [])):
         c, s = plant(("island_tree_01", "island_tree_02", "tree_small_02")[i % 3], most=700000); k = 2 * q[2] / max(s[0], s[1]) * 1.12; copies(c, [(q[0], q[1], z(q, 3), r.uniform(0, 6.28), k)], col, f"tree {i}")
