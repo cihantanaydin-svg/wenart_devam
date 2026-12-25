@@ -116,7 +116,7 @@ pieces:
   pendant:  {id: B0716WM8TJ, dye: [{colour: "#1f2021", cloth: false, depth: .5}], drop: .72, stem: .32, bulbs: [[0, 0, .10]], watt: 15, kelvin: 2700}
   pendant_hall: {id: B0716YRXBG, drop: .50, stem: .30, bulbs: [[0, 0, .06]], watt: 9, kelvin: 2700}
 decor:
-  dusk: 2.5          # opaque lamps and dark walls: more light in the evening pictures
+  dusk: 7.0          # opaque lamps and dark walls: more light in the evening pictures
   rug:      {how: tuft, art: B0723DD7Z6, in: .36}
   rug_bed_art: B072PW7DW9
   panels:   {bed: {how: boards, where: head, mat: brick, wide: 99, high: 9, gap: 0.0}, living: {how: none}}

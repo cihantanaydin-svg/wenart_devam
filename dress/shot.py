@@ -65,7 +65,7 @@ for name in views:
         w = o.get("only")
         if w: o.hide_render = v not in w.split(",")
     for o in bpy.data.objects:
-        if o.type == "LIGHT" and "lamp" in o: o.data.energy = o["watt"] * q.get("dim", 4.0 if q.get("meter", True) and not q.get("inside") else 1.0) if q["lamps"] and not (o.get("out") and q.get("meter", True)) else 0          # lamps outside are dark by day
+        if o.type == "LIGHT" and "lamp" in o: o.data.energy = o["watt"] * (1.0 if o.get("out") else q.get("inner", 1.0)) * q.get("dim", 4.0 if q.get("meter", True) and not q.get("inside") else 1.0) if q["lamps"] and not (o.get("out") and q.get("meter", True)) else 0          # lamps outside are dark by day
         if o.type == "LIGHT" and "lamp" in o:                    # by day a photographer takes the orange out of the lamps
             if "kelvin" not in o.data: o.data["kelvin"] = o.data.temperature
             o.data.temperature = o.data["kelvin"] + (0 if not q.get("meter", True) else 1100 if q.get("inside") else 2600)          # seen from outside in the sun a lit room is not orange but pale

@@ -1,7 +1,7 @@
 # Modern minimal: large quiet planes in neutral white, one graphite plane, one slab of white marble, one smooth walnut plane. Thin edges, no handles, nothing small.
 name: modern_minimal
 about:
-  palette: ["#eeeeec neutral white", "#b5b4b1 stone grey, the sofa", "#2c2d2f graphite, one large plane in every room", "#ecebea marble with grey veins", "#a79681 greige oak, the floor", "#75573f walnut, one smooth plane"]
+  palette: ["#eeeeec neutral white", "#a5a5a5 stone grey, the sofa", "#2c2d2f graphite, one large plane in every room", "#ecebea marble with grey veins", "#9a8973 greige oak, the floor", "#6d523d walnut, one smooth plane"]
   woods: greige oak on the floor, walnut as one large plane or one piece
   metal: graphite, thin, everywhere the same, taps too
   full: nearly empty; one picture, one plant, one branch; the light and the planes are the decoration
@@ -20,7 +20,7 @@ finishes:
   out/rail:       {kind: metal, colour: "#292a2c", gloss: .45, metal: .6}
   out/glass:      {kind: glass}
   out/terrace:    {kind: tiles, size: [1.2, .6], stone: concrete_floor_01, to: "#c6c5c2", much: .86, gloss: .35, joint: .003, grout: "#a5a4a1", differ: .03}
-  out/deck:       {kind: boards, wood: teak_veneer, wide: .14, long: 3.2, dye: "#8a6c54", depth: 1.0, gloss: .28, joint: .005, gap: "#1f1a16", bevel: .002, differ: .20, screw: .5}
+  out/deck:       {kind: boards, wood: teak_veneer, wide: .14, long: 3.2, dye: "#847260", depth: 1.0, gloss: .28, joint: .005, gap: "#1f1a16", bevel: .002, differ: .20, screw: .5}
   out/drive:      {kind: tiles, size: [.6, .3], stone: concrete_floor_01, to: "#9a9997", much: .75, gloss: .15, joint: .004, grout: "#6c6b69", shift: .5, differ: .08}
   out/paving:     out/drive
   out/steps:      out/terrace
@@ -31,7 +31,7 @@ finishes:
   out/grating:    {kind: lacquer, colour: "#b9b9b7", gloss: .4}
   out/water:      {kind: water}
   out/gazebo:     {kind: lacquer, colour: "#2c2d2f", gloss: .4}
-  out/timber:     {kind: wood, wood: teak_veneer, dye: "#8a6c54", depth: 1.0, gloss: .2}
+  out/timber:     {kind: wood, wood: teak_veneer, dye: "#847260", depth: 1.0, gloss: .2}
   out/ground:     {kind: photo, tex: leafy_grass, dye: "#59692f", depth: .8}
   out/garden:     out/gardenwall
   out/metal:      {kind: metal, colour: "#2c2d2f", gloss: .5}
@@ -42,20 +42,20 @@ finishes:
   "*/ceiling":    {kind: paint, colour: "#f6f6f5", gloss: .05, relief: .4}
   "*/reveal":     "*/wall"
   "*/sill":       {kind: stone, how: marble, colour: "#ecebea", vein: "#8b8e92", veins: .5, gloss: .75}
-  "*/parquet":    {kind: boards, wood: silver_oak_veneer_01, wide: .24, long: 2.6, dye: "#a79681", depth: 1.5, gloss: .42, differ: .16, vary: .4, res: 4k}
+  "*/parquet":    {kind: boards, wood: silver_oak_veneer_01, wide: .24, long: 2.6, dye: "#9a8973", depth: 1.5, gloss: .42, differ: .16, vary: .4, res: 4k}
   "*/ceramic":    {kind: tiles, size: [1.2, 1.2], stone: concrete_floor_01, to: "#aaa9a6", much: .86, gloss: .5, joint: .0015, grout: "#a3a29f", differ: .02}
   "*/concrete":   {kind: photo, tex: brushed_concrete_2, to: "#acabaa", much: .6, gloss: .35}
   "bath/wall":    {kind: tiles, size: [.60, 1.20], cut: {how: marble, colour: "#ecebea", vein: "#75787d", scale: 1.6}, gloss: .86, joint: .0012, grout: "#d3d3d1", differ: .015, tilt: .001}
   "bath/ceramic": {kind: tiles, size: [.60, 1.20], stone: concrete_floor_01, to: "#4a4b4d", much: .86, gloss: .45, joint: .0015, grout: "#3a3b3c", differ: .03}
   "bath/reveal":  "*/wall"
-  "stair/floor":  {kind: wood, wood: silver_oak_veneer_01, dye: "#a79681", depth: 1.3, gloss: .42}
+  "stair/floor":  {kind: wood, wood: silver_oak_veneer_01, dye: "#9a8973", depth: 1.3, gloss: .42}
   "stair/wall":   "*/wall"
   "stair/ceiling": "*/ceiling"
   "stair/reveal": "*/wall"
 
 # ---- the family: light grey cloth, graphite, white marble, walnut once
 stuff:
-  wood:    {kind: wood, wood: walnut_veneer_02, dye: "#75573f", depth: .8, gloss: .34}
+  wood:    {kind: wood, wood: walnut_veneer_02, dye: "#6d523d", depth: .8, gloss: .34}
   front:   {kind: lacquer, colour: "#2e2f31", gloss: .24}
   vanity:  {kind: lacquer, colour: "#2e2f31", gloss: .24}
   body:    {kind: lacquer, colour: "#2a2b2d", gloss: .24}
@@ -67,9 +67,9 @@ stuff:
   joint:   {kind: lacquer, colour: "#d9d9d7", gloss: .35}
   trim_edge: {kind: metal, colour: "#27282a", gloss: .5, metal: .6}
   stone:   {kind: stone, how: marble, colour: "#eeedec", vein: "#75787d", gloss: .82}
-  curtain: {kind: veil, colour: "#c3c2bf", glow: .24}
+  curtain: {kind: veil, colour: "#bcbdbe", glow: .24}
   sheer:   {kind: veil, colour: "#fbfbfa", glow: .6, open: .40}
-  rug:     {kind: yarn, colour: "#a6a5a2", mark: "#8a8986"}
+  rug:     {kind: yarn, colour: "#999a9b", mark: "#808182"}
   towel:   {kind: cloth, tex: terry_cloth, dye: "#6f7072", relief: 1.8}
   towel2:  {kind: cloth, tex: terry_cloth, dye: "#e9e8e6", relief: 1.8}
   linen:   {kind: cloth, tex: rough_linen, dye: "#d3d2cf", relief: 1.0, crease: .25}
@@ -78,13 +78,13 @@ stuff:
   accent:  {kind: cloth, tex: scuba_suede, dye: "#2c2d2f", relief: .8}
   sheet:   {kind: cloth, tex: cotton_jersey, dye: "#f2f2f1", relief: .4, crease: .2}
   duvet:   {kind: cloth, tex: stretch_poplin, dye: "#ecebe9", relief: .5, crease: .3}
-  bedcloth: {kind: cloth, tex: rough_linen, dye: "#8e8d8a", relief: 1.0}
+  bedcloth: {kind: cloth, tex: rough_linen, dye: "#87888a", relief: 1.0}
   kitchen: {kind: lacquer, colour: "#2e2f31", gloss: .24}
   upper:   {kind: lacquer, colour: "#ebebe9", gloss: .22}
-  tallfront: {kind: wood, wood: walnut_veneer_02, dye: "#75573f", depth: .8, gloss: .3}
+  tallfront: {kind: wood, wood: walnut_veneer_02, dye: "#6d523d", depth: .8, gloss: .3}
   closet:  {kind: lacquer, colour: "#e9e9e7", gloss: .22}
   splash:  {kind: stone, how: marble, colour: "#eeedec", vein: "#75787d", gloss: .82}
-  board:   {kind: wood, wood: walnut_veneer_02, dye: "#75573f", depth: .9, gloss: .3}
+  board:   {kind: wood, wood: walnut_veneer_02, dye: "#6d523d", depth: .9, gloss: .3}
   board2:  {kind: lacquer, colour: "#2c2d2f", gloss: .3}
   pan:     {kind: lacquer, colour: "#2c2d2f", gloss: .5}
   bottles: ["#35373a", "#e8e7e5", "#2b2c2e"]
@@ -97,10 +97,10 @@ stuff:
   lampshade: {kind: veil, colour: "#f5f5f3", glow: .5}
   pot:     {kind: ceramic, colour: "#ebeae8", gloss: .25}
   pot2:    {kind: ceramic, colour: "#2a2b2d", gloss: .3}
-  art:     ["#eceae6", "#1f2022", "#b7b5b0", "#75573f", "#1f2022"]
+  art:     ["#eceae6", "#1f2022", "#b7b5b0", "#7a5b43", "#1f2022"]
 pieces:
-  sofa3:    {id: "bk:24a1fa3e-7ac7-4c49-8d68-20c7434db1dc", dye: [{colour: "#aaa9a6", depth: 0, relief: .4}]}
-  sofa2:    {id: "bk:a24382da-3ead-452d-9132-54e8b13e7de7", dye: [{colour: "#aaa9a6", depth: .4}]}
+  sofa3:    {id: "bk:24a1fa3e-7ac7-4c49-8d68-20c7434db1dc", dye: [{colour: "#a5a5a5", depth: 0, relief: .9}]}
+  sofa2:    {id: B07B4DB8K9, most: .20, dye: [{under: .105, colour: "#27282a", cloth: false, depth: .3}, {colour: "#a5a5a5", depth: .3, relief: .4}]}
   armchair: {id: B075X4N3J5}
   coffee:   {id: "bk:0318dd1e-63f5-44ae-9c7f-5b1c87f1bfc2", most: .15, dye: [{sat: .22, colour: "#2a2b2d", cloth: false, depth: .4}]}
   side:     {id: B07B7J5XSQ}
@@ -108,14 +108,14 @@ pieces:
   plant:    {id: calathea_orbifolia_01, part: [_a], high: .45, planter: {r: .17, high: .34, form: cylinder, mat: pot}}
   plant2:   {id: pachira_aquatica_01, part: [_d], high: 1.5, planter: {r: .21, high: .44, form: cylinder, mat: pot2}}
   table:    {id: "bk:00095471-7336-44a8-a0ce-8c942140e23b", most: .25}
-  chair:    {id: "bk:c415b341-be92-44fa-b38a-0a8fce2b887a", dye: [{over: .42, colour: "#454546", depth: .5}, {under: .36, colour: "#27282a", cloth: false, depth: .3}, {colour: "#454546", depth: .5}]}
+  chair:    {id: "bk:c415b341-be92-44fa-b38a-0a8fce2b887a", dye: [{over: .42, colour: "#424345", depth: .5}, {under: .36, colour: "#27282a", cloth: false, depth: .3}, {colour: "#424345", depth: .5}]}
   table_small: {id: B07RT5JN33, most: .15, dye: [{over: .715, colour: "#e6e5e3", cloth: false, depth: .3}, {colour: "#27282a", cloth: false, depth: .4}]}
   sideboard: {id: "bk:7e592e9e-e555-4845-b7e3-936fe9e6a73b", w: 1.6, dye: [{colour: "#2e2f31", cloth: false, depth: .5}]}
   console:  {id: "bk:e29f950e-4ff4-4e29-8cac-7400d715e500", w: 1.35, dye: [{colour: "#27282a", cloth: false, depth: .4}]}
-  night:    {id: B072ZK885L, own: true, dye: [{sat: .22, colour: "#75573f", cloth: false, depth: .7}]}
+  night:    {id: B072ZK885L, own: true, dye: [{sat: .22, colour: "#6d523d", cloth: false, depth: .7}]}
   tablelamp: {id: B075X12QV5, own: true, shade: .53}
-  desk:     {id: B07XL85YDN, dye: [{sat: .18, colour: "#75573f", cloth: false, depth: .7}, {colour: "#27282a", cloth: false, depth: .4}]}
-  deskchair: {id: "bk:c415b341-be92-44fa-b38a-0a8fce2b887a", dye: [{over: .42, colour: "#454546", depth: .5}, {under: .36, colour: "#27282a", cloth: false, depth: .3}, {colour: "#454546", depth: .5}]}
+  desk:     {id: B07XL85YDN, dye: [{sat: .18, colour: "#6d523d", cloth: false, depth: .7}, {colour: "#27282a", cloth: false, depth: .4}]}
+  deskchair: {id: "bk:c415b341-be92-44fa-b38a-0a8fce2b887a", dye: [{over: .42, colour: "#424345", depth: .5}, {under: .36, colour: "#27282a", cloth: false, depth: .3}, {colour: "#424345", depth: .5}]}
   officechair: {id: B07KXF19FN}
   pendant_table: {shade: bar, size: 1.50, drop: 1.10, count: 1, kelvin: 3400}
   pendant:  {shade: ring, size: .90, drop: .45, kelvin: 3400}
@@ -127,7 +127,7 @@ decor:
   kitchen:  {fronts: slab, pull: none, top: .014, oven_under: true, upper_mat: upper, tall_mat: tallfront, shelf: false, tap: ell, dark_sink: true, upstand: 0}
   closet:   {how: slab, pull: none}
   fruit:    "#8fa644"
-  cushions: [{mat: linen, size: [.55, .55]}, {mat: accent, size: [.55, .32]}, {mat: accent, size: [.50, .50]}, {mat: linen, size: [.55, .55]}]
+  cushions: [{mat: linen, size: [.55, .55]}, {mat: accent, size: [.55, .32]}, {mat: accent, size: [.46, .30]}, {mat: linen, size: [.48, .48]}]
   curtains: {side: .30, over: .30, sheer: true, stack: .20, rail: trim}
   books:    ["#2c2d2f", "#d9d8d5", "#8c8b89", "#efeeec"]
   pictures: {size: [1.30, 1.0], kinds: [block], frame: metal}
@@ -139,5 +139,5 @@ decor:
   sconce:   tube
   outdoor:  {back: panel, bar: .013}
   skirting: {high: .05, thick: .008, mat: trim}
-  runner:   {how: flat, colour: "#a6a5a2", ink: "#8a8986", mark: none, wide: .80, long: 2.6}
+  runner:   {how: flat, colour: "#999a9b", ink: "#808182", mark: none, wide: .80, long: 2.6}
   bath:     {tap: wall, up: .0, lamp: tube, kelvin: 4000, front: vanity, mirror: {shape: square, frame: null, size: [1.10, .80]}, head: square, blind: true, mat: "#8a8a89"}
