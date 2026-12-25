@@ -1,8 +1,9 @@
-"""Where every borrowed thing comes from: Poly Haven (CC0) and Amazon Berkeley Objects (CC-BY 4.0), fetched once into the asset folder (never into git).
+"""Where every borrowed thing comes from: Poly Haven (CC0), Amazon Berkeley Objects (CC-BY 4.0) and the free models of BlenderKit (CC0 or royalty free), fetched once into the asset folder (never into git).
 What a scene uses gets a line in dress/assets.csv: id, source, author, licence, safe for commercial use.
-    python3 -m dress.assets haven sofa_02 oak_veneer_01 ..   |   abo B0718WYQ8D ..   |   list"""
+    python3 -m dress.assets haven sofa_02 oak_veneer_01 ..   |   abo B0718WYQ8D ..   |   list
+    python3 -m dress.assets find "linen armchair" sheet.jpg [how many]          the free BlenderKit models for these words, with id (bk:..), size and licence"""
 from __future__ import annotations
-import csv, json, os, sys, threading, urllib.request
+import csv, json, os, sys, threading, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -82,6 +83,59 @@ def abo(id):
     note(id, "https://amazon-berkeley-objects.s3.amazonaws.com", "Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)", "CC-BY 4.0"); return p
 
 
+BKIT = "https://www.blenderkit.com/api/v1"
+
+
+def _bk(query, n=1): return json.loads(get(f"{BKIT}/search/?query={urllib.parse.quote(query)}&page_size={n}"))["results"]
+
+
+def bkit(id):
+    """one free model of BlenderKit as .blend with pictures of 2k (its .glb loses materials). id: 'bk:' and the number that stays the same through all versions. The licence is checked, not trusted: only CC0 and royalty free"""
+    import uuid
+    k = id[3:]; at = f"{STORE}/bkit/{k}"
+    if not os.path.exists(at + ".json"):
+        d = _bk(f"asset_base_id:{k}")[0]; assert d["isFree"] and d["license"] in ("cc_zero", "royalty_free"), f"{id}: {d['license']}"
+        os.makedirs(os.path.dirname(at), exist_ok=True); json.dump(dict(name=d["name"], author=(d["author"].get("fullName") or "").strip(), licence="CC0" if d["license"] == "cc_zero" else "BlenderKit royalty free", url=f"https://www.blenderkit.com/asset-gallery-detail/{d['id']}/", file=next(f["downloadUrl"] for t in ("resolution_2K", "resolution_1K", "blend") for f in d["files"] if f["fileType"] == t)), open(at + ".json", "w"))
+    q = json.load(open(at + ".json"))
+    if not os.path.exists(at + ".blend"): get(json.loads(get(f"{q['file']}?scene_uuid={uuid.uuid4()}"))["filePath"], at + ".blend")
+    note(id, q["url"], q["author"], q["licence"]); return at + ".blend"
+
+
+def find(words, out, n=24):
+    """a sheet of the free models for these words, best rated first; the designs of named makers are left out"""
+    import io
+    from PIL import Image, ImageDraw
+    R = [d for d in _bk(f"{words} asset_type:model is_free:true order:-score", min(100, n * 3)) if d["license"] in ("cc_zero", "royalty_free") and not d["dictParameters"].get("manufacturer")][:n]
+    im = Image.new("RGB", (6 * 260, max(1, -(-len(R) // 6)) * 312), "white"); g = ImageDraw.Draw(im)
+    for i, d in enumerate(R):
+        x, y = i % 6 * 260, i // 6 * 312; q = d["dictParameters"]
+        try: t = Image.open(io.BytesIO(get(d.get("thumbnailMiddleUrl") or d["thumbnailSmallUrl"]))).convert("RGB"); t.thumbnail((256, 256)); im.paste(t, (x, y))
+        except Exception as e: g.text((x + 4, y + 100), str(e)[:40], fill="red")
+        s = " x ".join(f"{q.get('dimension' + a, 0):.2f}" for a in "XYZ"); g.text((x + 3, y + 258), f"{i} {d['name'][:36]}\n{s} m  {d['license'][:7]}  {q.get('faceCount', 0) // 1000}k", fill="black"); print(f"{i:3d} bk:{d['assetBaseId']}  {d['name'][:46]:46s} {s} m  {d['license']}  {q.get('faceCount', 0) // 1000}k faces")
+    im.save(out, quality=90)
+
+
+def path(id, res="2k"):
+    """a model of any of the three sources by its id"""
+    return bkit(id) if id.startswith("bk:") else abo(id) if id[0] == "B" and id[1:3].isalnum() and id.isupper() else haven(id, res)
+
+
+def bring(path):
+    """opens a model file in the running Blender -> its new objects; what a .blend makes with modifiers and curves comes as plain meshes"""
+    import bpy
+    old = set(bpy.data.objects)
+    if not path.endswith(".blend"): bpy.ops.import_scene.gltf(filepath=path); bpy.context.view_layer.update(); return [o for o in bpy.data.objects if o not in old]
+    with bpy.data.libraries.load(path) as (a, b): b.objects = a.objects
+    new = [o for o in b.objects if o is not None]; col = bpy.context.scene.collection
+    for o in new:
+        if not o.users_collection: col.objects.link(o)
+    bpy.context.view_layer.update(); d = bpy.context.evaluated_depsgraph_get(); out = []
+    for o in new:
+        if o.type in ("MESH", "CURVE", "FONT", "SURFACE") and not o.hide_render and (m := bpy.data.meshes.new_from_object(o.evaluated_get(d), preserve_all_data_layers=True, depsgraph=d)) and len(m.polygons): q = bpy.data.objects.new(o.name, m); q.matrix_world = o.matrix_world; col.objects.link(q); out.append(q)
+    for o in new: bpy.data.objects.remove(o)
+    bpy.context.view_layer.update(); return out
+
+
 def slim(path, most=2048):
     """the same .glb with its pictures at 2k: nobody sees more of a chair, and it loads and travels four times as fast"""
     import io, struct
@@ -104,7 +158,7 @@ def slim(path, most=2048):
 
 def many(kind, ids, at_once=8, **k):
     """fetch side by side, to look around: what a scene really uses is noted when the scene is built"""
-    global BROWSE; BROWSE = True; f = dict(haven=haven, abo=abo)[kind]
+    global BROWSE; BROWSE = True; f = dict(haven=haven, abo=abo, bkit=bkit)[kind]
     def one(i):
         try: return i, f(i, **k)
         except Exception as e: return i, f"!! {e}"
@@ -113,6 +167,7 @@ def many(kind, ids, at_once=8, **k):
 
 if __name__ == "__main__":
     if sys.argv[1] == "list": print(open(LIST).read())
+    elif sys.argv[1] == "find": find(sys.argv[2], sys.argv[3], int((sys.argv + [24])[4]))
     else:
         r = many(sys.argv[1], sys.argv[2:])
         for i, p in r.items(): print(i, p if isinstance(p, str) else {k: (os.path.basename(v) if isinstance(v, str) else v) for k, v in p.items()})

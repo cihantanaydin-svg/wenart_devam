@@ -7,7 +7,7 @@ import json, math, os, sys
 def load(path):
     """a .glb / .gltf as Blender objects standing on z = 0 with the middle of its foot at the origin -> (parent, size)"""
     import bpy, mathutils
-    old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=path); new = [o for o in bpy.data.objects if o not in old]; bpy.context.view_layer.update()
+    from . import assets; new = assets.bring(path)
     P = [o.matrix_world @ mathutils.Vector(c) for o in new if o.type == "MESH" for c in o.bound_box]
     lo = [min(p[k] for p in P) for k in range(3)]; hi = [max(p[k] for p in P) for k in range(3)]
     e = bpy.data.objects.new("model", None); bpy.context.scene.collection.objects.link(e)

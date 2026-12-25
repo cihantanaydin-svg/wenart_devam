@@ -148,7 +148,7 @@ def plant(id, res="2k", part=None, most=None):
     for o in new:
         if o not in keep: bpy.data.objects.remove(o)
     for o in keep:
-        for m in o.data.materials: _green(m, {"jacaranda_tree": .455}.get(id, .5))
+        for m in o.data.materials: _green(m, {"tree_small_02": .452}.get(id, .5))
     c["size"] = [float(v) for v in hi - lo]; return c, list(c["size"])
 
 

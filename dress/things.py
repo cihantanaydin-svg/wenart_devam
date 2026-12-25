@@ -21,7 +21,7 @@ def model(g, id, w=None, d=None, h=None, turn=0.0, dyes=None, at=(0, 0, 0), res=
         keep = [bpy.data.objects.new(f"{g.name} {id}", m) for m in twin]
         for o, m in zip(keep, twin): g.col.objects.link(o); o.matrix_world = put @ mathutils.Matrix(np.array(m["at"]).reshape(4, 4).tolist())
         g.take(keep); g.size = tuple(twin[0]["size"]); return keep
-    path = A.abo(id) if id[0] == "B" and id[1:3].isalnum() and id.isupper() else A.haven(id, res); old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=path); new = [o for o in bpy.data.objects if o not in old]; bpy.context.view_layer.update(); keep = [o for o in new if o.type == "MESH" and (part is None or any(q in o.name for q in ([part] if isinstance(part, str) else part)))]
+    new = A.bring(A.path(id, res)); keep = [o for o in new if o.type == "MESH" and (part is None or any(q in o.name for q in ([part] if isinstance(part, str) else part)))]
     P = np.array([o.matrix_world @ mathutils.Vector(q) for o in keep for q in o.bound_box]); lo, hi = P.min(0), P.max(0); s = hi - lo; k = 1.0; want = [(w, s[0]), (d, s[1]), (h, s[2])]
     for a, b in want:
         if a: k = float(np.clip(a / b, 1 / (1 + most), 1 + most)); break
@@ -34,7 +34,7 @@ def model(g, id, w=None, d=None, h=None, turn=0.0, dyes=None, at=(0, 0, 0), res=
         dye(keep, dyes)
     for o in keep:
         for m in o.data.materials:
-            b = next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None) if m else None
+            b = next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None) if m and m.node_tree else None
             if b and not b.inputs["Normal"].is_linked: e = m.node_tree.nodes.new("ShaderNodeBevel"); e.inputs[0].default_value = .0015; e.samples = 4; m.node_tree.links.new(e.outputs[0], b.inputs["Normal"])
     g.take(keep); g.size = tuple(float(v) * k for v in s); bpy.context.view_layer.update(); back = put.inverted()
     for o in keep:
