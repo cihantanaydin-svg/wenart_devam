@@ -1,8 +1,25 @@
-# WenArt: from an architect's DWG to a clay model of the whole site
+# WenArt: from the finished clay of a site to photorealistic pictures, in several styles
 
-**Goal.** Input: a Turkish permit set as DWG. Output: an accurate 3D clay of everything on the plot: every building at its real
-place, rotation and level, on the real ground, with walls, stairs, ramps, pools, garden structures. Only the clay counts. It must
-work on drawings never seen before. The user reads short, simple English and wants pictures first.
+**Goal now.** Input: the accurate clay of a building (`projects/<p>/`, eight finished projects). Output: photorealistic pictures of it, outside and inside, with
+all the details, in six styles (Scandinavian, Japandi, Modern minimal, Mediterranean, Classic, Industrial). Between two styles only furniture, decor and
+materials change. **The building never changes.** The user reads short, simple English and wants pictures first.
+
+**Rules of the render stage** (code in `dress/`, one file per style in `styles/`, per project only `scene.py` and `views.py`, command `/render <p> <style>`)
+1. *The building is locked.* `clay/` and the model programs stay as they are. A fault found in a clay goes into the project's `page.md` under "found while rendering"; the picture shows the building as it is. Before
+   every final render a test compares each building part with `model.pkl` (0.1 mm); a difference stops the render. Also the same in every style: cameras, sun and sky, ground, garden plants, cars, places of kitchens, baths, toilets, basins.
+2. *A style may change* finishes, colour and material of frames, doors and railings (never the shape), furniture, fronts, taps, lamps, curtains, rugs, art, pots, outdoor furniture. *May be added* as separate objects: skirting, door
+   trims, handles, switches, sockets, wall panels up to 3 cm. No new openings, niches, beams, ceilings, canopies. A material named on a sheet keeps its type; the style may choose its colour.
+3. *The plans draw the furniture:* the checks leave those layers out (`FURN`, `TEFRIŞ` ..). Read them: same place in all styles, other model. Doors open freely, walkways 80 cm, nothing cuts into anything.
+4. *Cycles renders the real model.* No image model draws the building or the furniture. A fix goes into the kit or the style file, never into one picture.
+5. *Fresh eyes after each stage:* same building? real between photos? which style? would an architect show it? One table: `dress/scores.md`.
+6. *RunPod:* the pod gets only the packed scene, one pod at a time, stops itself, 5 USD per GPU hour, 30 USD a day, 4 h per pod, 100 USD for this task; ask before passing one. Never delete on the volume, never print a key.
+7. Drawings, renders and models of this stage never go into git. Every set of pictures says: safe for commercial use, yes or no, and because of which assets.
+
+# How the clays were made (this method stays as it is)
+
+**Goal of the clay.** Input: a Turkish permit set as DWG. Output: an accurate 3D clay of everything on the plot: every building at its real
+place, rotation and level, on the real ground, with walls, stairs, ramps, pools, garden structures. Only the clay counts there. It must
+work on drawings never seen before.
 
 **Method** (one folder per project, `projects/<p>/`)
 1. *Understand first.* Look at every sheet (`clay/look.py`: `view`, `contact` = one picture per layer, `clusters`). Write

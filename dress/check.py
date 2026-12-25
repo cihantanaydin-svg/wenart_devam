@@ -1,0 +1,61 @@
+"""The building is locked: every part of the clay must be in the scene with the same surface (0.1 mm). Run on the scene that goes to the renderer; a difference stops the render.
+    python3 -m dress.check <scene.blend> <model.pkl>"""
+from __future__ import annotations
+import sys
+import numpy as np
+
+TOL = 1e-4
+
+
+def surface(V, F, n, seed=0):
+    """corners and scattered points of a surface"""
+    T = V[F]; a = np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1) / 2; g = np.random.default_rng(seed); i = g.choice(len(T), n, p=a / a.sum()); r = g.random((n, 2)); r[r.sum(1) > 1] = 1 - r[r.sum(1) > 1]
+    return np.vstack([V[np.unique(F)], T[i, 0] + r[:, :1] * (T[i, 1] - T[i, 0]) + r[:, 1:] * (T[i, 2] - T[i, 0])]), float(a.sum())
+
+
+def exact(p, A, B, C):
+    """distance of one point to many triangles, double precision, needles included: to the plane where the foot lies inside, else to the nearest edge"""
+    def edge(a, b):
+        d = b - a; t = np.clip(((p - a) * d).sum(1) / np.maximum((d * d).sum(1), 1e-30), 0, 1); return np.linalg.norm(a + t[:, None] * d - p, axis=1)
+    n = np.cross(B - A, C - A); l = np.linalg.norm(n, axis=1); ok = l > 1e-12; n = n / np.maximum(l, 1e-30)[:, None]; inside = ok.copy()
+    for a, b in ((A, B), (B, C), (C, A)): inside &= (np.cross(b - a, p - a) * n).sum(1) >= 0
+    return float(np.minimum(np.where(inside, np.abs(((p - A) * n).sum(1)), np.inf), np.minimum(np.minimum(edge(A, B), edge(B, C)), edge(C, A))).min())
+
+
+def far(P, V, F):
+    """greatest distance of points to a surface. The quick search is single precision and slips on needles: what it calls far is measured again exactly"""
+    from mathutils.bvhtree import BVHTree
+    o = V.mean(0); v, q = V - o, P - o; t = BVHTree.FromPolygons(v.tolist(), F.tolist(), all_triangles=True); d = np.array([t.find_nearest(p)[3] or 9.0 for p in q.tolist()]) if len(q) else np.zeros(1); m = float(d[d <= TOL / 2].max(initial=0))
+    for i in np.nonzero(d > TOL / 2)[0]: m = max(m, exact(q[i], v[F[:, 0]], v[F[:, 1]], v[F[:, 2]]))
+    return m
+
+
+def locked(world, skip=("plant",), points=400, say=print):
+    """compares the open scene with the clay -> list of differences"""
+    import bpy
+    from clay.world import mesh
+    bpy.context.view_layer.update(); have = {}; bad = []
+    for o in bpy.data.objects:
+        if o.type == "MESH" and o.get("part") is not None: have.setdefault(int(o["part"]), []).append(o)
+    n = 0
+    for i, p in enumerate(world.parts):
+        if p.kind in skip: continue
+        obs = have.pop(i, [])
+        if len(obs) != 1: bad.append((p.full, f"{len(obs)} times in the scene")); continue
+        o = obs[0]; me = o.data
+        if o.hide_render: bad.append((p.full, "hidden")); continue
+        if [m for m in o.modifiers if m.show_render]: bad.append((p.full, "has modifiers")); continue
+        if any(m and m.use_nodes and any(x.type == "DISPLACEMENT" for x in m.node_tree.nodes) for m in me.materials): bad.append((p.full, "a material moves the surface")); continue
+        v = np.empty(len(me.vertices) * 3); me.vertices.foreach_get("co", v); M = np.array(o.matrix_world); v = v.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3]; me.calc_loop_triangles(); f = np.empty(len(me.loop_triangles) * 3, int); me.loop_triangles.foreach_get("vertices", f); f = f.reshape(-1, 3)
+        V, F = mesh(p.solid); P, a = surface(V, F, points); Q, b = surface(v, f, points, 1)
+        if abs(a - b) > 2e-5 * a + 2e-5 * len(F) ** .5: bad.append((p.full, f"area {b:.5f}, clay {a:.5f} m2")); continue
+        d = max(far(P, v, f), far(Q, V, F)); n += 1
+        if d > TOL: bad.append((p.full, f"{d * 1000:.2f} mm away"))
+    for i in have: bad.append((str(i), "a part the clay does not have"))
+    say(f"lock test: {n} parts have the surface of the clay" + (f", {len(bad)} DIFFER" if bad else ", no difference")); [say("  !!", *b) for b in bad[:30]]; return bad
+
+
+if __name__ == "__main__":
+    import bpy
+    from clay.world import kept
+    bpy.ops.wm.open_mainfile(filepath=sys.argv[1]); sys.exit(1 if locked(kept(sys.argv[2])) else 0)
