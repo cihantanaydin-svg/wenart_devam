@@ -116,7 +116,8 @@ def tag(part_solid, rooms, back=None, off=.015):
     n = np.cross(L[:, 1] - L[:, 0], L[:, 2] - L[:, 0]); a = np.linalg.norm(n, axis=1); n = n / np.maximum(a, 1e-30)[:, None]
     lo, hi = L.reshape(-1, 3).min(0) - .1, L.reshape(-1, 3).max(0) + .1; R = [r for r in rooms if r.z0 < hi[2] and r.z1 > lo[2] and r.reach.intersects(box(*lo[:2], *hi[:2]))]
     out = Faces([], [], [], [])
-    mirror = back is not None and back.m; wide = a / np.maximum(np.max([np.linalg.norm(L[:, k] - L[:, k - 1], axis=1) for k in range(3)], axis=0), 1e-12)      # a needle thinner than 2 mm is never cut
+    mirror = back is not None and back.m; n = -n if mirror else n          # a mirrored copy turns every face round: without this its floors are ceilings
+    wide = a / np.maximum(np.max([np.linalg.norm(L[:, k] - L[:, k - 1], axis=1) for k in range(3)], axis=0), 1e-12)      # a needle thinner than 2 mm is never cut
     def put(T, sp, side, i):
         """T in the frame of the building -> world, looking the same way as the face it comes from"""
         T = np.asarray(T); m = np.cross(T[1] - T[0], T[2] - T[0])
