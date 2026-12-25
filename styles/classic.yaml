@@ -1,7 +1,7 @@
 # Classic: ivory panelled walls, herringbone oak, carved dark walnut, marble, brass, bottle green, a Persian rug. Everything in pairs round one centre.
 name: classic
 about:
-  palette: ["#e6dfd0 ivory wall, lighter mouldings", "#55341f walnut, close to mahogany", "#2f4439 bottle green", "#7d3a2e brick red, only in rug and small cushions", "#b08d55 brass", "#f0eeea marble, one dark vein"]
+  palette: ["#e6dfd0 ivory wall, lighter mouldings", "#55341f walnut, close to mahogany", "#33463a bottle green: velvet, curtains, kitchen", "#98a18e sage, only walls of dining and (paler) bedrooms", "#7d3a2e brick red, only rug, cushion, one throw", "#b08d55 brass", "#f0eeea marble, one dark vein"]
   woods: two, oak on the floor in herringbone, dark walnut for all furniture
   metal: brass with a soft shine, one lamp, one tap, one handle of it at a time; no chrome, no black steel inside
   full: rich and in order; pairs of lamps, chairs and cushions round one centre per wall; one dark thing in every picture (table, chest, curtain), one colour beside green at most
@@ -109,7 +109,7 @@ pieces:
   console:  {id: ClassicConsole_01, w: 1.3, most: .25, dye: [{colour: "#55341f", cloth: false, depth: .6}]}
   night:    {id: B07DBB7FVP, own: true, dye: [{colour: "#55341f", cloth: false, depth: .6}]}
   tablelamp: {id: B07DBDV67C, own: true, shade: .50, dye: [{under: .33, colour: "#b08d55", depth: .5, cloth: false}]}
-  desk:     {id: B07MJL3LWD, most: .2, dye: [{colour: "#55341f", cloth: false, depth: .4}]}
+  desk:     {id: B07MJL3LWD, most: .2, dye: [{colour: "#4a2c1a", cloth: false, depth: .4}]}
   deskchair: {id: B07B78LXZJ, dye: [{sat: .22, colour: "#55341f", depth: .6, cloth: false}, {colour: "#d2c6ac", depth: .8}]}
   officechair: {id: B01DN7NFRG}
   pendant_table: {id: Chandelier_01, drop: .95, count: 1, stem: .55, bulbs: [[0, 0, .30]], watt: 16}
@@ -117,6 +117,7 @@ pieces:
   pendant_bed: {id: Chandelier_01, drop: .60, stem: .55, bulbs: [[0, 0, .30]], watt: 14}
   pendant_hall: {id: lantern_chandelier_01, drop: .60, stem: .60, bulbs: [[0, 0, .25]], watt: 9}
 decor:
+  evening: 7          # one soft lamp more per room in the evening pictures, watts for 10 m2
   rug:      {how: tuft, art: B071J4VYW4, in: .20}
   rug_dining: {how: tuft, art: B071J4VYW4}
   rug_bed_art: B0723DGNGY

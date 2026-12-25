@@ -55,7 +55,8 @@ def meter(sc, q, out):
         if n_ > 300: faces = float(np.median(np.log2(a[m] / np.maximum(b[m], 1e-6)))); eff = float(np.clip(.42 / (np.percentile(a[m], 45) * 2 ** ev), .004, 1)); nd = eff ** (1 / max(faces, 2))          # one pane has two faces; a sheer before it hides that
     if inside:                                                 # the colour of the light comes from everything in the picture that is not too coloured itself: a brick wall beside a lamp says nothing about the daylight on the bed
         g = free & (np.round(idx) > 0) & ~np.isin(np.round(idx), list(none)) & (alb.min(-1) > .05) & (alb.mean(-1) < .92) & (alb.max(-1) - alb.min(-1) < .5 * alb.max(-1)); e = px[g] / alb[g]; k = e @ [.2126, .7152, .0722]; a_, b_ = np.percentile(k, (15, 85)); g = (k > a_) & (k < b_) & (k > 0); c = np.median(e[g] / k[g][:, None], 0)
-    white = (c / c.max()) ** (.70 if inside else .45) * (np.array([.975, 1, 1.045]) if inside else 1)
+    # a little of a warm light stays, a blue one goes completely
+    white = (c / c.max()) ** (.45 if not inside else .70 if c[0] >= c[2] else .97) * (np.array([.975, 1, 1.045]) if inside else 1)
     print(f"@ meter {q['world']}: light {lum:.3f}, colour {np.round(c / c.max(), 2).tolist()}, exposure {ev:.2f} (written {q['ev']}), window {nd:.2f}, {len(E)} wall pixels, {n_} through glass", flush=True); return ev, white.tolist(), nd, n_
 
 

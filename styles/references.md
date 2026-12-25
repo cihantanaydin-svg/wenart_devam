@@ -21,6 +21,10 @@ What the photos never have: beige walls, five kinds of wood, shiny floors, an em
 
 
 
+
+
+
+
 ## Industrial
 Looked at: 67 places filled with 65 single photos of Unsplash (images.unsplash.com, normal Unsplash licence, free for commercial use), picked out of about 560: living 10, dining 8, kitchen 9, bedroom 8, bathroom 8, hall 8, terrace 7, facade 9. Two photos serve in two rooms. Address, licence and what each one shows stand in the `manifest.json` files under `/home/user/work/refs/industrial/<room>/`. Pictures by makers of 3D rooms on Unsplash (many "living room" photos with numbers from 1615.. to 1618..) are renders and were left out. Not enough purely industrial homes could be found, so dining takes 3 cafes and 2 rooms of other styles, the hall takes offices, bedroom, bathroom and terrace take modern houses and hotels: use those for light and composition, not for furniture.
 
@@ -109,3 +113,34 @@ What the photos never have: handles one can see from far, frames on fronts, patt
 What this means for us (tried on the villa): 1. The draft was pale everywhere (dining 51 % bright, bath 1 % dark): one graphite plane in every room names the style (kitchen fronts, vanity, dining chairs, armchairs, console). 2. Walnut only once and large: the whole wall behind the bed, smooth fields of 1.05 m (`panels: {how: boards, where: head, high: 9, gap: 0}`), not slats. 3. Marble does three jobs: worktop with splash, bath wall, dining table. 4. A leather or lacquer model whose colour is not a photograph takes a dye only with `depth: 0`; with any depth it comes out black or glowing. 5. Greys must be written cool and dark (sofa #8f9194, rug #87898c): at #b5b4b1 the morning sun makes them cream. 6. A sofa with round arms makes the cushions float: test it with its cushions before a room is built. 7. A frameless mirror (`frame: null`) of 1.10 x .80; at 1.20 it cuts into a wall in one bath. 8. Rotate the prints (`kinds: [block, horizon, line]`), or the hall shows the same picture twice.
 
 Sources: Unsplash (https://unsplash.com/license), single photos by address `https://images.unsplash.com/photo-<number>`. Commercial use: yes. The photos are only looked at.
+
+## Classic
+Looked at: 64 photos of images.unsplash.com (normal Unsplash licence, free for commercial use; the Unsplash research dataset was not used), 62 different ones, because two houses serve for terrace and facade: living 8, dining 7, kitchen 8, bedroom 10, bathroom 7, hall 7, terrace 8, facade 9. Addresses, licence and what each one shows stand in `/home/user/work/refs/classic/<room>/manifest.json`. Left out: renders (the staged rooms of one big render maker look classic but are computer pictures) and a green kitchen with a maker's name on the oven.
+Thin spots: dining, bathroom and hall have only 7, and in every room type some are neighbours (american traditional, transitional, hotels, one ballroom, one old bank). They are used for light, order and materials, not for furniture shapes. No good free photo of a french or english *private* dining room or bathroom was found.
+
+| room | what makes it good |
+|---|---|
+| living | strict order round one axis: one big picture or a chimney in the middle, two equal lamps on two equal tables (3 of 8), cushions in mirror order. Buttoned sofa in pale grey, oat or mauve (5 of 8), never in a strong colour; the strong colour sits in cushions, curtains or chairs. One dark wood or a dark lamp shade in every picture. Low table light to look at: glass, brass, marble. Rug with a border or an old pattern. Books and one bowl on the table, flowers white |
+| dining | dark polished table with turned or carved legs, upholstered or carved chairs of one kind, chandelier with many arms on the axis of the table, herringbone oak, long curtains, a gold framed mirror over a sideboard. Flowers low, in the middle |
+| kitchen | framed fronts (7 of 8), white or ivory (8 of 8), upper cupboards with a crown up to the ceiling, glass doors with bars in some; one block in another colour (blue, grey, green) or a dark top; knobs and cup pulls; brick tiles or marble behind the hob; warm light under the cupboards; the tap is a tall swan neck |
+| bedroom | bed against the middle of the wall, an equal lamp on both sides in all 10, headboard tall and upholstered (8), buttoned (5); white bedding, one throw or runner in a full colour over the foot, cushions in rows; one mirror, picture or small ornament exactly over the bed; walls coloured or papered in 7 of 10 (rose grey, olive, leaf paper, blue silk) with white mouldings; night chests dark, or carved |
+| bathroom | white marble with clear dark veins or white brick tiles, small black and white floor; oval or framed mirror in gold; taps with two cross handles; vanity as a piece of furniture with framed fronts, in dark walnut or full blue, stone top; lamps in pairs with shades; white flowers |
+| hall | arch or double door on the axis, panelled walls with a dado, black and white stone floor or patterned runner, pictures in gold frames in mirror order, wall lamps with warm light, a palm |
+| terrace | white columns, seats in dark iron or white cane with thick cushions, lantern beside a dark panelled door, equal planters left and right, loungers in line with the house |
+| facade | pale stone or cream wall and everything that frames a tone lighter: cornices, window surrounds, columns. Dark thin slate roof, black iron rails, dark lacquered door, barred white windows, clipped box or yew, water in front that mirrors the axis |
+
+Measured (median per room type, L from 0 to 100): light walls L 80 to 84 and nearly neutral (b 0 to 3: white with a little grey or cream, not yellow). Mean brightness 61 to 72 inside. Darker than L 35 is 10 % of a living room, 13 % of a dining room, 14 % of a bathroom, 7 % of kitchen and bedroom, 21 % of a facade picture. This dark part (wood, curtains, iron) is what makes the style: a pale room with gold in it looks like a wedding hall. Colours that return: greige `#bcbbbb` to `#c4bdb5`, stone `#a79d94`, mid brown `#695142` to `#837367`, near black brown `#2d1c15` to `#423a30`, honey `#ab7a58`. One full colour per room (blue, green or red), on 5 to 10 % of the picture.
+
+What the photos never have: a room without anything dark, whitewashed wood beside gold, single things out of line, bare bulbs, black steel furniture, two metals side by side at one basin, a small picture that does not sit on an axis, a moulding that runs through a picture or over the edge of a beam, plain low headboards, more than one strong colour beside the green or blue.
+
+What we took from it: ivory walls with lighter mouldings, sage in the dining room and paler in the bedrooms; herringbone oak in mid brown and carved dark walnut for all furniture; cream buttoned sofa, bottle green velvet for chairs, curtains, throw and kitchen fronts; brick red only in rug, small cushion and one throw; brass; white marble; black and white floor in hall, kitchen and bath.
+
+Sources (each is `https://images.unsplash.com/photo-<number>`):
+- living: 1493663284031-b7e3aefcae8e, 1545083036-b175dd155a1d, 1582037928769-181f2644ecb7, 1590381105924-c72589b9ef3f, 1590490360182-c33d57733427, 1592247350271-c5efb34dd967, 1598928506311-c55ded91a20c, 1672927936377-97d1be3976cd
+- dining: 1505409628601-edc9af17fda6, 1516455590571-18256e5bb9ff, 1519167758481-83f550bb49b3, 1519225421980-715cb0215aed, 1550966871-3ed3cdb5ed0c, 1593136596203-7212b076f4d2, 1593696140826-c58b021acf8b
+- kitchen: 1495433324511-bf8e92934d90, 1507089947368-19c1da9775ae, 1560185127-1902ccdc5094, 1574739782594-db4ead022697, 1588854337115-1c67d9247e4d, 1588854337221-4cf9fa96059c, 1601760561441-16420502c7e0, 1601760562234-9814eea6663a
+- bedroom: 1505692952047-1a78307da8f2, 1505693314120-0d443867891c, 1505693416388-ac5ce068fe85, 1559599238-308793637427, 1560184897-502a475f7a0d, 1582582621959-48d27397dc69, 1588046130717-0eb0c9a3ba15, 1592229505678-cf99a9908e03, 1598928636135-d146006ff4be, 1609949279531-cf48d64bed89
+- bathroom: 1507086182422-97bd7ca2413b, 1533759413974-9e15f3b745ac, 1552321554-5fefe8c9ef14, 1560448075-bb485b067938, 1564540583246-934409427776, 1587527901949-ab0341697c1e, 1609946860441-a51ffcf22208
+- hall: 1481277542470-605612bd2d61, 1498409570040-05bf6d3dd5b5, 1516455207990-7a41ce80f7ee, 1524230572899-a752b3835840, 1554907984-15263bfd63bd, 1565182999561-18d7dc61c393, 1573052905904-34ad8c27f0cc
+- terrace: 1416331108676-a22ccb276e35, 1527359443443-84a48aec73d2, 1560184897-ae75f418493e, 1570129477492-45c003edd2be, 1572120360610-d971b9d7767c, 1584738766473-61c083514bf4, 1593714604578-d9e41b00c6c6, 1625602812206-5ec545ca1231
+- facade: 1464146072230-91cabc968266, 1492889971304-ac16ab4a4a5a, 1498307833015-e7b400441eb8, 1504615755583-2916b52192a3, 1505843513577-22bb7d21e455, 1566908829550-e6551b00979b, 1570129477492-45c003edd2be, 1571939228382-b2f2b585ce15, 1593714604578-d9e41b00c6c6

@@ -11,7 +11,7 @@ from dress.slope import Slope
 _, SH = M.load(); BACK = "derelict_airfield_01"              # the photographed land and clouds behind it all
 MAIN = "tower A"; TOWERS = {MAIN: Frame(), "tower B": Frame((38.55, 0), mirror=True), "tower C": C.PLACE}          # as placed in model.py: one type, three times
 LAT, NORTH = 39.0, 90.0                                      # sun of the middle of Turkey; on the plans the compass points left: x looks south, y looks east
-FLOOR = W.FLOORS[2]; FLAT = "floor3/west_"                   # the furnished flat
+FLOOR = W.FLOORS[2]; FLAT = "floor3/west_"; SAMPLE = "floor4"          # the furnished flat; the floor whose curtains and lamps stand on all other floors too
 
 RULES = [  # (part, side or space, finish)
     ("site/land/roads", None, "out/road"), ("site/land/pavements", None, "out/steps"), ("site/land/lowered pavement*", None, "out/steps"), ("site/garden/kerb*", None, "out/poolrim"), ("site/garden/narrow bed*", None, "out/poolrim"), ("site/garden/garden wall", None, "out/gardenwall"), ("site/ramp/walls*", None, "out/gardenwall"),
@@ -37,6 +37,7 @@ def site():
     b = D.assemble(M, {"base A-B": Frame(), "block C": C.PLACE}, {"base A-B": [T.Storey("ground", 0, 3 - W.SLAB, text("ground")), T.Storey("mezzanine", 3, 5.5 - W.SLAB, text("mezzanine"), high=(5.13,))], "block C": [T.Storey("low", 0, 3 - W.SLAB), T.Storey("upper", 3, 5.5 - W.SLAB, high=(5.13,))]}, same=False)
     X = W.Shape(SH); doors = [g for p, _ in W.DOORS + [((2.52, 11.77), 0)] for g in (X.gap(*p), W.fg(X.gap(*p)))]          # doors in thin walls leave no recess in the clay: their openings come from the plan
     for r in s["rooms"][MAIN]: r.reach = unary_union([r.reach, *(g.buffer(.004, join_style=2) for g in doors if g.distance(r.area) < .02 and (g & r.reach).area < .1 * g.area)])
+    for g in TOWERS: s["rooms"][g] = [r for r in s["rooms"][g] if g == MAIN and r.storey in (FLAT[:6], SAMPLE)]          # 42 flats are one flat: curtains and lamps are made on one floor, outside() sets them up on all others
     for k in ("rooms", "kinds", "cover", "frames"): s[k].update(b[k])
     for r in b["rooms"]["base A-B"]: s["kinds"][r.key] = "shop" if r.area.area > 100 else s["kinds"][r.key]          # the shops and their mezzanines
     for k in s["kinds"]:                                     # stairs, corridors, lift and shafts: no curtains, no carpet
@@ -69,11 +70,31 @@ def layout(site):
 FURNISHED = [FLAT + k for k in ("salon", "oturma", "yatak", "cocuk", "mutfak", "banyo", "wc", "hol")]
 
 
+def others():
+    """every other floor of the three towers -> (tower, how it lies in the world seen from the sample floor), without the floor of the furnished flat"""
+    z0 = W.FLOORS[int(SAMPLE[-1]) - 1]
+    for g, f in TOWERS.items():
+        o, x, y = f.out([(0, 0), (1, 0), (0, 1)])
+        for z in W.FLOORS:
+            if g != MAIN or z not in (z0, FLOOR): yield g, z, K.mathutils.Matrix([[x[0] - o[0], y[0] - o[0], 0, o[0]], [x[1] - o[1], y[1] - o[1], 0, o[1]], [0, 0, 1, z - z0], [0, 0, 0, 1]])
+
+
+def repeat(F):
+    """curtains and lamps of the sample floor on the other floors: the same meshes in other places"""
+    z0 = W.FLOORS[int(SAMPLE[-1]) - 1]; K.bpy.context.view_layer.update(); obs = [o for g in F.made if g.root and z0 - .1 < g.root.matrix_world.translation.z < z0 + 2.9 for o in g.obs]
+    for g, z, M_ in others():
+        for o in obs:
+            c = o.copy(); c.parent = None; c.matrix_world = M_ @ o.matrix_world; [k.objects.link(c) for k in o.users_collection]
+
+
 def outside(F):
-    """two chairs with a small table and a pot on the balconies of the flat, pots on some others; mats and lamps at the house door"""
+    """on the balconies of the towers a pot here and there, on every second one of tower A chairs that look out; mat and lamps at the house door"""
+    repeat(F)
     for k, z in enumerate(W.FLOORS):
         F.pot_out(-1.38, .95, z, k, 1.4, size=.75); F.pot_out(11.55, -1.10, z, k + 2, 1.35, size=.75)
-        if k % 2 == 0: F.seat_out(-.75, -.55, z, 135, w=.7); F.seat_out(9.35, -1.12, z, 180, w=.7); F.seat_out(10.25, -1.12, z, 180, w=.7)
+        if k % 2 == 0: F.seat_out(-.62, .30, z, 285, w=.7); F.seat_out(8.95, -.62, z, 8, w=.7); F.seat_out(10.15, -.62, z, 352, w=.7); F.table_out(9.55, -.70, z, .20, .44, ("book",))
+    for k, (x, y, z, n) in enumerate((*(M_ @ K.mathutils.Vector((*p, 0)))[:2], z, n) for g, z, M_ in others() for n, p in enumerate(((-1.38, .95), (11.55, -1.10), (-1.38, W.MID - .95))) if g != MAIN):
+        if k * 5 % 7 < 4: F.pot_out(x, y, z, k, 1.3 + .1 * (k % 3), size=.75, grass=k % 5 == 0)
     F.doormat(-.55, 10.65, 0, 270); F.lamp_wall(-.10, 9.72, 2.35, 270); F.lamp_wall(-.10, 11.70, 2.35, 270)
 
 
