@@ -170,7 +170,7 @@ class Furnish:
                 """what stood at the wall moves off it by the thickness of the panel"""
                 for i in its:
                     q = np.array(self.off(i, 0, i.d / 2)); fw = np.array([math.sin(math.radians(i.face)), -math.cos(math.radians(i.face))]); far = (q - a) @ n
-                    if fw @ n > .95 and far < d and t0 - .1 < (q - a) @ u < t1 + .1: i.x += n[0] * (d - far); i.y += n[1] * (d - far)
+                    if fw @ n > .95 and -.12 < far < d and t0 - .1 < (q - a) @ u < t1 + .1: i.x += n[0] * (d - far); i.y += n[1] * (d - far)
             for t0, t1 in free:
                 g = Group("wall panel"); w = t1 - t0
                 if how == "frames":
@@ -461,7 +461,10 @@ class Furnish:
                 if th < .096: near = [min((min(np.linalg.norm(e - k) for k in (g.a, g.b)) for r in R for g in self.gap[r.key] if not g.glass), default=0) for e in ends]          # an open leaf: the end that stands free
                 else: near = [min(min(np.linalg.norm(e - np.asarray(k)) for k in r.area.simplify(.02).exterior.coords) for r in R) for e in ends]          # a closed one: its hinge is on the side of the cross wall
                 free = ends[int(np.argmax(near))]; v = (m - free) / np.linalg.norm(m - free); a = free + v * .065
-                for s_, d in ((-1, face[0]), (1, face[1])): g = Group("lever"); f = n * s_; k = self.S.get("handle", self.S["metal"]); g.lathe([(.025, 0), (.025, .007), (.022, .009)], k, n=28).rotation_euler = (math.pi / 2, 0, 0); x = 1 if v @ np.array([-f[1], f[0]]) > 0 else -1; g.tube([(0, 0, 0), (0, -.048, 0), (x * .012, -.052, 0), (x * .125, -.052, 0)], .0085, k, n=16, soft=1); g.lathe([(.024, 0), (.024, .006), (.021, .008)], k, at=(0, 0, -.075), n=28).rotation_euler = (math.pi / 2, 0, 0); self.put(g, *(a + f * (d - .0005)), z0 + 1.05, math.degrees(math.atan2(f[0], -f[1])))
+                for s_, d in ((-1, face[0]), (1, face[1])):
+                    f = n * s_
+                    if self.ray((*(a + f * (d + .003)), z0 + 1.05), (*f, 0), .065): continue          # a wall stands right before this face
+                    g = Group("lever"); k = self.S.get("handle", self.S["metal"]); g.lathe([(.025, 0), (.025, .007), (.022, .009)], k, n=28).rotation_euler = (math.pi / 2, 0, 0); x = 1 if v @ np.array([-f[1], f[0]]) > 0 else -1; g.tube([(0, 0, 0), (0, -.048, 0), (x * .012, -.052, 0), (x * .125, -.052, 0)], .0085, k, n=16, soft=1); g.lathe([(.024, 0), (.024, .006), (.021, .008)], k, at=(0, 0, -.075), n=28).rotation_euler = (math.pi / 2, 0, 0); self.put(g, *(a + f * (d - .0005)), z0 + 1.05, math.degrees(math.atan2(f[0], -f[1])))
 
     def switch(self, n=1):
         g = Group("switch"); m = self.S.get("switch", T.WHITE); g.block((-.0405, -.009, -.0405), (.0405, 0, .0405), m, .002); g.block((-.030, -.0125, -.030), (.030, -.008, .030), m, .0015); return g
@@ -708,7 +711,9 @@ class Furnish:
         for k, (x, y) in enumerate(self.corners(r, .36, 1)): self.pot(r, x, y, "plant", seed=4)
 
     def desk(self, r, i, office=False):
-        g = self.piece("desk", i, w=max(i.w, .9), **({"key": "worktop"} if office and "worktop" in self.P else {})); z = i.z + min(g.size[2], .78); x, y = self.off(i, .05, -i.d / 2 - (.12 if office else .02)); self.piece("officechair" if office and "officechair" in self.P else "deskchair" if "deskchair" in self.P else "chair", x=x, y=y, z=i.z, face=i.face + 180 + 12, w=None); h = Group("work"); T.laptop(h, (.02, -.02, 0), .08); T.books(h, (-.36, .05, 0), 3, seed=31, tones=self.D.get("books", ("#d8cfc0",)), big=.8); cup(h, (.27, .02, 0), self.S["pot2"]); self.put(h, i.x, i.y, z, i.face)
+        if office and C.size(self, "worktop" if "worktop" in self.P else "desk", max(i.w, .9))[1] < .62 * i.d: g = Group("desk"); C.top_table(g, i.w - .01, i.d - .01, self.S, self.D); self.put(g, i.x, i.y, i.z, i.face)          # a writing table is no desk for an office
+        else: g = self.piece("desk", i, w=max(i.w, .9), **({"key": "worktop"} if office and "worktop" in self.P else {}))
+        z = i.z + min(g.size[2], .78); x, y = self.off(i, .05, -i.d / 2 - (.12 if office else .02)); self.piece("officechair" if office and "officechair" in self.P else "deskchair" if "deskchair" in self.P else "chair", x=x, y=y, z=i.z, face=i.face + 180 + 12, w=None); h = Group("work"); T.laptop(h, (.02, -.02, 0), .08); T.books(h, (-.36, .05, 0), 3, seed=31, tones=self.D.get("books", ("#d8cfc0",)), big=.8); cup(h, (.27, .02, 0), self.S["pot2"]); self.put(h, i.x, i.y, z, i.face)
 
     def closet(self, r, i):
         """a wardrobe from the floor to over head height; doors in the style's front"""

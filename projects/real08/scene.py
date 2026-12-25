@@ -49,7 +49,7 @@ def site():
     X = W.Shape(sheets()); doors = [g for p, _ in W.DOORS + [((2.52, 11.77), 0)] for g in (X.gap(*p), W.fg(X.gap(*p)))]          # doors in thin walls leave no recess in the clay: their openings come from the plan
     for r in s["rooms"][MAIN]: r.reach = unary_union([r.reach, *(g.buffer(.004, join_style=2) for g in doors if g.distance(r.area) < .02 and (g & r.reach).area < .1 * g.area)])
     for g in TOWERS: s["rooms"][g] = [r for r in s["rooms"][g] if g == MAIN and r.storey in (FLAT[:6], SAMPLE)]          # 42 flats are one flat: curtains and lamps are made on one floor, outside() sets them up on all others
-    for k in ("rooms", "kinds", "cover", "frames"): s[k].update(b[k])
+    for k in ("rooms", "kinds", "cover", "frames", "hull"): s[k].update(b[k])
     basin = T.cut_at([p for p in s["world"].parts if p.kind == "water"], -.4).buffer(.03); s["zone"] = lambda c, g: "pool" if g == "site" and c[2] < -.2 and basin.contains(Point(c[:2])) else None
     for k in s["kinds"]:                                     # stairs, corridors, lift and shafts: no curtains, no carpet; the shops are fitted out by shops()
         if re.search("floor./(room|escape)|upper/room2|ground/|mezzanine/", k) and s["kinds"][k] != "bath": s["kinds"][k], s["cover"][k] = "hall", "ceramic"
@@ -161,5 +161,5 @@ def garden():
     ground = unary_union(beds).buffer(-.2); low = []; [low.append(q) for q in dots if ground.contains(Point(q)) and all(np.hypot(q[0] - k[0], q[1] - k[1]) > .42 for k in low)]; g = np.random.default_rng(3); low = [(*q, .24, float(g.uniform(.35, .6)), level(*q)) for q in low]
     patch = unary_union([Point(q[:2]).buffer(.5) for q in low]).buffer(.3).buffer(-.3); soil = [(b, z) for a, z in soil + [(a & patch, z) for a, z in lawn[:2]] for b in polys(a) if b.area > .05]; lawn = [(a - patch, z) for a, z in lawn]          # flowers stand in earth
     K.lavender(low[::2]); K.tall_grass(low[1::4]); K.bushes([(*q[:3], q[2] * 1.4, q[4]) for q in low[3::4]], "low balls", seed=8, leaf_size=.55, dense=1.1, loose=.15); K.bushes([(*q, .50, .85, level(*q)) for q in green], "green bushes", seed=6, leaf_size=.8, dense=1.4, loose=.35)
-    paint = ("white", "compact silver", "graphite", "compact white", "navy", "compact graphite", "silver", "compact sand")
+    paint = ("white", "graphite", "silver", "sand", "navy", "white", "silver", "graphite")
     return dict(plot=plot, road=street | view, pavement=False, z=0.0, hole=NEAR.buffer(-.05), levels=level, first=17, floors=(3, 4, 4, 5), ways=[(K.onward(LineString([(0, m), (50, m)])), 4 * w4), (LineString([north(20), north(400)]), a_)], streets=street, lawn=lawn, beds=soil, trees=[(*q, 1.14 if k < len(trees) else .95) for k, q in enumerate(trees + three)], shrubs=[(*q, .42) for q in dark], cars=[(x, y, a, paint[k * 3 % 8]) for k, (x, y, a) in enumerate(cars) if g.random() < .5 and min(np.hypot(x - e[0], y - e[1]) for e in eyes) > 11])

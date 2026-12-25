@@ -216,6 +216,7 @@ def lend(blend, out, width, samples, views):
         if sh(f"ls {f} && ls /opt | grep -q blender && which blender", quiet=True, every=1)[0]: sh("ls -t /tmp/*.blend | tail -n +9 | xargs -r rm", quiet=True, every=1); put(blend, f)
     locks = [open(f"{d_}/pod.card{k}", "w") for k in range(here().get("cards", 1))]; card = None
     try:
+        if width <= 1300: card = secrets.randbelow(len(locks))          # a small test does not wait behind eight big pictures: the card has memory for two scenes
         while card is None:
             for k, l in enumerate(locks):
                 try: fcntl.flock(l, fcntl.LOCK_EX | fcntl.LOCK_NB); card = k; break

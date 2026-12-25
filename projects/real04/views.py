@@ -8,5 +8,5 @@ VIEWS = {
     "court": dict(eye=at(7.4, 17.2, 4.57), to=at(-4.6, 15.9, 4.57), lens=21, shift=.12, hour=16.0, ev=1.8, bright=-.95, lamps=True),
     "living": dict(eye=at(14.02, 6.45, 1.6), to=at(9.6, .5, 1.6), lens=21, shift=-.005, hour=16.2, ev=4.3, white=4300, lamps=True, dim=.45, room="basement/salon2"),
     "bed": dict(eye=at(11.0, 5.55, 4.6), to=at(8.4, 2.4, 4.6), lens=20, shift=-.06, hour=16.2, ev=4.7, white=4300, lamps=True, dim=.45, room="ground/e_yatak2"),
-    "bath": dict(eye=at(9.30, 11.77, 4.35), to=at(9.38, 9.94, 4.35), lens=21, ratio=1.2, shift=-.08, hour=15.0, ev=7.4, white=3000, lamps=True, room="ground/banyo2,ground/koridor2"),
+    "bath": dict(eye=at(9.25, 11.78, 4.4), to=at(9.25, 9.78, 4.4), lens=20, shift=-0.165, hour=15.0, ev=7.4, white=3000, lamps=True, room="ground/banyo2,ground/koridor2"),
 }

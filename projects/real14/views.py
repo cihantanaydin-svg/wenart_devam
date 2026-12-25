@@ -9,5 +9,5 @@ VIEWS = {
     "garden": dict(eye=on(-.7, 38.0, 1.9), to=at(8.0, 6.0, 0), lens=20.5, shift=.30, day=110, hour=14.3, ev=.35, bright=-.5, lamps=True),
     "living": dict(eye=at(14.28, 13.42, 14.05), to=at(18.38, 10.42, 14.05), lens=20, shift=-.08, hour=7.4, ev=4.3, white=4900, lamps=True, dim=.45, room="floor4/east_salon"),
     "kitchen": dict(eye=at(19.62, 13.95, 14.05), to=at(20.72, 17.4, 14.05), lens=20, shift=-.09, hour=8.0, ev=4.6, white=4900, lamps=True, dim=.45, room="floor4/east_kitchen"),
-    "bath": dict(eye=at(12.08, 15.0, 14.05), to=at(10.85, 13.75, 14.05), lens=17, shift=-.30, hour=10.0, ev=6.0, white=4500, lamps=True, more=2, room="floor4/east_bath"),
+    "bath": dict(eye=at(11.62, 15.08, 14.05), to=at(10.90, 13.21, 14.05), lens=20, shift=-0.21, hour=10.0, ev=6.0, white=4500, lamps=True, more=2, room="floor4/east_bath"),
 }
