@@ -428,9 +428,12 @@ class Furnish:
         """a socket near t metres along a wall, where the whole plate lies on it"""
         s = self.spot(r, e, t, r.z0 + z, .071 * n, .072, far)
         if not s: return
-        g = Group("socket"); m = self.S.get("switch", T.WHITE)
-        for i in range(n): x = (i - (n - 1) / 2) * .071; g.block((x - .0352, -.008, -.036), (x + .0352, 0, .036), m, .002); g.lathe([(.0205, 0), (.0205, .0085)], m, at=(x, 0, 0), n=32).rotation_euler = (math.pi / 2, 0, 0); g.lathe([(.0185, 0), (.0185, .0088)], dict(kind="lacquer", colour="#d5d3cd", gloss=.4), at=(x, 0, 0), n=32).rotation_euler = (math.pi / 2, 0, 0); [g.lathe([(.0024, 0), (.0024, .0091)], T.BLACK, at=(x + k * .0095, 0, 0), n=14).__setattr__("rotation_euler", (math.pi / 2, 0, 0)) for k in (-1, 1)]
-        self.stick(g, s, r.z0 + z)
+        g = Group("socket"); self.plug(g, (0, 0, 0), n); self.stick(g, s, r.z0 + z)
+
+    def plug(self, g, at, n=2):
+        """n sockets side by side: square plates, a round well, two holes"""
+        m = self.S.get("switch", T.WHITE); x0, y, z = at; quarter = lambda o: o.__setattr__("rotation_euler", (math.pi / 2, 0, 0))
+        for i in range(n): x = x0 + (i - (n - 1) / 2) * .071; g.block((x - .0352, y - .008, z - .036), (x + .0352, y, z + .036), m, .002); quarter(g.lathe([(.0205, 0), (.0205, .0085)], m, at=(x, y, z), n=32)); quarter(g.lathe([(.0185, 0), (.0185, .0088)], dict(kind="lacquer", colour="#d5d3cd", gloss=.4), at=(x, y, z), n=32)); [quarter(g.lathe([(.0024, 0), (.0024, .0091)], T.BLACK, at=(x + k * .0095, y, z), n=14)) for k in (-1, 1)]
 
     def dress_window(self, r, q, seed=0):
         """long curtains where the wall below is free, else a blind. The rail hangs before whatever stands out of the wall there (beam, column): the deepest fold stays 25 mm clear of it"""
@@ -690,8 +693,12 @@ class Furnish:
         for p, q in up:
             z0 = top + bh; h = K.get("upper_high", .78); ud = .35; g.block((-X + p, y0 - ud + .02, z0), (-X + q, min(back(-X + x) for x in np.linspace(p + .02, q - .02, 9)), z0 + h), s["kitchen"], 0); W.fronts(g, -X + p, -X + q, z0, z0 + h, y0 - ud + .02, s, n=max(1, round((q - p) / .5)), how=how, mat="kitchen", pull=pull if pull != "bar" else "none"); self.strip(g, s, -X + p + .03, -X + q - .03, y0 - ud + .055, z0, (-X + o["hob"] - .31, -X + o["hob"] + .31) if "hob" in o and K.get("hood", True) else None)
         if "hob" in o and up and K.get("hood", True): c = -X + o["hob"]; z = top + bh; g.block((c - .299, y0 - .36, z - .034), (c + .299, y0 - .01, z - .001), s.get("hood", dict(kind="metal", colour="#b9bbbb", gloss=.6)), .003); g.block((c - .299, y0 - .385, z - .028), (c + .299, y0 - .355, z - .004), dict(kind="lacquer", colour="#17181a", gloss=.7), .002); [g.lathe([(.0005, -.0345), (.022, -.0345)], dict(kind="glow", kelvin=3000, strength=2.5), at=(c + e * .2, y0 - .10, z)) for e in (-1, 1)]
-        g.deep = d
-        for x, what in self.apart(o.get("still", []), w, [(o[k] - .30, o[k] + b) for k, b in (("hob", .30), ("sink", .38)) if k in o] + ([(0, jl + .02)] if jl else []) + ([(w - jr - .02, w)] if jr else [])): still(self, g, (-X + x, y0 - .20, top), what)
+        g.deep = d; put = []; shut_ = up or ([(0, w)] if o.get("back") else [])
+        for x, what in self.apart(o.get("still", []), w, [(o[k] - .30, o[k] + b) for k, b in (("hob", .30), ("sink", .38)) if k in o] + ([(0, jl + .02)] if jl else []) + ([(w - jr - .02, w)] if jr else [])): still(self, g, (-X + x, y0 - .20, top), what); put.append((x, what))
+        free = [(o[k] - .42, o[k] + .42) for k in ("hob", "sink") if k in o] + self.panes(r, i, r.z0 + top + .40) + [(x - .14, x + .26) for x, what in put if what in ("boards", "vase", "herbs")]; near = next((x for x, what in put if what in ("kettle", "coffee")), w * .6)          # sockets over the worktop: beside the kettle, on a flat piece of wall or on the tiles, never over hob or sink
+        for x in sorted(np.arange(jl + .14, w - jr - .14, .02), key=lambda x: abs(abs(x - near) - .21)) if K.get("sockets", True) and not wall.is_empty else ():
+            y = [back(-X + x + k) for k in (-.10, 0, .10)]; on = [p + .09 < x < q - .09 for p, q in shut_]; off = [p - .09 < x < q + .09 for p, q in shut_]
+            if max(y) - min(y) < .0015 and y[1] < y0 + .16 - .004 and not any(a - .08 < x < b + .08 for a, b in free) and (any(on) or not any(off)) and self.ray((*self.off(i, -X + x, y[1] - .30), r.z0 + top + .27), (*(np.array(self.off(i, 0, 1)) - self.off(i, 0, 0)), 0), .33): self.plug(g, (-X + x, y[1] - (.0112 if any(on) else .0004), top + .27)); break
         self.put(g, i.x, i.y, r.z0, i.face)
 
     def behind(self, i, z):
