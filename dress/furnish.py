@@ -93,9 +93,9 @@ class Furnish:
         """hangs a thing on a wall: t metres from its left end"""
         a, n = (gap_or_edge.a, gap_or_edge.n) if isinstance(gap_or_edge, Gap) else (gap_or_edge[0], gap_or_edge[2]); b = gap_or_edge.b if isinstance(gap_or_edge, Gap) else gap_or_edge[1]; u = (b - a) / np.linalg.norm(b - a); p = a + u * t; p = p + n * self.skin_at(p, n, z); return self.put(g, *p, z, math.degrees(math.atan2(n[0], -n[1])))
 
-    def skin_at(self, p, n, z):
-        """how thick the panel on the wall is at this spot (0 without one)"""
-        return max([t for a, b, m, t, z0, z1 in getattr(self, "skins", []) if m @ n > .99 and abs((p - a) @ m) < .02 and z0 - .01 <= z <= z1 and -.01 < (p - a) @ (b - a) / np.linalg.norm(b - a) < np.linalg.norm(b - a) + .01] or [0.0])
+    def skin_at(self, p, n, z, big=True):
+        """how thick the panel on the wall is at this spot (0 without one). big: also the mouldings, on which a picture lies, while a switch sits on the wall between them"""
+        return max([t for a, b, m, t, z0, z1, *frames in getattr(self, "skins", []) if (big or not frames) and m @ n > .99 and abs((p - a) @ m) < .02 and z0 - .01 <= z <= z1 and -.01 < (p - a) @ (b - a) / np.linalg.norm(b - a) < np.linalg.norm(b - a) + .01] or [0.0])
 
     def ray(self, p, v, far):
         """the first thing of the building seen from a point: (distance, direction of its face, kind of part), or None. Frame of the building"""
@@ -120,7 +120,7 @@ class Furnish:
                 m0 = s[1] if m0 is None else m0; D.append((*(p + n * (.30 - s[0]) + u * dx), z + dz))
         D = np.array(D); m = m0[:2] / np.linalg.norm(m0[:2]); far = (D[:, :2] - D[0, :2]) @ m
         if np.abs(far).max() > .002: return None
-        q = p + m * ((D[0, :2] - p) @ m); return q + m * self.skin_at(q, m, z), m
+        q = p + m * ((D[0, :2] - p) @ m); return q + m * self.skin_at(q, m, z, max(w, h) > .3), m
 
     def over(self, p, n, z, off=.22):
         """how much air is over a spot before a wall (under a flight of stairs it is little)"""
@@ -166,6 +166,11 @@ class Furnish:
                 if min(c0, L) - t > .34: free.append((t, min(c0, L)))          # an opening that lies past the end of this wall does not make the wall longer
                 t = max(t, c1)
             free = [q for t0, t1 in free for q in self.runs(a, u, n, t0, t1, r.z0 + .16, r.z0 + min(top, 2.0)) if q[1] - q[0] > .34]
+            def clear(d, t0, t1, a=a, u=u, n=n):
+                """what stood at the wall moves off it by the thickness of the panel"""
+                for i in its:
+                    q = np.array(self.off(i, 0, i.d / 2)); fw = np.array([math.sin(math.radians(i.face)), -math.cos(math.radians(i.face))]); far = (q - a) @ n
+                    if fw @ n > .95 and far < d and t0 - .1 < (q - a) @ u < t1 + .1: i.x += n[0] * (d - far); i.y += n[1] * (d - far)
             for t0, t1 in free:
                 g = Group("wall panel"); w = t1 - t0
                 if how == "frames":
@@ -177,14 +182,11 @@ class Furnish:
                             for wide, deep in prof[:2]:
                                 o = (prof[0][0] - wide) / 2; [g.block(p, v, m, .0015) for p, v in (((x0 + o, -deep, z0 + o), (x0 + o + wide, 0, z1 - o)), ((x1 - o - wide, -deep, z0 + o), (x1 - o, 0, z1 - o)), ((x0 + o + wide, -deep, z0 + o), (x1 - o - wide, 0, z0 + o + wide)), ((x0 + o + wide, -deep, z1 - o - wide), (x1 - o - wide, 0, z1 - o)))]
                     if low: g.block((t0, -.020, low - .012), (t1, 0, low + .022), m, .004); g.block((t0, -.012, low - .032), (t1, 0, low - .010), m, .003)
-                    self.wall(g, e, 0, r.z0); continue
+                    self.wall(g, e, 0, r.z0); self.skins.append((a + u * t0, a + u * t1, n, .0172, r.z0, r.z0 + top, "frames")); clear(.021, t0, t1); continue
                 if how == "slats":
                     d, wide, step = .027, c.get("batten", .027), c.get("step", .040); g.block((t0, -.006, .0), (t1, 0, top), self.S.get("felt", dict(kind="lacquer", colour="#1b1a19", gloss=.05)), 0); k = int((w - wide) / step); [g.block((x, -d, .0), (x + wide, -.006, top), m, .0015, grain=2) for x in np.linspace(t0, t1 - wide, k + 1)]
                 else: d = .018; k = max(1, round(w / c.get("wide", .60))); f = w / k; rows = c.get("rows", 1); [g.block((t0 + q * f + (.002 if q else 0), -d, j * top / rows + .001), (t0 + (q + 1) * f - .002, 0, (j + 1) * top / rows - .002), m, .001, grain=2) for q in range(k) for j in range(rows)]
-                self.wall(g, e, 0, r.z0); self.skins.append((a + u * t0, a + u * t1, n, d, r.z0, r.z0 + top))
-                for i in its:                                   # what stood at the wall moves off it by the thickness of the panel
-                    q = np.array(self.off(i, 0, i.d / 2)); fw = np.array([math.sin(math.radians(i.face)), -math.cos(math.radians(i.face))]); far = (q - a) @ n
-                    if fw @ n > .95 and far < d + .004 and t0 - .1 < (q - a) @ u < t1 + .1: i.x += n[0] * (d + .004 - far); i.y += n[1] * (d + .004 - far)
+                self.wall(g, e, 0, r.z0); self.skins.append((a + u * t0, a + u * t1, n, d, r.z0, r.z0 + top)); clear(d + .004, t0, t1)
 
     def runs(self, a, u, n, t0, t1, z0, z1, step=.06):
         """the stretches between t0 and t1 along a wall that really are one flat wall from z0 to z1"""
@@ -368,8 +370,8 @@ class Furnish:
             for a, b in zip(c, c[1:]):
                 l = np.linalg.norm(b - a); n = np.array([b[1] - a[1], a[0] - b[0]]) / max(l, 1e-9); m = (a + b) / 2
                 if l > .04 and up(m - n * .34) > up(m - n * .05) + .1: e = (b - a) / l * .02; stop = stop | Polygon([a - e - n * .01, b + e - n * .01, b + e + n * .05, a - e + n * .05])
-        for a, b, n, d, z0, z1 in getattr(self, "skins", []):
-            if z0 < z < z1: body = body | Polygon([a - n * .01, b - n * .01, b + n * d, a + n * d])
+        for a, b, n, d, z0, z1, *frames in getattr(self, "skins", []):
+            if z0 < z < z1 and not frames: body = body | Polygon([a - n * .01, b - n * .01, b + n * d, a + n * d])
         for q in self.gap[r.key]:                               # none beyond a pane, none in the opening of a door that has a leaf
             if q.glass or not any(k.area.buffer(.02).contains(Point(q.mid - q.n * .5)) for k in self.rooms.values() if k.z0 == r.z0): u = (q.b - q.a) / q.w; d = max(q.deep, .02); stop = stop | Polygon([q.a - u * .4 - q.n * d, q.b + u * .4 - q.n * d, q.b + u * .4 - q.n * (d + .5), q.a - u * .4 - q.n * (d + .5)])
             elif any(k.distance(Point(q.mid)) < q.w * .75 for k in leaf): u = (q.b - q.a) / q.w; stop = stop | Polygon([q.a - u * .012 - q.n * .003, q.b + u * .012 - q.n * .003, q.b + u * .012 - q.n * .45, q.a - u * .012 - q.n * .45])
