@@ -136,12 +136,13 @@ def drape(line, width, zf, h=0.01, step=0.5, base=0.03):
     return S.union(out)
 
 
-def openings(walls, z0, z1, holes):
+def openings(walls, z0, z1, holes, grid=0.004):
     """walls raised from z0 to z1 with openings. holes: [(outline, sill, head)] in absolute heights, or (outline, solid) for an opening of any shape;
-    an outline that lies in a drawn gap gets its lintel (and sill) closed by the wall"""
+    an outline that lies in a drawn gap gets its lintel (and sill) closed by the wall. grid: corners are rounded to it; for walls out of square take 1e-4, else a long face
+    tilts by a hair against slab and beam in the same plane and shows as a faint line"""
     g = unary_union([*S.polys(walls)] + [h[0].buffer(0.001, join_style=2) for h in holes])
     g = g.buffer(0.013, join_style=2).buffer(-0.013, join_style=2).simplify(0.003)   # hairline slits and steps between wall and column lines
-    g = shapely.set_precision(g, 0.004)
+    g = shapely.set_precision(g, grid)
     return S.cut(S.prism(g, z0, z1), *[h[1] if len(h) == 2 else S.prism(_across(h[0]).buffer(0.002, join_style=2), h[1], h[2]) for h in holes])
 
 

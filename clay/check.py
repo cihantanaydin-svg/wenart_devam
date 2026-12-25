@@ -73,8 +73,8 @@ def edges(parts, view, step=0.03, angle=12.0, delta=0.004, eps=0.006, joints=Tru
     return P[vis, :2], own[vis], seg[vis], [(a[:2], b[:2], k) for a, b, k in E]
 
 
-def inside(parts, view, P, eps=0.003):
-    """which points of a sheet lie in the cut mass of the model (a line there is a joint inside the solid)"""
+def inside(parts, view, P, eps=0.003, skip=()):
+    """which points of a sheet lie in the cut mass of the model (a line there is a joint inside the solid). skip: kinds of parts that do not count"""
     out = np.zeros(len(P), bool)
     if view.near is None or not len(P):
         return out
@@ -82,6 +82,7 @@ def inside(parts, view, P, eps=0.003):
     from shapely.geometry import Polygon
     T = np.zeros((3, 4)); T[:, :3] = view.R; T[:, 3] = -view.R @ view.o
     for p in parts:
+        if p.kind in skip: continue
         cs = p.solid.transform(T).slice(view.near - 1e-4)
         loops = [Polygon(l) for l in cs.to_polygons() if len(l) > 2]
         if loops:
@@ -138,7 +139,7 @@ def reason(e, sheet, rules):
 HARD = r"(?i).*(duv|kolon|perde|beton|k[iİı]r[iİı][sşŞ]|wall|column|concrete|A-BA\b|b\.a\b).*"         # layers that hold the structure itself
 
 
-def compare(name, sheet, parts, view, box, rules=(), extra=(), known=(), kinds=None, tol=0.03, out=None, px=2400, bit=0.12, say=True, joints=True, also=(), moved=(), hard=HARD):
+def compare(name, sheet, parts, view, box, rules=(), extra=(), known=(), kinds=None, tol=0.03, out=None, px=2400, bit=0.12, say=True, joints=True, also=(), moved=(), hard=HARD, loose=("ground",)):
     """both directions for one sheet, judged point by point along every line.
     rules: written reasons for drawn lines that are no part of the model; known: outlines the model uses although no edge shows them
     (openings, painted lines); extra: reasons for model parts that the sheet does not draw [(name pattern, text)].
@@ -146,6 +147,7 @@ def compare(name, sheet, parts, view, box, rules=(), extra=(), known=(), kinds=N
     railing): seen on its own, compared like the rest.
     moved: [(box, function, reason)] things that two sheets draw at slightly different places: the lines in the box are carried by the function (the same
     that the model used) and then compared, so only the place is excused, never the shape. A leftover shorter than `bit` metres per drawn line is ignored.
+    loose: kinds whose cut mass proves nothing: a line drawn where the model has only cut earth may be a wall, a shaft or a footing that is missing there. Lines inside other cut mass are joints and pass.
     hard: layers of walls, columns and concrete. A line there that is only excused is counted on its own and drawn violet: look at every one of them.
     A sheet without such layers is judged on the layers most of whose lines were built. Returns a report dict"""
     import collections, fnmatch
@@ -158,7 +160,7 @@ def compare(name, sheet, parts, view, box, rules=(), extra=(), known=(), kinds=N
           for q in getattr(g, "geoms", [g]) for l in ([q.exterior, *q.interiors] if q.geom_type == "Polygon" else [q]) if l.length > 0]
     kp += [q for ps, v in also for q in [edges(ps, v, joints=joints)[0]] if len(q)]
     ref = np.vstack([mp] + kp) if kp else mp
-    ok = (cKDTree(ref).query(dp)[0] < tol) | inside(parts, view, dp)
+    ok = (cKDTree(ref).query(dp)[0] < tol) | inside(parts, view, dp, skip=loose)
     tree = cKDTree(ref); shift = []; dq = [dp]
     for bx, fn, text in moved:
         j = np.nonzero(~ok & (dp[:, 0] >= bx[0]) & (dp[:, 0] <= bx[2]) & (dp[:, 1] >= bx[1]) & (dp[:, 1] <= bx[3]))[0]
@@ -367,16 +369,17 @@ def slots(world, least=.02, most=.9, reach=3.0, tall=1.8, skip=()):
     return out
 
 
-def swings(sheet, parts, level, layer=".*", at=1.0, r=(.55, 1.35), kinds=("door", "glass", "frame"), box=None, view=None):
-    """every door leaf that swings on a plan needs a door in the model: quarter circles are leaves; at `level` + `at` a part of these kinds must fill the closed leaf (one of the two straight
+def swings(sheet, parts, level, layer=".*", at=1.0, r=(.4, 1.4), kinds=("door", "glass", "frame"), box=None, view=None):
+    """every door leaf that swings on a plan needs a door in the model: quarter circles are leaves, also those drawn as part of a polyline; at `level` + `at` a part of these kinds must fill the closed leaf (one of the two straight
     sides of the quarter circle) -> [(handle, hinge, width)] of the swings without a door. A line check does not see a forgotten door: its lines are few and look like furniture.
     view: where the sheet does not lie straight over the model (compare calls this for every plan)"""
     from shapely.geometry import LineString, Polygon, Point
     from shapely.ops import unary_union
+    from .sheet import arcs
     z = level + at; put = (lambda c: view(np.c_[c, np.full(len(c), z)])[:, :2]) if view else (lambda c: c)
     g = [Polygon(put(c)).buffer(0) for p in parts if p.kind in kinds for bb in [p.solid.bounding_box()] if bb[2] < z < bb[5] for c in p.solid.slice(z).to_polygons() if len(c) > 2]
     D = unary_union(g).buffer(.17); out = []          # the leaf is drawn on the face of the wall, the door may stand in its middle
-    for e in sheet.ents(kind="arc", layer=layer, **({"box": box} if box else {})):
+    for e in arcs(sheet, sheet.ents(kind=["arc", "poly"], layer=layer, **({"box": box} if box else {})), *r):
         q = sheet.pts(e); a, m, b = q[0], q[len(q) // 2], q[-1]; k = np.array([m - a, b - a]) * 2
         if abs(np.linalg.det(k)) < 1e-9: continue
         c = np.linalg.solve(k, [m @ m - a @ a, b @ b - a @ a]); w = np.linalg.norm(a - c)

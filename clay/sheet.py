@@ -285,14 +285,37 @@ def swings(sheet, arcs, leaves, jambs, near=0.03):
     the wall comes from the jamb lines that cross the wall there. Also finds doors at a cross wall, which `gaps` misses.
     -> [(handle, outline or None if no jamb is drawn, width)]"""
     import collections
-    J = [q[[0, -1]] for q in (sheet.pts(e) for e in jambs) if len(q) == 2]; Lf = [sheet.pts(e)[[0, -1]] for e in leaves if len(e.pts) > 1]; out = []
+    strokes = lambda es: [np.array(s) for q in (sheet.pts(e) for e in es) for s in zip(q[:-1], q[1:])]; J, Lf = strokes([e for e in jambs if len(e.pts) <= 5]), strokes(leaves); out = []
     for e in arcs:
-        c = sheet.f.into([e.data["c"]])[0]; p = sheet.curve(e); a, b = p[0], p[-1]; r = float(np.linalg.norm(a - c)); t = []
-        leaf = [min([np.abs(l - x).max(1).min() + np.abs(l - c).max(1).min() for l in Lf] + [9.0]) for x in (a, b)]; q = b if leaf[0] < leaf[1] else a; u = (q - c) / r; n = np.array([-u[1], u[0]])
-        for l in J:
-            k, m = (l - c) @ u, (l - c) @ n
-            if abs(k[0] - k[1]) < .004 and .07 < abs(m[0] - m[1]) < .62 and min(abs(k[0]), abs(k[0] - r)) < near and np.abs(m).min() < near: t.append((round(float(m.min()), 3), round(float(m.max()), 3)))
+        c = sheet.f.into([e.data["c"]])[0]; p = sheet.curve(e); a, b = p[0], p[-1]; r = float(np.linalg.norm(a - c)); best = []
+        leaf = [min([np.abs(l - x).max(1).min() + np.abs(l - c).max(1).min() for l in Lf] + [9.0]) for x in (a, b)]
+        for q, open_ in ((b, leaf[0]), (a, leaf[1])):               # the leaf stands at the other end; a block that draws the closing line too says nothing: then the jambs decide
+            u = (q - c) / r; n = np.array([-u[1], u[0]]); t = []
+            for l in J:
+                k, m = (l - c) @ u, (l - c) @ n
+                if abs(k[0] - k[1]) < .004 and .07 < abs(m[0] - m[1]) < .62 and min(abs(k[0]), abs(k[0] - r)) < near and np.abs(m).min() < near: t.append((round(float(m.min()), 3), round(float(m.max()), 3)))
+            best.append((abs(leaf[0] - leaf[1]) < .02 or open_ == min(leaf), len(t), q, n, t))
+        _, _, q, n, t = max(best, key=lambda v: v[:2])
         if not t:
             out.append((e.handle, None, r)); continue
         lo, hi = collections.Counter(t).most_common(1)[0][0]; out.append((e.handle, Polygon([c + n * lo, q + n * lo, q + n * hi, c + n * hi]), r))
+    return out
+
+
+def arcs(sheet, es, least=.25, most=1.6, tol=.004):
+    """the swings among drawn entities: real arcs, and polylines of which a stretch runs along a quarter of a circle (many door blocks are one polyline: swing and leaf together).
+    Every one comes out as an arc with centre and radius in `data`, so that `swings` and `framed` can use it"""
+    import copy
+    out = []; s = sheet.f.s
+    for e in es:
+        if e.kind == "arc": out.append(e); continue
+        q = np.asarray(e.pts, float); i = 0
+        while e.kind in ("poly", "spline", "ellipse") and i + 5 <= len(q):
+            a, b, c = q[i], q[i + 2], q[i + 4]; M = 2 * np.array([b - a, c - a]); j = i
+            if abs(np.linalg.det(M)) > 1e-9 * s * s:
+                o = np.linalg.solve(M, [b @ b - a @ a, c @ c - a @ a]); r = float(np.linalg.norm(a - o)); on = np.abs(np.linalg.norm(q[i:] - o, axis=1) - r) < tol * s; j = i + (int(np.argmin(on)) if not on.all() else len(on)) - 1
+                if j - i >= 4 and least < r / s < most:
+                    u, v = q[i] - o, q[j] - o; turn = abs(np.arctan2(u[0] * v[1] - u[1] * v[0], u @ v))
+                    if .9 < turn < 2.2: f = copy.copy(e); f.kind, f.pts, f.closed, f.data = "arc", q[i:j + 1], False, dict(e.data, c=tuple(o), r=r); out.append(f)
+            i = max(j, i + 1)
     return out
