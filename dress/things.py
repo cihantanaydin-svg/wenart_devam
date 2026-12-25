@@ -266,7 +266,7 @@ def picture(g, w, h, s, art="shapes", seed=0, frame="wood", mat_=.07, depth=.028
     f = .018; fr = s[frame]
     for a, b in (((-w / 2, -depth, 0), (-w / 2 + f, 0, h)), ((w / 2 - f, -depth, 0), (w / 2, 0, h)), ((-w / 2 + f, -depth, 0), (w / 2 - f, 0, f)), ((-w / 2 + f, -depth, h - f), (w / 2 - f, 0, h))): g.block(a, b, fr, .0015)
     m = max(w, h) * mat_; W, H = w - 2 * f, h - 2 * f; g.block((-W / 2, -.012, f), (W / 2, -.010, h - f), dict(kind="lacquer", colour="#f7f5ef", gloss=.08), 0); p = _art(art, W - 2 * m, H - 2 * m, seed, s.get("art", ["#c9b79c", "#8a9489", "#3b3d3c", "#d9cfbf"])); a, b = (W - 2 * m) / 2, (H - 2 * m) / 2; c = h / 2
-    g.add([(-a, -.0126, c - b), (a, -.0126, c - b), (a, -.0126, c + b), (-a, -.0126, c + b)], [(0, 1, 2, 3)], dict(kind="print", file=p), smooth=0, uv=[(0, 0), (1, 0), (1, 1), (0, 1)]); g.add([(-W / 2, -.02, f), (W / 2, -.02, f), (W / 2, -.02, h - f), (-W / 2, -.02, h - f)], [(0, 1, 2, 3)], dict(kind="glass", still=True, mirror=.12), smooth=0)
+    g.add([(-a, -.0126, c - b), (a, -.0126, c - b), (a, -.0126, c + b), (-a, -.0126, c + b)], [(0, 1, 2, 3)], dict(kind="print", file=p), smooth=0, uv=[(0, 0), (1, 0), (1, 1), (0, 1)]); g.add([(-W / 2, -.02, f), (W / 2, -.02, f), (W / 2, -.02, h - f), (-W / 2, -.02, h - f)], [(0, 1, 2, 3)], dict(kind="glass", still=True, mirror=.035), smooth=0)
 
 
 def _art(kind, w, h, seed, tones):
@@ -413,7 +413,8 @@ def pendant(g, drop, s, shade="dome", size=.42, on=True, mat="shade", kelvin=290
     prof = dict(dome=[(.028, 0), (.06, -.012), (r * .62, -.075), (r * .90, -.16), (r, -.235)], cone=[(.03, 0), (.045, -.02), (r * .98, -.21), (r, -.225)], bell=[(.03, 0), (.075, -.02), (.085, -.10), (r * .6, -.17), (r, -.21)], cylinder=[(.02, 0), (r, -.004), (r, -.24)], disc=[(.03, 0), (r * .5, -.03), (r, -.07), (r, -.075)]).get(shade)
     if prof:
         if shade in ("dome", "bell"): prof = smooth_profile(prof, 8)
-        g.lathe([(a, b + z) for a, b in prof] + [(max(a - .0025, .001), b + z) for a, b in prof[::-1]], s[mat], n=96, smooth=60); bulb(g, (0, 0, z - (.10 if shade != "disc" else .05)), 9, kelvin, on=on); cap(prof[0][0] + .006)
+        g.lathe([(a, b + z) for a, b in prof] + [(max(prof[-1][0] - .0025, .001), prof[-1][1] + z)], s[mat], n=96, smooth=60, caps=False); g.lathe([(max(a - .0025, .001), b + z) for a, b in prof[::-1]], s.get("shade_in", dict(kind="lacquer", colour="#ece7dc", gloss=.55)), n=96, smooth=60, caps=False);          # enamelled light inside, or a lamp that is on looks like a black hole
+        bulb(g, (0, 0, z - (.10 if shade != "disc" else .05)), 9, kelvin, on=on); cap(prof[0][0] + .006)
     elif shade == "globe": cap(.036, .03); g.lathe([(max(r * math.sin(a), .001), z - r * math.cos(.14) + r * math.cos(a)) for a in np.linspace(math.pi, .14, 60)], opal(9, 4 * math.pi * r * r, kelvin), n=96)
     elif shade == "paper":                                     # paper over rings of wire, a cross of wire at its top that hangs on the holder of the bulb
         q = r * .8; A = np.linspace(.24, math.pi - .24, 1500); L = np.r_[0, np.cumsum(np.hypot(np.diff(r * np.sin(A)), np.diff(q * np.cos(A))))]; N = max(8, round(L[-1] / .026)); rib = L[-1] / N; T_ = np.interp(np.linspace(0, L[-1], 5 * N + 1), L, A); c = z - .006 - q * math.cos(.24)

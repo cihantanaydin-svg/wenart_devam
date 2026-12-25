@@ -7,7 +7,7 @@ from clay.world import mesh
 from . import stuff, tags
 
 # what a part is on the outside, by its kind; a project names exceptions in scene.py (ROLES)
-OUT = dict(wall="wall", slab="eaves", stair="steps", roof="roof", frame="frame", door="door", glass="glass", guard="rail", paving="paving", ground="ground", water="water", timber="timber", garden="garden", equipment="metal", pipe="metal", paint="paint", furniture="metal")
+OUT = dict(wall="wall", slab="eaves", stair="steps", roof="roof", frame="frame", door="door", glass="glass", guard="rail", paving="paving", ground="ground", water="water", timber="timber", garden="garden", equipment="metal", pipe="pipe", paint="paint", furniture="metal")
 FITTINGS = ("frame", "door", "guard", "timber", "equipment", "pipe", "furniture")       # made of bars and leaves: grain along each piece
 
 
@@ -16,6 +16,7 @@ def role(part, space, side, rules, kinds, cover={}, zone=None):
     for pat, at, r in rules:
         if fnmatch.fnmatch(part.full, pat) and at in (None, side, zone, space.split("/")[0], f"{'out' if space == 'out' else 'in'}/{side}"): return r
     if part.kind == "roof": return "out/fascia" if side == "wall" else "out/eaves" if side == "ceiling" else "out/roof"       # tiles lie on the roof, never round its edge
+    if part.kind == "door" and any(q in part.full.lower() for q in ("balcony", "terrace", "sliding", "glass door")): return "out/frame"          # a glazed door is of one family with the windows beside it
     if part.kind == "door" and space.startswith("in"): return "in/door"
     if part.kind in FITTINGS + ("glass", "water", "paving", "ground", "roof", "paint", "garden"): return "out/" + OUT[part.kind]
     if space == "out" and part.kind == "slab": return {"ceiling": "out/eaves", "floor": "out/terrace"}.get(side, "out/wall")          # the edge of a slab lies in the face of the wall
@@ -27,6 +28,8 @@ def finish(style, r, texts=()):
     """the style's entry for a tag: the room's own, else the one for all rooms"""
     if r == "out/unseen": return dict(kind="unseen")            # sides and underside of water lie on the pool shell: only its top is a surface
     F = style["finishes"]; a, b = r.split("/", 1); S = style.get("stuff", {})
+    if r == "out/pipe" and r not in F:                          # rain pipes are painted like the wall they run on
+        w = finish(style, "out/wall"); return dict(kind="lacquer", colour=w.get("colour") or w.get("to") or w.get("dye") or "#d8d4cb", gloss=.35)
     if r == "out/fitting" and r not in F: return S.get("doorset", S.get("handle", S.get("metal", dict(kind="metal", colour="#4a4d4f", gloss=.6))))
     for k in (r, f"{a}/{b.split('/')[0]}", "*/" + b, "out/" + b):         # in/door falls back to the door of the house
         if k in F:
@@ -183,11 +186,14 @@ class Lock:
                 mat = q.data.materials[m[i]]; mat in mats or mats.append(mat); new.append((t - away / l * off)[::-1]); uv.append((np.c_[t - c, np.ones(3)] @ X)[::-1]); slot.append(mats.index(mat))
             if new:                                             # where the wall of a house stands in the water, the tiles of the basin run on over it and end a hand above the water
                 size = np.bincount(slot, [np.linalg.norm(np.cross(t[1] - t[0], t[2] - t[0])) for t in new], len(mats)); main = int(size.argmax()); top = T[:, :, 2].max()
-                for i in [i for i, k_ in enumerate(slot) if mats[k_].get("spec") != mats[main].get("spec") and np.ptp(new[i][:, 2]) > .02]:
-                    t, w_ = new[i], uv[i]; slot[i] = main; n = np.cross(t[1] - t[0], t[2] - t[0]); n = n / max(np.linalg.norm(n), 1e-12); a = [j for j in range(3) if t[j][2] > top - .002]
-                    if len(a) != 2 or np.linalg.norm(t[a[0]] - t[a[1]]) < .02: continue
-                    p, q_ = t[a[0]] + n * .004, t[a[1]] + n * .004; up = np.array([0, 0, .15]); u_ = np.linalg.norm(p - q_); inn = -n * .004
-                    for F_, M_ in (((p, q_, q_ + up), ((0, 0), (u_, 0), (u_, .15))), ((p, q_ + up, p + up), ((0, 0), (u_, .15), (0, .15))), ((p + up, q_ + up, q_ + up + inn), ((0, 0), (u_, 0), (u_, .004))), ((p + up, q_ + up + inn, p + up + inn), ((0, 0), (u_, .004), (0, .004)))):
+                slot = [main if mats[k_].get("spec") != mats[main].get("spec") and np.ptp(t[:, 2]) > .02 else k_ for k_, t in zip(slot, new)]
+                for i in range(len(new)):
+                    t, w_ = new[i], uv[i]; n = np.cross(t[1] - t[0], t[2] - t[0]); n = n / max(np.linalg.norm(n), 1e-12); a = [j for j in range(3) if t[j][2] > top - .002]
+                    if abs(n[2]) > .1 or len(a) != 2 or np.linalg.norm(t[a[0]] - t[a[1]]) < .02: continue
+                    at = (t[a[0]] + t[a[1]]) / 2 + n * .05 + [0, 0, .06]; over = min(((h[3], b[0].data.materials[b[3][h[2]]].get("spec")) for b in B for h in (b[4].ray_cast(at.tolist(), (-n).tolist(), .08),) if h[2] is not None), key=lambda h: h[0], default=None)
+                    if over is None or over[1] == mats[main].get("spec"): continue
+                    p, q_ = t[a[0]] + n * .004, t[a[1]] + n * .004; up = np.array([0, 0, .12]); u_ = np.linalg.norm(p - q_); inn = -n * .004
+                    for F_, M_ in (((p, q_, q_ + up), ((0, 0), (u_, 0), (u_, .12))), ((p, q_ + up, p + up), ((0, 0), (u_, .12), (0, .12))), ((p + up, q_ + up, q_ + up + inn), ((0, 0), (u_, 0), (u_, .004))), ((p + up, q_ + up + inn, p + up + inn), ((0, 0), (u_, .004), (0, .004)))):
                         f = np.array(F_); f, m_ = (f, np.array(M_)) if np.cross(f[1] - f[0], f[2] - f[0]) @ (n + [0, 0, .5]) > 0 else (f[::-1], np.array(M_)[::-1]); new.append(f); uv.append(m_ + w_[a[0]]); slot.append(main)
                 s_ = mesh_object(f"{o.name} lining", np.array(new), np.array(uv), slot, mats, col=collection("lining")); s_["lining"] = o.name; out.append(s_)
         return out

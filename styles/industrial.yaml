@@ -39,7 +39,7 @@ finishes:
   in/door:        {kind: lacquer, colour: "#2a2b2c", gloss: .35}
   # ---- inside: brick where one sits, plaster where one eats, raw concrete over both
   "*/wall":       {kind: photo, tex: plastered_wall_03, to: "#b9b5ad", much: .30, sat: .45, val: 1.36, gloss: .07, relief: .8}
-  "living/wall":  {kind: photo, tex: medieval_red_brick, tint: "#f0dfc6", to: "#d2c4b2", much: .06, sat: .80, val: 1.58, gloss: .08, relief: 1.1, deep: .010}
+  "living/wall":  {kind: photo, tex: medieval_red_brick, tint: "#f0dfc6", to: "#d2c4b2", much: .14, sat: .66, val: 1.80, gloss: .08, relief: 1.1, deep: .010}
   "living/reveal": "living/wall"
   "*/ceiling":    {kind: paint, colour: "#d3cfc6", relief: 1.5, wave: 1.5, gloss: .04}
   "living/ceiling": {kind: photo, tex: concrete_wall_008, sat: .25, val: 2.05, gloss: .08, relief: 1.2}
@@ -79,10 +79,13 @@ stuff:
   accent:  {kind: cloth, tex: brown_leather, dye: "#5a3a24", relief: .8, sheen: 0.0, gloss: .4}
   sheet:   {kind: cloth, tex: cotton_jersey, dye: "#dfdbd3", relief: .5, crease: .4}
   duvet:   {kind: cloth, tex: rough_linen, dye: "#a5a199", relief: 1.1, crease: .55}
-  kitchen: {kind: lacquer, colour: "#2a2826", gloss: .28}
-  upper:   {kind: wood, wood: oak_veneer_01, dye: "#78614a", depth: .65, gloss: .3}
+  kitchen: {kind: lacquer, colour: "#2f2822", gloss: .24}          # warmer than it looks: a kitchen window gives blue light
+  upper:   {kind: wood, wood: oak_veneer_01, dye: "#6d5d4b", depth: .75, gloss: .3}
   closet:  {kind: lacquer, colour: "#2f3133", gloss: .28}
   splash:  {kind: tiles, size: [.20, .10], colour: "#e2dfd8", gloss: .86, joint: .003, grout: "#45433f", shift: .5, hand: .9, differ: .10}
+  bottles: ["#6b3f1f", "#8f8d88", "#202122"]
+  pan:     {kind: lacquer, colour: "#242526", gloss: .35}
+  kettle:  {kind: metal, colour: "#8d8e8e", gloss: .62}
   outframe: {kind: metal, colour: "#1d1e1f", gloss: .4, metal: .6}
   outpad:  {kind: cloth, tex: rough_linen, dye: "#77746d", relief: 1.2}
   outtop:  {kind: wood, wood: teak_veneer, dye: "#5f5040", depth: 1.0, gloss: .25}
@@ -96,12 +99,12 @@ stuff:
 pieces:
   sofa3:    {id: "bk:171f44cf-e635-46d5-9a2e-ad33a5b6da3c", most: .20}
   sofa2:    {id: B075X33T32, dye: [{under: .13, colour: "#1f2021", cloth: false}, {colour: "#403e3b", depth: .5}]}
-  armchair: {id: "bk:6a309e38-2fd3-4a34-894c-ad4917aed72e", dye: [{sat: .16, colour: "#5c3820", cloth: false, depth: .9}]}
+  armchair: {id: "bk:6a309e38-2fd3-4a34-894c-ad4917aed72e", dye: [{sat: .16, colour: "#3a3028", cloth: false, depth: .9}]}
   coffee:   {id: "bk:deb8e383-81a4-4cb3-8bdd-e30a928a9dcf"}
   side:     {id: B07GDSF2Q1, dye: [{sat: .25, colour: "#6b533e", cloth: false, depth: .8}]}
-  floorlamp: {id: "bk:35377d28-f2ea-48bf-820c-f294714a2f52", own: true}
+  floorlamp: {id: B073P3HHFT, own: true, dye: [{colour: "#1f2021", cloth: false, depth: .5}]}
   plant:    {id: calathea_orbifolia_01, part: [_a], high: .50, planter: {r: .18, high: .32, form: taper, mat: pot2}}
-  plant2:   {id: pachira_aquatica_01, part: [_d], high: 1.60, planter: {r: .22, high: .42, form: cylinder, mat: pot}}
+  plant2:   {id: "bk:ed601f28-f260-4c71-9ec8-603ca0a57cab"}
   table:    {id: B07B874GDK, most: .25, dye: [{under: .64, colour: "#1f2021", cloth: false, depth: .5}, {colour: "#6b533e", cloth: false, depth: .9}]}
   chair:    {id: B07FY8PZBH, dye: [{sat: .22, colour: "#74492d", cloth: false, depth: .8}]}
   table_small: {id: B07XL85YDN, most: .15, dye: [{sat: .20, colour: "#6b533e", cloth: false, depth: .8}]}
@@ -109,10 +112,10 @@ pieces:
   console:  {id: B075YQ46KX, w: 1.2, dye: [{sat: .3, colour: "#6b533e", cloth: false, depth: .8}]}
   night:    {id: B072ZLCB32, own: true, dye: [{sat: .16, colour: "#6b533e", cloth: false, depth: .8}, {colour: "#1f2021", cloth: false, depth: .5}]}
   tablelamp: {id: industrial_pipe_lamp, own: true}
-  desk:     {id: B01MXKMRK4, dye: [{sat: .12, colour: "#6b533e", cloth: false, depth: .7}]}
+  desk:     {id: B07PVL2N3D, most: .15, dye: [{over: .725, colour: "#6b533e", cloth: false, depth: .5}, {colour: "#1f2021", cloth: false, depth: .5}]}
   deskchair: {id: B07FY8PZBH, dye: [{sat: .22, colour: "#74492d", cloth: false, depth: .8}]}
   officechair: {id: B076MZTKK6}
-  pendant_table: {id: hanging_industrial_lamp, dye: [{sat: .14, colour: "#282928", cloth: false, depth: .8}], drop: 1.32, count: 2, stem: .78, bulbs: [[0, 0, .14]], watt: 9, kelvin: 2700}
+  pendant_table: {id: hanging_industrial_lamp, dye: [{sat: .14, colour: "#282928", cloth: false, depth: .8}], drop: 1.18, count: 2, stem: .78, bulbs: [[0, 0, .14]], watt: 9, kelvin: 2700}
   pendant:  {id: B0716WM8TJ, dye: [{colour: "#1f2021", cloth: false, depth: .5}], drop: .72, stem: .32, bulbs: [[0, 0, .10]], watt: 15, kelvin: 2700}
   pendant_hall: {id: B0716YRXBG, drop: .50, stem: .30, bulbs: [[0, 0, .06]], watt: 9, kelvin: 2700}
 decor:

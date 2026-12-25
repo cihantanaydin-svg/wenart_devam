@@ -72,14 +72,17 @@ stuff:
   linen:   {kind: cloth, tex: rough_linen, dye: "#aa9d8a", relief: 1.3, crease: .35}
   wool:    {kind: cloth, tex: hessian_230, dye: "#887964", relief: 1.4, scale: .6}
   knit:    {kind: cloth, tex: waffle_pique_cotton, dye: "#d4c9b7", relief: 1.6}
-  accent:  {kind: cloth, tex: hessian_230, dye: "#4a4036", relief: 1.9, scale: .6}
-  moss:    {kind: cloth, tex: rough_linen, dye: "#6b7060", relief: 1.2}
+  accent:  {kind: cloth, tex: hessian_230, dye: "#54432f", relief: 1.9, scale: .6}
+  moss:    {kind: cloth, tex: rough_linen, dye: "#5b5b45", relief: 1.2}
   sheet:   {kind: cloth, tex: cotton_jersey, dye: "#cbc1b1", relief: .5, crease: .4}
   duvet:   {kind: cloth, tex: rough_linen, dye: "#b5aa98", relief: 1.1, crease: .55}
-  kitchen: {kind: wood, wood: silver_oak_veneer_01, dye: "#604a33", depth: 1.2, gloss: .3}
+  kitchen: {kind: wood, wood: silver_oak_veneer_01, dye: "#62482f", depth: 1.2, gloss: .3}
   upper:   {kind: lacquer, colour: "#d3c9ba", gloss: .12}
   closet:  {kind: wood, wood: silver_oak_veneer_01, dye: "#7f684d", depth: 1.1, gloss: .3}
   splash:  {kind: tiles, size: [.022, .145], colour: "#bfb29e", gloss: .5, joint: .002, grout: "#a59a88", hand: .8, differ: .16}
+  bottles: ["#3a3029", "#b9ac98", "#2a2622"]
+  pan:     {kind: lacquer, colour: "#2b2724", gloss: .35}
+  kettle:  {kind: lacquer, colour: "#2b2724", gloss: .35}
   outframe: {kind: wood, wood: teak_veneer, dye: "#6b5842", depth: 1.0, gloss: .25}
   outpad:  {kind: cloth, tex: rough_linen, dye: "#b9ae9c", relief: 1.2}
   outtop:  {kind: photo, tex: concrete_floor_01, to: "#857d6f", much: .6, gloss: .3}
@@ -91,10 +94,10 @@ stuff:
   pot2:    {kind: paint, colour: "#2d2a26", grain: 120, relief: 2.0, gloss: .22}
   art:     ["#b9ac98", "#857a6c", "#6b7060", "#d8cebf", "#24211e"]
 pieces:
-  sofa3:    {id: "bk:f07fab1d-d13a-4014-a231-29a4e80dca79", dye: [{under: .10, colour: "#2a2622", cloth: false}, {colour: "#6c6051", depth: .6}]}
+  sofa3:    {id: "bk:f07fab1d-d13a-4014-a231-29a4e80dca79", dye: [{under: .10, colour: "#2a2622", cloth: false}, {colour: "#765f47", depth: .6}]}
   sofa2:    {id: "bk:64891ea0-aa3e-4bc5-b90b-232fceb82a1a", dye: [{sat: .30, colour: "#755f46", depth: .6, cloth: false}]}
-  armchair: {id: "bk:f4b2d997-012e-4d11-bb7b-83abc3af4230", w: .84, most: .20, dye: [{sat: .40, colour: "#755f46", depth: .7, cloth: false}, {colour: "#978b79", depth: .7}]}
-  coffee:   {id: "bk:411ec107-f775-483a-848b-2aedfa9f2f25", own: true, dye: [{colour: "#2f2a26", depth: .5, cloth: false}]}
+  armchair: {id: "bk:bb6cbde4-f40e-4b9d-94c5-68af66482616", most: .20, dye: [{sat: .30, colour: "#5f4932", depth: .7, cloth: false}, {colour: "#c6b9a3", depth: .6}]}
+  coffee: {make: nest}          # two round tables of one family (dress/comfort.py)
   side:     {id: "bk:a01885a6-6725-41e9-8549-81351556e8ec", own: true, dye: [{colour: "#755f46", depth: .6, cloth: false}]}
   floorlamp: {id: B07376VCCW, own: true}
   plant:    {id: anthurium_botany_01, part: [01_b], high: .55, planter: {r: .17, high: .30, form: belly, mat: pot2}}
@@ -103,13 +106,14 @@ pieces:
   chair:    {id: B0857JWWVP}
   table_small: {id: B07B7BJK89, most: .30, dye: [{colour: "#7f684d", cloth: false, depth: .7}]}
   sideboard: {id: B07HSKW3D6, w: 1.45}          # black ash with louvres. The slatted cabinet of the library (modern_wooden_cabinet) loses its closed doors in things.model
-  console:  {id: "bk:e29f950e-4ff4-4e29-8cac-7400d715e500", w: 1.35}
+  console:  {id: "bk:1dc7f34c-3973-4e42-94b8-1bedcd99a9da", w: 1.35, dye: [{colour: "#6f583e", cloth: false, depth: .8}]}
   night:    {id: "bk:24c65eb4-765b-43f3-a171-266521dd06b1", w: .45, dye: [{colour: "#7f684d", cloth: false, depth: .7}]}
   tablelamp: {id: "bk:19f02d7d-b343-46f5-864c-6d77cfe49bf0", own: true, shade: .52, dye: [{sat: .25, colour: "#2f2a26", cloth: false, depth: .6}, {colour: "#e6dcca", depth: .5}]}
   desk:     {id: B082DFL4JW, dye: [{sat: .30, colour: "#6f5a41", cloth: false, depth: .7}]}
   deskchair: {id: B0857JWWVP}
   pendant_table: {shade: paper, size: .78, drop: .72, count: 1, mat: paper}
   pendant:  {shade: paper, size: .80, drop: .40}
+  pendant_bed: {shade: cone, size: .34, drop: .80, mat: metal}          # paper over the tables and in the living room, a small dark cone over the bed
   pendant_hall: {shade: paper, size: .40, drop: .35}
 decor:
   dusk: 2.0          # evening pictures: more light in the rooms
@@ -133,4 +137,4 @@ decor:
   sconce:   disc
   outdoor:  {back: bars, bar: .020}
   skirting: {high: .045, thick: .010, mat: wood}
-  bath:     {tap: wall, up: .06, lamp: globe, fluted: true, mirror: {shape: round, frame: dark, size: [.80, .80]}, head: round, blind: true, plate: tap}
+  bath:     {tap: wall, up: .06, lamp: shade, fluted: true, mirror: {shape: round, frame: dark, size: [.80, .80]}, head: round, blind: true, plate: tap}

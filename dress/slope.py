@@ -1,6 +1,6 @@
 """ground that is not level: the plot of the clay carried on over its edge, surfaces and plants that follow it. A project says g = Slope(M.OUT, G.LIMIT, far) and then g.level(x, y), g.carpet(area, ..), g.drape(plants)"""
 import numpy as np
-from shapely.geometry import Point, Polygon
+from shapely.geometry import LinearRing, Point, Polygon
 from clay.solid import polys, tin
 from clay.world import mesh
 from dress import build as B, site as D, stuff
@@ -11,7 +11,7 @@ KERB = dict(kind="tiles", size=[1.0, .5], stone="concrete_floor_01", to="#a5a198
 
 def track(n, k):
     """a wheel track: the asphalt under it a little darker and smoother, soft at both sides, stronger and weaker along the street. Map: metres along, 0..1 across"""
-    u, v = n.uv(); w = n.sub(1.0, n.math("POWER", n.math("ABSOLUTE", n.sub(n.mul(v, 2.0), 1.0)), 2.0)); a = n.noise(n.xy(n.mul(u, .09), n.mul(v, .8)), 1.0, 4.0, .6); b = n.noise(n.xy(u, n.mul(v, 3.0)), 2.2, 4.0, .65); d = n.node("ShaderNodeBsdfPrincipled", None); n.put(d, "Base Color", stuff.rgb("#3d3c3a")); n.put(d, "Roughness", .62); m = n.node("ShaderNodeMixShader", None); n.put(m, 0, n.mul(n.mul(w, n.add(.05, n.mul(a, .62))), n.add(.55, n.mul(b, .6)))); n.put(m, 1, n.node("ShaderNodeBsdfTransparent")); n.put(m, 2, d.outputs[0]); n.close(m.outputs[0])
+    u, v = n.uv(); w = n.sub(1.0, n.math("POWER", n.math("ABSOLUTE", n.sub(n.mul(v, 2.0), 1.0)), 2.0)); a = n.noise(n.xy(n.mul(u, .09), n.mul(v, .8)), 1.0, 4.0, .6); b = n.noise(n.xy(u, n.mul(v, 3.0)), 2.2, 4.0, .65); d = n.node("ShaderNodeBsdfPrincipled", None); n.put(d, "Base Color", stuff.rgb("#3d3c3a")); n.put(d, "Roughness", .62); m = n.node("ShaderNodeMixShader", None); n.put(m, 0, n.mul(n.mul(w, n.add(.04, n.mul(a, .42))), n.add(.55, n.mul(b, .6)))); n.put(m, 1, n.node("ShaderNodeBsdfTransparent")); n.put(m, 2, d.outputs[0]); n.close(m.outputs[0])
 
 
 stuff.KINDS["track"] = track
@@ -33,12 +33,19 @@ class Slope:
         a, b, c, d = self.limit.bounds; p = np.clip([x, y], [a + .02, b + .02], [c - .02, d - .02]); h = self.tree.ray_cast(Vector((*map(float, p), 60)), Vector((0, 0, -1)))[0]
         t = np.clip((np.hypot(*(p - [x, y])) - 7) / self.reach, 0, 1)
         z = h.z if h else self.far
-        if self.carry and h and (far := float(np.hypot(*(p - [x, y])))) > .05:
-            u = (np.array([x, y]) - p) / far; g = []
-            for d in (1.0, 2.2):
-                q = p - u * d; b_ = self.tree.ray_cast(Vector((*map(float, q), 60)), Vector((0, 0, -1)))[0]; b_ and g.append((h.z - b_.z) / d)
-            g = float(np.median(g)) if g else 0.0; z += (g if abs(g) < .22 else 0.0) * self.carry * (1 - np.exp(-far / self.carry))
+        if self.carry and h and (far := float(np.hypot(*(p - [x, y])))) > .05: z += self.fall(p) * self.carry * (1 - np.exp(-far / self.carry))
         return float(z + (self.far - z) * t * t * (3 - 2 * t))
+
+    def fall(self, p):
+        """how steeply the ground goes up or down where the clay ends, evened out over 12 m of its edge: a wall or a kerb that meets the edge is no slope"""
+        if not hasattr(self, "_fall"):
+            from mathutils import Vector
+            from scipy.ndimage import median_filter, uniform_filter1d
+            a, b, c, d = self.limit.bounds; self.ring = LinearRing([(a + .02, b + .02), (c - .02, b + .02), (c - .02, d - .02), (a + .02, d - .02)]); S = np.arange(0, self.ring.length, .5); top = lambda q: (lambda h: h.z if h else self.far)(self.tree.ray_cast(Vector((float(q[0]), float(q[1]), 60)), Vector((0, 0, -1)))[0]); G = []
+            for s in S:
+                q, e = (np.asarray(self.ring.interpolate(v % self.ring.length).coords[0]) for v in (s, s + .01)); t = (e - q) / np.hypot(*(e - q)); n = np.array([-t[1], t[0]]); z = [top(q + n * k) for k in (.1, 1.2, 2.4, 3.6, 5.0)]; G.append(np.median(-np.diff(z) / np.diff((.1, 1.2, 2.4, 3.6, 5.0))))
+            self._fall = S, uniform_filter1d(median_filter(np.clip(G, -.16, .16), 13, mode="wrap"), 25, mode="wrap")
+        return float(np.interp(self.ring.project(Point(p)), *self._fall))
 
     def on(self, x, y, up=1.65): return x, y, self.level(x, y) + up          # a place on the ground, by eye height
 
@@ -54,8 +61,10 @@ class Slope:
 
     def kerb(self, line, up=.03, wide=.15, name="kerb", within=None, spec=None, at=None):
         """a row of kerb stones along the edge of a street or a lawn, `up` over the higher side"""
-        for l in getattr(line, "geoms", [line]):
-            if l.length < .4: continue
+        from shapely.ops import linemerge
+        L = [l for l in getattr(line, "geoms", [line]) if l.geom_type == "LineString"]; L = linemerge(L) if len(L) > 1 else L[0] if L else line
+        for l in getattr(L, "geoms", [L]):
+            if l.geom_type != "LineString" or l.length < .4: continue
             a = l.buffer(wide / 2, cap_style=2, join_style=2); a = a if within is None else a & within; a.is_empty or self.carpet(a, up, spec or KERB, name, .8, self.along(l, at=at))
 
     def wear(self, axis, lanes=(-1.7, 1.7), within=None, seed=2, every=13.0, at=None):
@@ -75,6 +84,11 @@ class Slope:
                 else:
                     q = Point(p); self.carpet(q.buffer(.38) - q.buffer(.30), .004, dict(kind="render", colour="#77746d", weather=1.5), "frame of a manhole", .8, at); self.carpet(q.buffer(.30), .002, dict(kind="tiles", size=[.075, .075], stone="concrete_floor_01", to="#57534d", much=.8, gloss=.35, joint=.014, grout="#2c2a27", differ=.05), "manhole", .8, at)
             k += every * r.uniform(.6, 1.5)
+
+    def lift(self, low, lo=.03, hi=.11, run=1.1):
+        """heights for a footpath that comes down where cars cross it: `hi` over the ground, `lo` inside the outline `low`, a ramp of `run` metres between them -> f(x, y) for carpet(at=)"""
+        def f(x, y): t = min(1.0, low.distance(Point(x, y)) / run); return self.level(x, y) + lo + (hi - lo) * t * t * (3 - 2 * t)
+        return f
 
     def drape(self, o):
         """plants scattered on a level field come down on the slope"""

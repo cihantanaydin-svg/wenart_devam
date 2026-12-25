@@ -7,7 +7,7 @@ from clay.sheet import rooms
 from projects.real04 import model as M, house as H
 from dress import furnish, garden as K, site as D, tags as T
 
-_, SITE = M.load(); SH = H.sheets(_); FR = M.blocks(SITE); BACK = "derelict_airfield_01"                 # the photographed land and clouds behind it all
+_, SITE = M.load(); SH = H.sheets(_); FR = M.blocks(SITE); BACK = "kloofendal_48d_partly_cloudy_puresky"                 # the photographed clouds; the land to the horizon is ours
 MAIN = "lower block"   # its garden front looks west over the valley, to the afternoon sun; a room key that ends in 2 is in its south villa
 LAT, NORTH = 39.0, 0.0                                       # sun of the middle of Turkey (no place is named on the sheets); no north arrow is drawn: the top of the site plan is taken as north
 L = H.L; LAND = M.edge_levels(SITE)[2]; POOL = unary_union([SITE.poly(h) for h in M.POOLS]); TOP = 8.94; UNDER = H.roof()[1]       # TOP: underside of the roof over the middle of the play room
@@ -62,7 +62,7 @@ def layout(site):
     LAYERS = "A-TEFRIS.*|Deko_.*|Piu_.*|VITR.*|DBM_in_.*|TIP 2_XREF.*|DEKOAKRILIK01|2D"; b, g, a = (Plan(SH[k], LAYERS, z, site["rooms"][MAIN], n, box=(L / 2, -.1, L, H.D)) for k, n, z in (("bas", "basement", 0.0), ("zem", "ground", H.GF), ("cat", "attic", H.AF)))
     # boxes: corners of the drawn lines (where one block holds several pieces, or a column stands in it). The drawn sofa is one long bent piece: its straight leg is a sofa for three, the short leg one for two. The box of the low table reaches on towards the television, because the rug follows it
     b.item("sofa3", (11.11, 2.95, 11.91, 5.46), "+x"); b.item("sofa2", (11.47, 1.08, 13.18, 1.89), "+y"); b.item("coffee", (11.91, 2.53, 13.82, 3.82), "+x"); b.item("tv", (14.52, 1.90, 14.97, 7.04), "-x"); b.item("seat", (12.05, 5.68, 13.07, 6.71), 37)
-    b.item("table", (8.63, 2.55, 9.63, 5.90), "+x"); b.item("closet", (7.99, 6.92, 10.15, 7.44), "-y"); b.item("seat", (7.90, .64, 8.54, 1.29), "+x"); b.item("seat", (9.55, .64, 10.19, 1.29), "-x"); b.item("round", (8.77, .72, 9.34, 1.29), "-y")
+    b.item("table", (8.63, 2.55, 9.63, 5.90), "+x"); b.item("closet", (7.99, 6.92, 10.15, 7.44), "-y"); b.item("seat", (7.98, .64, 8.62, 1.29), "+x"); b.item("seat", (9.55, .64, 10.19, 1.29), "-x"); b.item("round", (8.77, .72, 9.34, 1.29), "-y")
     b.item("run", (14.37, 7.44, 14.97, 11.60), "-x", sink=1.35, dish=1.98, joint=(.40, 0), still=[(.72, "boards"), (2.75, "bowl"), (3.55, "vase")]); b.item("run", (12.65, 11.20, 14.37, 11.80), "-y", hob=.94, upper=[(0, 1.72)], still=[(.30, "jars"), (1.42, "kettle")])
     b.item("run", (12.05, 8.85, 12.65, 11.80), "+x", joint=(0, .60), upper=[(0, 2.35)], still=[(.45, "coffee"), (1.45, "plates")]); b.item("tall", (12.05, 8.25, 12.65, 8.85), "+x")
     b.item("vanity", (9.43, 9.93, 10.33, 10.48), "+y"); b.item("wc", "36A50", "+y"); b.item("shower", (7.79, 9.98, 8.59, 11.60), "+x", glass=("front",), door=.60)
@@ -81,32 +81,34 @@ def table(F, i):
     from dress.shapes import Group, outline, pebble
     m, z, w, d = F.S["wood"], F.rooms[i.room].z0, i.d, i.w; g = Group("table"); g.loft(pebble(outline(w, d, .10, 8), .715, .755, .010), m); [g.tube([(x * (w / 2 - .12), y, .715), (x * (w / 2 - .08), y, 0)], .026, m) for x in (-1, 1) for y in (.22 - d / 2, d / 2 - .22)]; F.put(g, i.x, i.y, z)
     for k in range(-2, 3): [F.piece("chair", x=i.x + e * (w / 2 + .12), y=i.y + k * .59, z=z, face=e * 90 + 180 + 4 * (-1) ** k, seed=k) for e in (-1, 1)]
-    [F.lamp_over(i.x, i.y + k * .95, F.rooms[i.room], "pendant_table") for k in (-1, 0, 1)]; h = Group("centre"); W.vase(h, (0, .30, 0), W.VASES[F.D.get("vase", "round")], F.S["pot"], 1.1); W.stems(h, (0, .30, .2), .62, 11, seed=9, kind=F.D.get("stems", "leaf")); W.bowl(h, (.04, -.35, 0), .16, .075, F.S["pot2"]); F.put(h, i.x, i.y, z + .755)
+    from dress import comfort as C
+    C.lamp(F, i, F.rooms[i.room], .755, 3); h = Group("centre"); C.bunch(F, h, (0, .50, 0), F.D.get("vase", "round"), F.S["pot"], 1.0, .34, 9, seed=9); W.bowl(h, (.04, -.12, 0), .16, .075, F.S["pot2"]); F.put(h, i.x, i.y, z + .755)
 
 
 def rise():
-    """the kit lays its neighbourhood flat; this land falls to the west and climbs to the east: far ground, houses, trees, shrubs and the meadow follow the plane of the level marks up to 60 m from the middle of the plot. The kit's hills would stand as a pale band between them and the photographed ones"""
+    """the kit lays its neighbourhood flat; this land falls to the west and climbs to the east: far ground, houses, trees, shrubs, fields, hills and the meadow follow the plane of the level marks up to 60 m from the middle of the plot"""
     import bpy
     from dress import build, stuff
     c = np.asarray(SITE.poly("2F894").centroid.coords[0]); edge = outline().exterior
     def level(p): d = np.asarray(p[:2]) - c; return LAND(*(c + d * min(1, 60 / max(np.hypot(*d), 1e-6))))
     for o in list(bpy.data.objects):
-        if o.name.startswith(("far land", "hills")): bpy.data.objects.remove(o)
-        elif o.name.startswith("neighbour"): o.location.z += min(level(q) for q in o.bound_box)
+        if o.name.startswith("far land"): bpy.data.objects.remove(o)
+        elif o.name.startswith("neighbour"): o.location.z += max(level(q) for q in o.bound_box)          # its plinth goes deep into the ground
         elif o.name.startswith("far "): o.location.z += level(o.location)
-        elif o.name.startswith("lawn") and o.modifiers and abs(o.data.vertices[0].co.z) < 1:                 # the meadow; the two gardens have their level already
-            v = np.empty(len(o.data.vertices) * 3); o.data.vertices.foreach_get("co", v); v = v.reshape(-1, 3); v[:, 2] = [level(q) for q in v]; o.data.vertices.foreach_set("co", v.astype(np.float32).ravel()); o.data.update()
+        elif o.name == "hills" or (o.name.startswith("country") or o.name.startswith("lawn") and len(o.data.vertices) and abs(o.data.vertices[0].co.z) < 1) and "scatter" in o.modifiers:                 # hills, hedgerows, the meadow; the two gardens have their level already
+            v = np.empty(len(o.data.vertices) * 3); o.data.vertices.foreach_get("co", v); v = v.reshape(-1, 3); v[:, 2] += [level(q) for q in v]; o.data.vertices.foreach_set("co", v.astype(np.float32).ravel()); o.data.update()
+            if o.name.startswith("lawn"): K.off_walls(o); K.lay(o)          # it leans with the slope and keeps clear of the walls
     P = []
     for a in np.linspace(0, 2 * math.pi, 361): u = np.array([math.cos(a), math.sin(a)]); r = LineString([c, c + u * 200]).intersection(edge).distance(Point(c)); P.append([(*(c + u * (r + k)), level(c + u * (r + k)) - .04) for k in (-.5, 2, 5, 9, 14, 20, 28, 40, 60, 100, 200, 1500)])
-    P = np.array(P); A, B, C, E = P[:-1, :-1], P[:-1, 1:], P[1:, 1:], P[1:, :-1]; V = np.stack([A, B, C, A, C, E], 2).reshape(-1, 3, 3); build.mesh_object("open land", V, V[:, :, :2], np.zeros(len(V)), [stuff.make(dict(kind="field"))], col=build.collection("land"))
+    P = np.array(P); A, B, C, E = P[:-1, :-1], P[:-1, 1:], P[1:, 1:], P[1:, :-1]; V = np.stack([A, B, C, A, C, E], 2).reshape(-1, 3, 3); build.mesh_object("open land", V, V[:, :, :2], np.zeros(len(V)), [stuff.make(K.LAND)], col=build.collection("land"))
 
 
 def outside(F):
     """the drawn hedges, seats under the pergola and on the balconies; two loungers and a pot on each sun deck, lamps and mats at the doors; and in the living rooms the pieces the kit has no place for"""
     rise(); low = M.site_areas(SITE)["low"]; C = [(p.min(0) + p.max(0)) / 2 for p in (SITE.pts(e) for e in SITE.ents(layer="BS_09.*", kind="circle"))]; C = [c for k, c in enumerate(C) if all(np.hypot(*(c - q)) > .34 for q in C[:k])]
     clear = SITE.poly("2F894").buffer(-.24, join_style=2); B = []                                  # a bush beside the wall on the plot line is slimmer and stands clear of it, as in the clay
-    for c in C: q = np.asarray(clear.exterior.interpolate(clear.exterior.project(Point(c))).coords[0]); d = np.hypot(*(c - q)) * (1 if clear.contains(Point(c)) else -1); e = max(0, .36 - d) / 2; B.append((*(c + (c - q) / d * e), .36 - e, .85, (M.LOW if low.contains(Point(c)) else M.MID) - .03))
-    K.bushes(B, "hedges", seed=3, leaf_size=.95, dense=1.7)
+    for c in C: q = np.asarray(clear.exterior.interpolate(clear.exterior.project(Point(c))).coords[0]); d = np.hypot(*(c - q)) * (1 if clear.contains(Point(c)) else -1); e = max(0, .36 - d) / 2; B.append((*(c + (c - q) / d * e), .36 - e, .68, (M.LOW if low.contains(Point(c)) else M.MID) - .03))
+    K.mixed(B, "hedges")          # the plan draws circles, no kind: loose shrubs that grow into each other, low enough for the windows behind them
     F.lounge(-3.17, 12.74, 3.0, 180, w=1.55, chairs=((1.18, -.88, 270), (-1.10, -.88, 90)), table=(-1.12, .02))
     for g in FR:
         z = FR[g].dz - FR[MAIN].dz; p = lambda x, y: FR[MAIN].into(FR[g].out([(x, y)]))[0]
@@ -121,7 +123,6 @@ def outside(F):
         if i.kind == "table": table(F, i)
         elif i.kind == "seat": F.piece("armchair", i)
         elif i.kind == "round": F.piece("side", i)
-        elif i.kind in ("closet", "shelf") and F.s["kinds"][i.room] == "living": getattr(F, i.kind)(r, i)
 
 
 def outline():

@@ -84,17 +84,17 @@ def clashes(F, say=print):
     import bpy
     from shapely.geometry import LineString, Point
     from shapely.ops import unary_union
-    bpy.context.view_layer.update(); L = []; bad = []; rooms = list(F.rooms.values())
+    bpy.context.view_layer.update(); L = []; bad = []; use = []; rooms = list(F.rooms.values())
     for g in F.made:
         s = standing(g, F.f)
-        if s: L.append((g.name, *s))
+        if s: L.append((g.name, *s)); use.append((g.name, *s, g))
     for i, (n, a, z0, z1) in enumerate(L):
         c = a.centroid; r = next((r for r in rooms if r.z0 - .2 <= (z0 + z1) / 2 <= r.z1 + .1 and r.reach.buffer(.05).contains(c)), None)
         if r is None: continue
         wide = r.reach.buffer(.02) if n not in SOFT else r.reach.buffer(.06); out = a.difference(wide).area
         if n not in ("worktop", "skirting", "door trim", "switch", "socket", "blind", "curtains", "picture", "mirror") and out > (.15 if n == "counter" else .004) and z1 - z0 > .02: bad.append((r.key, n, f"{out * 1e4:.0f} cm2 inside a wall", tuple(np.round(c.coords[0], 2).tolist())))
         if n in FLAT + ON + SOFT + ("skirting", "switch", "socket", "picture", "mirror", "pendant", "pendant_table", "pendant_bed", "pendant_hall", "hooks", "spot"): continue
-        if z0 > r.z0 + .03 and n not in ("wall panel", "vanity", "wc", "basin", "towel rail", "stool", "wall panel") and z0 < r.z0 + 1.2 and not any(m != n and abs(q1 - z0) < .03 and b.intersects(a) for m, b, q0, q1 in L): bad.append((r.key, n, f"floats {100 * (z0 - r.z0):.0f} cm over the floor", tuple(np.round(c.coords[0], 2).tolist())))
+        if z0 > r.z0 + .03 and n not in ("wall panel", "vanity", "wc", "basin", "towel rail", "paper", "stool", "wall panel") and z0 < r.z0 + 1.2 and not any(m != n and abs(q1 - z0) < .03 and b.intersects(a) for m, b, q0, q1 in L): bad.append((r.key, n, f"floats {100 * (z0 - r.z0):.0f} cm over the floor", tuple(np.round(c.coords[0], 2).tolist())))
         for q in F.gap[r.key] if n not in ("door trim", "wall panel") else ():
             if not q.glass and .5 < q.w < 1.5:
                 way = LineString([q.mid - q.n * .05, q.mid + q.n * .75]).buffer(.36, cap_style=2)
@@ -107,4 +107,6 @@ def clashes(F, say=print):
             if pair & {"chair", "deskchair", "officechair", "chair_meeting"} and pair & {"table", "table_small", "desk", "meeting"}: k -= .16             # a chair pushed under its table
             if n == m == "counter": k -= .06                      # in a corner the plinth of one runs in to that of the other
             if k > .008: bad.append((r.key, f"{n} + {m}", f"{k * 1e4:.0f} cm2 in one another", tuple(np.round(a.intersection(b).centroid.coords[0], 2).tolist())))
-    say(f"furniture: {len(L)} things, {len(bad)} clashes"); [say("  !", *b) for b in bad]; return bad
+    say(f"furniture: {len(L)} things, {len(bad)} clashes"); [say("  !", *b) for b in bad]
+    from .comfort import check as useful
+    useful(F, [q for q in use if q[1].geom_type == "Polygon" and getattr(q[4], "root", None)], say); return bad

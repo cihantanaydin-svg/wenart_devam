@@ -1,7 +1,7 @@
 # Classic: ivory panelled walls, herringbone oak, carved dark walnut, marble, brass, bottle green, a Persian rug. Everything in pairs round one centre.
 name: classic
 about:
-  palette: ["#e6dfd0 ivory wall, lighter mouldings", "#55341f walnut, close to mahogany", "#33463a bottle green: velvet, curtains, kitchen", "#98a18e sage, only walls of dining and (paler) bedrooms", "#7d3a2e brick red, only rug, cushion, one throw", "#b08d55 brass", "#f0eeea marble, one dark vein"]
+  palette: ["#e6dfd0 ivory wall, lighter mouldings", "#55341f walnut, close to mahogany", "#3b4a34 bottle green: velvet, curtains, kitchen", "#98a18e sage, only walls of dining and (paler) bedrooms", "#7d3a2e brick red, only rug, cushion, one throw", "#b08d55 brass", "#f0eeea marble, one dark vein"]
   woods: two, oak on the floor in herringbone, dark walnut for all furniture
   metal: brass with a soft shine, one lamp, one tap, one handle of it at a time; no chrome, no black steel inside
   full: rich and in order; pairs of lamps, chairs and cushions round one centre per wall; one dark thing in every picture (table, chest, curtain), one colour beside green at most
@@ -72,17 +72,20 @@ stuff:
   rug:     {kind: yarn, colour: "#7d3a2e", mark: "#c8b48a", sat: .82, val: .60}
   towel:   {kind: cloth, tex: terry_cloth, dye: "#f1ece2", relief: 1.8}
   linen:   {kind: cloth, tex: rough_linen, dye: "#d9cdb5", relief: .9, crease: .2}
-  velvet:  {kind: cloth, tex: velour_velvet, dye: "#33463a", relief: .6, sheen: .6}
-  wool:    {kind: cloth, tex: velour_velvet, dye: "#33463a", relief: .6, sheen: .6}
+  velvet:  {kind: cloth, tex: velour_velvet, dye: "#3b4a34", relief: .6, sheen: .6}
+  wool:    {kind: cloth, tex: velour_velvet, dye: "#3b4a34", relief: .6, sheen: .6}
   knit:    {kind: cloth, tex: quatrefoil_jacquard_fabric, dye: "#cdbf9f", relief: 1.0}
-  accent:  {kind: cloth, tex: floral_jacquard, dye: "#52241d", relief: .25, sheen: .3}
+  accent:  {kind: cloth, tex: floral_jacquard, dye: "#5b3324", relief: .25, sheen: .3}
   sheet:   {kind: cloth, tex: crepe_satin, dye: "#f4efe5", relief: .4, crease: .4}
   duvet:   {kind: cloth, tex: crepe_satin, dye: "#efe9dc", relief: .5, crease: .5}
   bedcloth: {kind: cloth, tex: velour_velvet, dye: "#bfb196", relief: .6, sheen: .6}
-  kitchen: {kind: paint, colour: "#4d594b", gloss: .42, relief: .3}
+  kitchen: {kind: paint, colour: "#545a42", gloss: .42, relief: .3}
   upper:   {kind: paint, colour: "#ece5d6", gloss: .42, relief: .3}
   closet:  {kind: lacquer, colour: "#ebe4d5", gloss: .4}
   splash:  {kind: stone, how: marble, colour: "#f0eeea", vein: "#85868a", gloss: .86}
+  bottles: ["#2f4a38", "#efe9dc", "#b08d55"]
+  pan:     {kind: metal, colour: "#a86a42", gloss: .72}          # copper
+  kettle:  {kind: metal, colour: "#a86a42", gloss: .74}
   outframe: {kind: lacquer, colour: "#1f2622", gloss: .45}
   outpad:  {kind: cloth, tex: rough_linen, dye: "#ece4d3", relief: 1.0}
   outtop:  {kind: stone, how: marble, gloss: .7}
@@ -96,7 +99,7 @@ stuff:
 pieces:
   sofa3:    {id: B071J7Q3J4, most: .25, dye: [{colour: "#dacfb8", depth: .8}]}
   sofa2:    {id: Sofa_01, most: .25, dye: [{sat: .45, colour: "#55341f", depth: .5, cloth: false}, {colour: "#dacfb8", depth: .8}]}
-  armchair: {id: ArmChair_01, most: .2, dye: [{sat: .22, colour: "#55341f", depth: .6, cloth: false}, {colour: "#33463a", depth: .6}]}
+  armchair: {id: ArmChair_01, most: .2, dye: [{sat: .22, colour: "#55341f", depth: .6, cloth: false}, {colour: "#3b4a34", depth: .6}]}
   coffee:   {id: B07DB92J6D, dye: [{sat: .4, colour: "#55341f", depth: .4, cloth: false}]}
   side:     {id: side_table_tall_01, own: true, dye: [{colour: "#55341f", depth: .6, cloth: false}]}
   floorlamp: {id: B07DBHPK4G, own: true, dye: [{under: 1.27, colour: "#b08d55", depth: .4, cloth: false}, {colour: "#efe5cf", depth: .5}]}
@@ -125,7 +128,7 @@ decor:
   panels:   {all: {how: frames, mat: trim, wide: 1.6, low: .82, high: 2.30, gap: .22}, bed: {how: frames, mat: trim, wide: 9, low: .82, high: 2.30, gap: .22}, dining: {how: frames, mat: trim, wide: 9, low: .82, high: 2.30, gap: .22}, hall: {how: frames, mat: trim, wide: 9, low: .82, high: 2.30, gap: .22}}
   casing:   {wide: .09, thick: .018, mat: trim, cap: true}
   skirting: {high: .14, thick: .018, mat: trim}
-  bed:      {frame: soft, mat: bedcloth, head: 1.30, fields: 1, duvet: [duvet, sheet], accent: [accent, velvet, knit], throw_mat: [velvet, knit, accent], pillows: [[sheet, .70, .50], [knit, .60, .46]]}
+  bed:      {frame: soft, mat: bedcloth, head: 1.30, fields: 8, duvet: [duvet, sheet], accent: [knit, accent, velvet], throw_mat: [velvet, knit, accent], pillows: [[sheet, .70, .50], [knit, .60, .46]]}
   kitchen:  {fronts: frame, pull: knob, top: .03, oven_under: true, upper_mat: upper, tall_mat: upper, shelf: false}
   closet:   {how: frame, pull: knob}
   fronts:   frame
@@ -134,9 +137,9 @@ decor:
   curtains: {side: .32, over: .18, sheer: true, stack: .28}
   runner:   {how: tuft, art: B071J4VYW4, wide: .90, long: 2.7}
   books:    ["#5a2f22", "#2f4437", "#7a3329", "#b89a63", "#3a2a20"]
-  pictures: {size: [.80, .58], kinds: ["photo:venice_sunset:60:oil", "photo:evening_meadow:0:oil", "photo:venice_sunset:0:oil"], frame: metal}
+  pictures: {size: [.66, .54], kinds: ["photo:venice_sunset:60:oil", "photo:evening_meadow:220:oil", "photo:venice_sunset:0:oil", "photo:evening_meadow:140:oil"], frame: metal}
   stems:    leaf
-  vase:     jug
+  vase:     round
   loose:    0
   throw:    false
   sconce:   lantern

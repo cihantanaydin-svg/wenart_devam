@@ -10,7 +10,7 @@ from projects.real12 import model as M, ground as G, floors as H
 from dress import garden as K, site as D, tags as T
 from dress.slope import Slope
 
-_, _, SH = M.load(); MAIN = "building"; FR = {MAIN: Frame()}; BACK = "derelict_airfield_01"              # SH: the sheets from their blocks, they carry the room names. The photographed land and clouds stand behind it all
+_, _, SH = M.load(); MAIN = "building"; FR = {MAIN: Frame()}; BACK = "kloofendal_48d_partly_cloudy_puresky"              # SH: the sheets from their blocks, they carry the room names. The photographed clouds stand behind it all, the land is ours
 LAT, NORTH = 37.0, 0.0                                       # sun of the south coast of Turkey; the north arrow of the ground floor plan points along y
 NEAR = G.LIMIT.buffer(30, join_style=2); FAR = -.8           # how far the ground of the clay is carried on; level of the land behind it: between the two roads
 
@@ -43,7 +43,7 @@ def site():
 def at(x, y, z): return x, y, z
 
 
-GROUND = Slope(M.OUT, G.LIMIT, FAR, 26); level, on, carpet, drape = GROUND.level, GROUND.on, GROUND.carpet, GROUND.drape          # height of the ground; a place on it by eye height; surfaces and plants that follow it
+GROUND = Slope(M.OUT, G.LIMIT, FAR, 26, carry=6); level, on, carpet, drape = GROUND.level, GROUND.on, GROUND.carpet, GROUND.drape          # height of the ground; a place on it by eye height; surfaces and plants that follow it
 PLANS = {}
 FURNISHED = ["ground/office1", "ground/office2", "first/meeting"]
 
@@ -106,7 +106,9 @@ def garden():
     stone = dict(kind="tiles", size=[.4, .4], stone="concrete_floor_01", to="#a8a297", much=.45, gloss=.12, joint=.006, grout="#6f6a60", differ=.16, tilt=.006); grass = dict(kind="photo", tex="leafy_grass", dye="#7d8a4c", depth=.7)
     carpet((road & NEAR) - clay, 0, dict(kind="photo", tex="asphalt_04", val=.75), "streets", 1.6); carpet((near & NEAR) - clay, 0, stone, "pavement", 1.6); carpet(far & NEAR, .10, stone, "pavement", 1.6); land = NEAR - street - plot; over = land - clay; carpet(over, 0, grass, "land beside", 1.6)
     behind = unary_union([along(a, b, w, w + 60) for a, b, w in sides]) & clay; carpet(behind, .04, grass, "land behind the roads", 1.6)
-    line = unary_union([LineString([p + d * k * 6, p + d * (k * 6 + 3)]).buffer(.06, cap_style=2) for a, b, w in sides for d in [(b - a) / np.linalg.norm(b - a)] for p in [a + np.array([d[1], -d[0]]) * (w + 1.4) / 2] for k in range(-13, 22)]); carpet(line & NEAR, .008, dict(kind="lacquer", colour="#e6e4dc", gloss=.2), "lines on the road", .8)
+    line = unary_union([LineString([p + d * k * 6, p + d * (k * 6 + 3)]).buffer(.06, cap_style=2) for a, b, w in sides for d in [(b - a) / np.linalg.norm(b - a)] for p in [a + np.array([d[1], -d[0]]) * (w + 1.4) / 2] for k in range(-13, 22)]); carpet(line & NEAR, .008, dict(kind="lacquer", colour="#d5d3ca", gloss=.2), "lines on the road", .8)
+    def axis(a, b, d, k): u = (b - a) / np.linalg.norm(b - a); n = np.array([u[1], -u[0]]); return LineString([a - u * k + n * d, b + u * k + n * d])
+    for k, (a, b, w) in enumerate(sides): GROUND.kerb(axis(a, b, w - 1.6, 30), .115, within=NEAR); GROUND.kerb(axis(a, b, w, 30), .115, .08, within=NEAR); GROUND.wear(axis(a, b, (w + 1.4) / 2, 22), (-1.5, 1.5) if w < 12 else (-2.6, 2.6), road & NEAR, seed=k + 2)
     soil = unary_union([along(b, a, .35, 2.5, -.6) for a, b, w in sides] + [q for q in polys(own) if q.area < 40]) & own.buffer(-.05); carpet(soil, .02, dict(kind="photo", tex="wood_chips", val=.8), "soil", .8)
     trees = {}
     for e in s.ents(layer="agac.*"): trees.setdefault(e.handle, []).append(s.pts(e))
@@ -119,4 +121,4 @@ def garden():
     K.lavender(P[0], "street lavender"); K.tall_grass(P[1], "street grasses"); K.bushes(P[2], "street balls", seed=6, loose=.12)
     drape(K.lawn((own - soil).buffer(-.05), 0, eyes=eyes, near=60, step=.13, high=.05)); drape(K.lawn(land.buffer(-.1), 0, eyes=eyes, near=36, step=.20, seed=2, high=.07))
     view = unary_union([unary_union([box(8, 17, 42, 54), Point(e[:2])]).convex_hull for e in eyes]).buffer(4)          # nothing high grows between a camera and the building
-    return dict(plot=plot, road=street | view, pavement=False, z=FAR, hole=NEAR.buffer(-.05), levels=level, first=30, trees=trees)
+    return dict(plot=plot, road=street | view, pavement=False, z=FAR, hole=NEAR.buffer(-.05), levels=level, first=30, trees=trees, floors=(3, 4, 4, 5), ways=[(axis(a, b, (w + 1.4) / 2, 400), w - 4.6) for a, b, w in sides], streets=street)

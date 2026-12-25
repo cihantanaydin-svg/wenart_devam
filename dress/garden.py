@@ -64,6 +64,7 @@ def cars(P, col, level=None):
         short, how = how.startswith("compact "), how.split()[-1]; o = copies(car() if how == "cover" else compact() if short else sedan(), [(x, y, z, math.radians(a), 1)], col, f"car {k}")[0]
         if level:
             c, s = math.cos(math.radians(a)), math.sin(math.radians(a)); b, f, l, r = (level(x + u * q, y + v * q) for u, v, q in ((s, -c, 1.35), (-s, c, 1.35), (-c, -s, .8), (c, s, .8))); long, wide = (f - b) / 2.7, (r - l) / 1.6
+            if max(abs(long), abs(wide)) > .22: long = wide = 0.0; b = f = l = r = z          # no street is so steep: a wall or a step lies under one end, the car stands level
             o.location.z = (b + f + l + r) / 4; o.rotation_euler = (mathutils.Vector((0, 0, 1)).rotation_difference(mathutils.Vector((-c * wide + s * long, -s * wide - c * long, 1)).normalized()).to_matrix() @ mathutils.Matrix.Rotation(math.radians(a), 3, "Z")).to_euler()
         if how == "cover": continue
         for q in o.material_slots:
@@ -153,29 +154,31 @@ def lawn(area, z=0.0, eyes=None, near=34.0, step=.17, seed=1, high=.045, mat=Non
     return scatter("lawn", [tuft(s, high=high, mat=mat) for s in range(6)] + [tuft(6, n=260, high=high * 1.7, mat=mat), clover(7), *(tuft(s, n=60, size=.09, high=high * 1.7, mat=mat) for s in (8, 9, 10)), clover(11, flowers=5)], np.vstack(R))
 
 
-def off_walls(o, gap=.13):
-    """grass grows on earth only: blades that stand nearer than a hand to something built that rises beside them or drops away under them (a wall, a frame, the edge of a retaining wall), and all that stand on or under paving, floors and kerbs are taken away"""
+def off_walls(o, gap=.045):
+    """grass grows on earth only: a tuft whose blades (it is up to 30 cm wide) would come nearer than `gap` to something built that rises beside them or drops away under them (a wall, a frame, the edge of a retaining wall), and all that stand on or under paving, floors and kerbs are taken away"""
     from mathutils.bvhtree import BVHTree
     n = len(o.data.vertices); P = np.empty(n * 3, np.float32); o.data.vertices.foreach_get("co", P); P = P.reshape(-1, 3).astype(float)
     if not n: return o
-    lo, hi = P.min(0) - (.3, .3, .5), P.max(0) + (.3, .3, .5); T = []; bpy.context.view_layer.update()
+    lo, hi = P.min(0) - (.3, .3, .5), P.max(0) + (.3, .3, .5); T = []; bpy.context.view_layer.update(); tree = lambda t: BVHTree.FromPolygons(t.reshape(-1, 3).tolist(), np.arange(len(t) * 3).reshape(-1, 3).tolist(), all_triangles=True) if len(t) else None
     for q in collection("building").objects:
         if q.type != "MESH" or q.get("kind") in ("ground", None): continue          # earth is where it may stand
         v = np.empty(len(q.data.vertices) * 3, np.float32); q.data.vertices.foreach_get("co", v); v = v.reshape(-1, 3)
         if not len(v) or (v.max(0) < lo).any() or (v.min(0) > hi).any(): continue
         f = np.empty(len(q.data.loops), np.int32); q.data.loops.foreach_get("vertex_index", f); t = v[f].reshape(-1, 3, 3); T.append(t[((t.max(1) > lo) & (t.min(1) < hi)).all(1)])
-    T = np.vstack(T).astype(float) if T else np.zeros((0, 3, 3))
+    if not T: return o
+    own = np.repeat(np.arange(len(T)), [len(t) for t in T]); T = np.vstack(T).astype(float); A_ = tree(T); few = P[np.random.default_rng(0).permutation(n)[:600]]; under = [h[2] for p in few if (h := A_.ray_cast(mathutils.Vector((p[0], p[1], p[2] + .30)), mathutils.Vector((0, 0, -1)), .6))[0] is not None and h[0].z < p[2] + .012] if len(T) else []; under = np.bincount(own[under], minlength=own.max(initial=0) + 1); T = T[~np.isin(own, np.nonzero(under > .08 * len(few))[0])]          # what lies under much of the lawn is its earth, whatever it is called; what lies over the foot of the grass is paving
     if not len(T): return o
-    N = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); l = np.linalg.norm(N, axis=1); T, N, l = T[l > 1e-9], N[l > 1e-9], l[l > 1e-9]; up = np.abs(N[:, 2]) < .5 * l; tree = lambda t: BVHTree.FromPolygons(t.reshape(-1, 3).tolist(), np.arange(len(t) * 3).reshape(-1, 3).tolist(), all_triangles=True) if len(t) else None
-    S, A_ = T[up], tree(T); W = tree(S); top, low = (S[:, :, 2].max(1), S[:, :, 2].min(1)) if len(S) else (None, None); keep = np.ones(n, bool); V, down = mathutils.Vector, mathutils.Vector((0, 0, -1))
+    N = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); l = np.linalg.norm(N, axis=1); T, N, l = T[l > 1e-9], N[l > 1e-9], l[l > 1e-9]; up = np.abs(N[:, 2]) < .5 * l
+    S, A_ = T[up], tree(T); W = tree(S); top, low = (S[:, :, 2].max(1), S[:, :, 2].min(1)) if len(S) else (None, None); keep = np.ones(n, bool); V, down = mathutils.Vector, mathutils.Vector((0, 0, -1)); size, kind = np.empty(n, np.float32), np.empty(n, np.int32); o.data.attributes["size"].data.foreach_get("value", size); o.data.attributes["which"].data.foreach_get("value", kind); wide = np.where(kind < 7, .165 * size, np.where((kind == 7) | (kind == 11), .14, .10 * size))          # how far its blades reach
     for i, p in enumerate(P):
         q = V(p)
         if A_.find_nearest(q, .45)[0] is None: continue
         for dz in (.03, -.10):
-            h = W.find_nearest(V((p[0], p[1], p[2] + dz)), gap) if W else (None,)
+            h = W.find_nearest(V((p[0], p[1], p[2] + dz)), gap + wide[i]) if W else (None,)
             if h[0] is not None and (top[h[2]] > p[2] + .05 or low[h[2]] < p[2] - .16): keep[i] = False; break
         if keep[i]:
-            for x, y in ((0, 0), (.035, 0), (-.035, 0), (0, .035), (0, -.035)):
+            e = max(.035, wide[i] * .62)
+            for x, y in ((0, 0), (e, 0), (-e, 0), (0, e), (0, -e)):
                 h = A_.ray_cast(V((p[0] + x, p[1] + y, p[2] + .35)), down, .40)
                 if h[0] is not None: keep[i] = False; break
     if keep.all(): return o
@@ -438,6 +441,23 @@ def thicket(name, r=1.0, h=1.6, leaf_=.06, many=800, seed=0, spec=None):
     return _shrub(name, (np.vstack(P), np.vstack(F), np.vstack(uv), np.vstack(pc)), (np.vstack(Q), G_), stuff.make(spec or dict(kind="leaf", **WILD)))
 
 
+def mixed(items, name="mixed shrubs", seed=4):
+    """loose shrubs of three kinds at given places. items: (x, y, radius, height, z)"""
+    g = np.random.default_rng(seed); S = [thicket(f"{name} {k}", .5, h, .040, 1700, seed * 10 + k, dict(kind="leaf", **MIXED[k % 3])) for k, h in enumerate((.70, .85, .60, .95, .75))]; H = (.70, .85, .60, .95, .75); col = collection("garden"); out = []
+    for x, y, r, h, z in items: k = int(g.integers(5)); f = r / .5 * g.uniform(.94, 1.10); out += copies(S[k], [(x, y, z - .02, g.uniform(0, 6.28), (f, f, h / H[k] * g.uniform(.80, 1.15)))], col, name)
+    return out
+
+
+def onward(line, k=400.0):
+    """the axis of a street carried straight on at both ends"""
+    a, b = (np.asarray(line.coords[i][:2]) for i in (0, -1)); d = (b - a) / np.hypot(*(b - a)); return LineString([a - d * k, b + d * k])
+
+
+def facing(d):
+    """the direction (degrees) of a car whose front looks along the vector d"""
+    return math.degrees(math.atan2(d[0], -d[1]))
+
+
 BOX = dict(foot="#3d4f26", tip="#6f8a3f", dry=.75, straw="#9db258", patch=.35)         # box, privet: dark leaves, light green new shoots
 WILD = dict(foot="#46552f", tip="#7f9150", dry=.7, straw="#a9b06a", patch=.5)          # what grows by itself farther away
 MIXED = [WILD, dict(foot="#37472c", tip="#62794a", dry=.5, straw="#8a9a5c", patch=.4), dict(foot="#525c3a", tip="#93a06a", dry=.8, straw="#b8b67c", patch=.5)]          # three kinds of shrub side by side: olive, dark, grey-green
@@ -571,7 +591,7 @@ def quarter(plot, taken, seed=1, eye=None, first=24.0, z=0.0, ground=None, floor
     ground: f(x, y) -> level of the land where it is not z; floors: how high the neighbours are; streets: outline of the roads, no shrub stands at their kerb"""
     zed = (lambda p: z) if ground is None else lambda p: float(ground(p[0], p[1])); tall = max(floors) > 3
     taken = taken if eye is None else taken | eye; g = np.random.default_rng(seed); L = collection("land"); used = []; trees = []; front = []; yards = []; W = ("#c9bda8", "#d6cbb8", "#b9a890", "#cdc3b4", "#bfae9a"); R = ("#8d5a45", "#9a6a52", "#7a5a4a", "#6b6460"); n = 0
-    for ring, gap in ((first + 10, 38.0), (first + 44, 46.0)) + (((first + 84, 52.0),) if tall else ()):
+    for ring, gap in ((first + 10, 38.0), (first + 44, 46.0)) if not tall else ((first + 19, 44.0), (first + 56, 48.0), (first + 96, 54.0)):
         line = plot.buffer(ring, join_style=1).exterior; s = g.uniform(0, 8)
         while s < line.length - 12:
             p, q = (np.asarray(line.interpolate(v).coords[0]) for v in (s, s + .5)); a = math.atan2(*(q - p)[::-1]) + g.normal(0, .04); w, d = (g.uniform(10, 14), g.uniform(8.5, 11)) if not tall else (g.uniform(13, 19), g.uniform(11, 13.5)); foot = shapely_box(p, w + 3, d + 3, a)
@@ -698,7 +718,8 @@ def pool_sun():
 # ------------------------------------------------------------------ all of it
 def around(g, views, every=None):
     """everything outside the walls, the same in every style and for every choice of views (every: all cameras of the project, so that a shrub does not move when fewer pictures are made). g (projects/<p>/scene.py: garden()): plot, road (outlines), z (level of the street), lawn, beds (outlines, or pairs (outline, level)), trees, palms, shrubs (x, y, radius [, level]), bed (x, y, radius, height) of the plants in
-    the beds, drives, first (distance of the first neighbours), levels: f(x, y) -> height of the ground where it is not flat, border: a planted strip of this width (m) along the inside of the plot line, cut out of the lawn; border_free: ground where it stops"""
+    the beds, drives, first (distance of the first neighbours), levels: f(x, y) -> height of the ground where it is not flat, border: a planted strip of this width (m) along the inside of the plot line, cut out of the lawn; border_free: ground where it stops;
+    ways: [(axis, width)] of the streets, carried on to the horizon; streets: their outline near the plot; floors: how high the neighbours are (more than 3 = blocks of flats, farther apart); cars: x, y, direction, paint; loose: the shrubs are not drawn as clipped ones, they grow as they like"""
     r = np.random.default_rng(7); col = collection("garden"); out = [v for v in views if v.get("room") is None]; eyes = [v for v in (every or views) if v.get("room") is None]; at = g.get("levels") or (lambda x, y: g.get("z", 0.0)); z = lambda q, k: q[k] if len(q) > k else at(q[0], q[1]); lawns = g.get("lawn"); lawns = list(lawns) if isinstance(lawns, list) else [(lawns, g.get("z", 0.0))] if lawns is not None else []
     if g.get("border"):
         free = unary_union([q for q in (g.get("border_free"),) if q is not None] + [Point(v["eye"][:2]).buffer(2.5) for v in eyes] + [Point(q[:2]).buffer(.55) for q in [*g.get("trees", []), *g.get("palms", [])]]); line = g["plot"].buffer(-g.get("wall", .2), join_style=2).exterior
@@ -714,14 +735,15 @@ def around(g, views, every=None):
     if B:
         B = [kept_in(q, [b[0] if isinstance(b, tuple) else b for b in g.get("beds", [])]) for q in B]
         lavender(B[::2]); tall_grass(B[1::4]); bushes([(*q[:3], q[3]) for q in B[3::4]], "box balls", seed=6, leaf_size=.55, dense=1.1, loose=.12)
-    if g.get("shrubs"): bushes([(q[0], q[1], q[2] * 1.02, 1.2, z(q, 3)) for q in g["shrubs"]], "shrubs", seed=3, leaf_size=.95, dense=1.7, loose=.45)
+    if g.get("shrubs") and g.get("loose"): mixed([(q[0], q[1], q[2] * 1.05, min(1.25, q[2] * 1.9), z(q, 3)) for q in g["shrubs"]], "garden shrubs")          # nothing drawn there: as they grow
+    elif g.get("shrubs"): bushes([(q[0], q[1], q[2] * 1.02, 1.2, z(q, 3)) for q in g["shrubs"]], "shrubs", seed=3, leaf_size=.95, dense=1.7, loose=.45)
     for i, q in enumerate(g.get("trees", [])):
         c, s = plant(("island_tree_01", "island_tree_02", "tree_small_02")[i % 3], most=700000); k = 2 * q[2] / max(s[0], s[1]) * 1.12; copies(c, [(q[0], q[1], z(q, 3), r.uniform(0, 6.28), k)], col, f"tree {i}")
     cars([(q[0], q[1], at(q[0], q[1]), q[2], q[3] if len(q) > 3 else "cover") for q in g.get("cars", [])], col, at if g.get("levels") else None)          # x, y, direction, paint
     for i, q in enumerate(g.get("palms", [])): copies(palm(i % 3), [(q[0], q[1], z(q, 3), r.uniform(0, 6.28), r.uniform(.94, 1.08))], col, f"palm {i}")
     plot, road = g["plot"], g.get("road"); h = g.get("z", 0.0)
     if road is not None and g.get("pavement", True): pavement(plot, road, g.get("drives", []))
-    first = g.get("first", 14); near = first + 58 + (40 if max(g.get("floors", (3,))) > 3 else 0); rows, woods = country(plot, near); hole = g.get("hole") or plot.buffer(13.9, join_style=2, mitre_limit=2); W = ways(g["ways"], hole, h) if g.get("ways") else None; road = road if W is None else W if road is None else road | W; ground = None if not g.get("levels") else lambda x, y: at(x, y) if g.get("hole") is not None and g["hole"].contains(Point(x, y)) else h
+    first = g.get("first", 14); near = first + 58 + (52 if max(g.get("floors", (3,))) > 3 else 0); rows, woods = country(plot, near); hole = g.get("hole") or plot.buffer(13.9, join_style=2, mitre_limit=2); W = ways(g["ways"], hole, h) if g.get("ways") else None; road = road if W is None else W if road is None else road | W; ground = None if not g.get("levels") else lambda x, y: at(x, y) if g.get("hole") is not None and g["hole"].contains(Point(x, y)) else h
     ground_plane(h - .02, hole=hole); quarter(plot, unary_union([plot.buffer(2.2)] + ([road] if road is not None else [])), eye=sight(eyes), first=first, z=h, ground=ground, floors=g.get("floors", (1, 2, 2, 3)), streets=g.get("streets") if W is None else W if g.get("streets") is None else W | g["streets"]); countryside(plot, near, rows, woods, W, lambda p: h); air(plot.centroid.coords[0], h)
     for o in list(col.objects):
         if o.name.startswith("lawn") and "scatter" in o.modifiers: off_walls(o); lay(o)
