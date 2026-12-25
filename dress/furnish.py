@@ -920,6 +920,13 @@ class Furnish:
 
     def lantern(self, x, y, z, k=1.0): g = Group("lantern"); self._lantern(g, (0, 0, 0), k); g = self.outside_lamp(self.put(g, x, y, z, 17 * k)); [o.__setitem__("evening", 1) for o in g.obs]; return g          # put out in the evening, not by day (dress/render.py)
 
+    def evening(self, watt):
+        """dark styles with lamps of black metal light only the floor: for the evening pictures each room gets one more soft lamp at the height of a standing lamp, so that its walls show. watt: for 10 m2"""
+        for r in self.rooms.values():
+            if not any(q.glass for q in self.gap[r.key]): continue
+            c = shapely.maximum_inscribed_circle(r.area).coords[0]; g = Group("evening lamp"); self._small_light(g, (0, 0, 0), watt * min(r.area.area, 30) / 10, 2900, .20); self.put(g, *c, r.z0 + 1.75, 0)
+            for o in g.obs: o["evening"] = 1; o.visible_camera = o.visible_glossy = False
+
     def pool_light(self, x, y, z, face, watt=45):
         """a flat lamp that hangs on the wall of a pool under water and lights it in the evening"""
         g = Group("pool light"); g.lathe([(.0005, .012), (.055, .012), (.062, .004), (.062, 0)], dict(kind="metal", colour="#c9cccb", gloss=.6), n=48).rotation_euler = (math.pi / 2, 0, 0); q = g.lathe([(.0005, .0135), (.046, .0135), (.046, .012)], dict(kind="glow", kelvin=4200, strength=2.2), n=40); q.rotation_euler = (math.pi / 2, 0, 0)

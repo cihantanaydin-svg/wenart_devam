@@ -55,12 +55,12 @@ def views(S, V, names, st, site, sty):
         for g in site["frames"]:
             if g != S.MAIN: furnish.Furnish(site, g, [], st, seed=2).curtains_only()
     if hasattr(S, "outside"): S.outside(F)
+    if st["decor"].get("evening") and any(V[n]["hour"] > 19.2 for n in names): F.evening(st["decor"]["evening"])
     from . import check
     late = ",".join(n for n in names if not V[n].get("room") and not 5 < V[n]["hour"] < 19.2) or "none"; [o.__setitem__("only", late) for o in bpy.data.objects if o.get("evening")]
     check.clashes(F)
-    for l in bpy.data.lights:
-        for o in bpy.data.objects:
-            if o.data == l and "lamp" in o: o["watt"] = l.energy
+    for o in bpy.data.objects:
+        if o.type == "LIGHT" and "lamp" in o: o["watt"] = o.data.energy
     for m in bpy.data.materials:
         for n in m.node_tree.nodes if m.node_tree else ():
             if n.type == "EMISSION" and m.get("spec") and '"glow"' in m["spec"]: m["glow"] = n.inputs["Strength"].default_value
