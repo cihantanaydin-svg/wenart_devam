@@ -62,7 +62,7 @@ def vanity(g, w, d, s, bowls=(0.0,), top=.80, front="front", how="drawers", tap_
         for k, (p, q) in enumerate(((z0, (z0 + z1) / 2 - .0015), ((z0 + z1) / 2 + .0015, z1 - .012)) if how == "drawers" else ((z0, z1 - .012),)):
             if fluted:
                 m = int((L - .003) / .022); [g.lathe([(.0095, 0), (.0095, q - p)], s[front], at=(a + .0015 + (j + .5) * (L - .003) / m, -d + .024, p), n=14) for j in range(m)]; g.block((a + .0015, -d + .018, p), (a + L - .0015, -d + .026, q), s[front], .001)
-            elif style != "slab": fronts(g, a, a + L, p, q, -d + .024, s, how=style, mat=front, pull=pull, row=1)
+            elif style != "slab": k == 0 and fronts(g, a, a + L, z0, z1 - .012, -d + .024, s, how=style, mat=front, pull=pull, row=2 if how == "drawers" else 1)          # a drawer has its knob in the middle
             else: g.block((a + .0015, -d + .004, p), (a + L - .0015, -d + .024, q), s[front], .0015, grain=0)
     for b in bowls:
         basin(g, (b, -d * .54, top), mat=bowl_mat)
@@ -103,7 +103,7 @@ def towel(g, at, w=.42, drop=.62, s=None, back=.42, mat="towel", seed=0, thick=.
     return o
 
 
-def loops(g, X, D, mat, none, off, seed=0, step=.0020, high=.0027, side=1):
+def loops(g, X, D, mat, none, off, seed=0, step=.0018, high=.0022, side=1):
     """the pile of terry: some ten thousand small loops on the outer side of a sheet of points, standing off it. none: pattern places without pile"""
     from . import stuff
     from .garden import _raw, scatter
@@ -118,10 +118,10 @@ def loops(g, X, D, mat, none, off, seed=0, step=.0020, high=.0027, side=1):
 
 
 def rolls(g, at, w, s, n=3, r=.05, l=.32, mat="towel"):
-    """rolled towels lying side by side: folded double and rolled up, the spiral seen from the front, a little flat where they lie"""
+    """rolled towels lying side by side: folded double and rolled up, the spiral seen from the front, the loose end below, a little flat where they lie"""
     n = max(1, min(n, int(w / (2 * r)))); terry = "terry" in str(s[mat].get("tex"))
     for i in range(n):
-        z = np.random.default_rng(31 * i + round(r * 1000)); p = z.uniform(0, 6.28, 6); x = at[0] - (n - 1) * r * 1.02 + 2 * r * 1.02 * i; turns = 2.7 + .4 * z.random(); a = np.linspace(0, 2 * math.pi * turns, 150); th = (r - .006) / turns; Y = np.linspace(-l / 2, l / 2, 26); X, D = [], []; b = .007 + (r - .5 * th - .006) * a / a[-1]; A = np.r_[0, np.cumsum(np.hypot(np.diff(b * np.cos(a)), np.diff(b * np.sin(a))))]
+        z = np.random.default_rng(31 * i + round(r * 1000)); p = z.uniform(0, 6.28, 6); x = at[0] - (n - 1) * r * 1.02 + 2 * r * 1.02 * i; turns = 2.7 + .4 * z.random(); a = np.linspace(0, 2 * math.pi * turns, 150); th = (r - .006) / turns; Y = np.linspace(-l / 2, l / 2, 26); X, D = [], []; p[2] = -1.75 - a[-1]; b = .0045 + (r - .5 * th - .0035) * a / a[-1]; A = np.r_[0, np.cumsum(np.hypot(np.diff(b * np.cos(a)), np.diff(b * np.sin(a))))]
         for y in Y: e = b * (1 + .025 * np.sin(2 * a + p[0] + 5 * y) + .02 * np.sin(3 * a + 9 * y + p[1])); c, d = e * np.cos(a + p[2]), e * np.sin(a + p[2]); d = np.where(d < 0, d * .93, d); f = .004 * np.sin(a * .5 + p[3]) * (1 if y > 0 else -1); X.append(np.c_[x + c, at[1] + y + f * (abs(y) > l / 2 - .03), at[2] + r * .93 + d]); D.append(np.c_[A, np.full(len(a), y)])
         X, D = np.array(X), np.array(D); o = g.sheet(X, D, s[mat]); m = o.modifiers.new("t", "SOLIDIFY"); m.thickness = th * .92; m.offset = 0; m = o.modifiers.new("b", "BEVEL"); m.width = th * .25; m.segments = 2; m.limit_method = "ANGLE"
         if terry:

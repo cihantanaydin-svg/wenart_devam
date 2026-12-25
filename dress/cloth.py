@@ -27,7 +27,7 @@ class Solid:
             e = o.evaluated_get(dg); m = e.to_mesh(); m.calc_loop_triangles(); v = np.empty(len(m.vertices) * 3, np.float32); m.vertices.foreach_get("co", v); M = np.array(o.matrix_world); v = v.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3]; t = np.empty(len(m.loop_triangles) * 3, np.int32); m.loop_triangles.foreach_get("vertices", t); t = t.reshape(-1, 3); e.to_mesh_clear()
             if np.linalg.det(M[:3, :3]) < 0: t = t[:, ::-1]
             key.update(np.round(v, 3).astype(np.float32).tobytes()); E = np.sort(np.vstack([t[:, :2], t[:, 1:], t[:, ::2]]), axis=1); _, c = np.unique(E, axis=0, return_counts=True); sets.append(((v, t), bool((c == 2).all()), v.min(0), v.max(0))); V.append(v); T.append(t + n); n += len(v)
-        self.key = key.hexdigest(); self.c = cell; path = f"{A.STORE}/cloth/solid_{self.key[:20]}.npz"
+        self.key = key.hexdigest(); self.c = cell; self.mesh = np.vstack(V), np.vstack(T); path = f"{A.STORE}/cloth/solid_{self.key[:20]}.npz"
         if os.path.exists(path): q = np.load(path); self.d, self.lo = q["d"].astype(np.float32), q["lo"]; self.n = np.array(self.d.shape); return
         V = np.vstack(V); self.lo = lo = V.min(0) - near - 2 * cell; hi = V.max(0) + near + 2 * cell; N = np.ceil((hi - lo) / cell).astype(int) + 1; full = np.zeros(N, bool); z = lo[2] + cell * np.arange(N[2])
         for (v, t), closed, a, b in sets:                       # which grid points lie inside: a ray down every column
@@ -59,6 +59,13 @@ class Solid:
         """the way out of the solid at these points"""
         if not hasattr(self, "g"): self.g = np.stack(np.gradient(self.d), -1).reshape(-1, 3)
         g = self._mix(P, self.g)[0]; return g / np.maximum(np.sqrt((g * g).sum(1)), 1e-6)[:, None]
+
+    def exact(self, P):
+        """distance to the faces themselves (minus: behind them) and the way out. The grid rounds edges and folds off by some mm, this does not"""
+        if not hasattr(self, "tree"): from mathutils.bvhtree import BVHTree; self.tree = BVHTree.FromPolygons(self.mesh[0].tolist(), self.mesh[1].tolist())
+        d, u = np.empty(len(P), np.float32), np.empty((len(P), 3), np.float32)
+        for i, p in enumerate(P.tolist()): q, n, _, r = self.tree.find_nearest(p); v = np.subtract(p, q); s = 1 if v @ np.array(n) >= 0 else -1; d[i] = s * r; u[i] = v * s / r if r > 1e-4 else n
+        return d, u
 
 
 def _pull(A, B, l, k, squeeze=1.0, stick=False):
@@ -139,7 +146,19 @@ class Solids:
 
     def at(self, P): return np.min([q.at(P) for q in self.s], axis=0)
 
+    def exact(self, P): q = [s.exact(P) for s in self.s]; k = np.argmin([d for d, _ in q], axis=0); i = np.arange(len(P)); return np.array([d for d, _ in q])[k, i], np.array([u for _, u in q])[k, i]
+
     def out(self, P): d = np.argmin([q.at(P) for q in self.s], axis=0); u = np.zeros_like(P); [u.__setitem__(d == k, q.out(P[d == k])) for k, q in enumerate(self.s) if (d == k).any()]; return u
+
+
+def touch(X, solid, gap, deep=.02):
+    """the last mm: points that ended in the skin of what they lie on come out of it, up to deep; the rest stays"""
+    X = np.array(X, np.float32); F = X.reshape(-1, 3)
+    for _ in range(2):
+        i = np.flatnonzero(np.abs(solid.at(F)) < gap + deep)
+        if not len(i): break
+        d, u = solid.exact(F[i]); m = (d < gap) & (d > -deep); F[i[m]] += u[m] * (gap - d[m])[:, None]
+    return X
 
 
 def lean(P, solid, back=(0, 1), sink=.008, most=.45):
@@ -160,6 +179,42 @@ def lean(P, solid, back=(0, 1), sink=.008, most=.45):
         s = float(solid.at(F[::3]).min()) + sink
         if s > -5e-4: F -= b * .002; gone -= .002                # a hair off the back, then down again
     return P
+
+
+def room(X, D, near):
+    """how much room every point of a sheet has above and below before the sheet meets itself (half of the way to the other fold); near: how far to look. Two places belong to two folds when the way along the cloth is much longer than the way through the air"""
+    from scipy.ndimage import minimum_filter
+    from scipy.spatial import cKDTree
+    ny, nx, _ = X.shape; N = areas(X[None])[0].reshape(-1, 3); N /= np.maximum(np.linalg.norm(N, axis=1), 1e-9)[:, None]; F = X.reshape(-1, 3); U = np.asarray(D, np.float32).reshape(-1, 2); R = np.full((2, len(F)), 9.0, np.float32); q = cKDTree(F).query_pairs(near, output_type="ndarray"); q = q[((F[q[:, 0]] - F[q[:, 1]]) ** 2).sum(1) < .36 * ((U[q[:, 0]] - U[q[:, 1]]) ** 2).sum(1)]; side = 1.2 * float(np.linalg.norm(U[1] - U[0]))
+    for a, b in (q.T, q.T[::-1]):
+        d = F[b] - F[a]; s = (d * N[a]).sum(1); m = (d * d).sum(1) - s * s < side * side          # only what lies straight above or below the point
+        for k, e in ((0, 1), (1, -1)): i = m & (e * s > 0); np.minimum.at(R[k], a[i], np.abs(s[i]) / 2)
+    return [minimum_filter(r.reshape(ny, nx), 3, mode="nearest") for r in R]
+
+
+def raised(M, N, h, least=.3):
+    """heights h over a sheet (along its normals N), made lower where the raised sheet would turn over in a narrow fold"""
+    from scipy.ndimage import gaussian_filter, maximum_filter
+    a = areas(M[None])[0]; q = np.maximum((a * a).sum(-1), 1e-16)
+    for _ in range(24):
+        bad = (areas((M + N * h[..., None])[None])[0] * a).sum(-1) < least * q
+        if not bad.any(): break
+        h = h * (1 - .3 * np.minimum(1.6 * gaussian_filter(maximum_filter(bad.astype(np.float32), 5), 1.5), 1))
+    return h
+
+
+def calm(X, D, still, k=30):
+    """in a narrow valley the points of a sheet crowd and tangle: there they are drawn to the middle of their neighbours until one smooth valley is left. still: points that stay (the seam)"""
+    from scipy.ndimage import gaussian_filter, maximum_filter
+    X = np.array(X, np.float32); W = 0
+    for _ in range(3):
+        c = np.ones(X.shape[:3], np.float32); S = slice; o = S(None)
+        for q in (1, 3):                                        # seen over one and over three cells, straight and across: crowded, or folded like a fan
+            hi, lo, mid = S(2 * q, None), S(None, -2 * q), S(q, -q)
+            for a, b, m in (((o, hi), (o, lo), (o, mid)), ((hi, o), (lo, o), (mid, o)), ((hi, hi), (lo, lo), (mid, mid)), ((hi, lo), (lo, hi), (mid, mid))): c[(o, *m)] = np.minimum(c[(o, *m)], np.linalg.norm(X[(o, *a)] - X[(o, *b)], axis=-1) / np.maximum(np.linalg.norm(D[a] - D[b], axis=-1), 1e-9))
+        W = np.maximum(W, np.stack([np.minimum(1.5 * gaussian_filter(maximum_filter(np.clip((.72 - q) / .25, 0, 1), 5), 2.0), 1) for q in c]) * ~still)
+        for _ in range(k): Y = X.copy(); Y[:, 1:-1, 1:-1] = .25 * (X[:, 2:, 1:-1] + X[:, :-2, 1:-1] + X[:, 1:-1, 2:] + X[:, 1:-1, :-2]); X += (Y - X) * (.8 * W)[..., None].astype(np.float32)
+    return X
 
 
 def flat(w, l, cell):

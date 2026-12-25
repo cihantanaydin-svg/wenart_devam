@@ -35,6 +35,7 @@ def shoot(out, samples=100, lamps=True):
 def lend():
     """while a pod runs, a test picture started on this machine is made there: four cores for many builders are slow"""
     import bpy
+    if not os.path.exists(os.environ.get("DRESS_POD", "/")): os.environ.pop("DRESS_POD")
     here = bpy.ops.render
     if type(here).__name__ == "Lent" or not os.path.exists(os.environ.get("DRESS_POD", "/home/user/work/pod.json")): return
     class Lent:

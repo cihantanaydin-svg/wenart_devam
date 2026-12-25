@@ -59,10 +59,10 @@ def curtain(g, w, h, s, cloth="curtain", seed=0, full=2.1, floor=.012, side=1, w
 
 def curtains(g, w, h, s, seed=0, sheer=True, rail="metal", stack=.26, cloth="curtain"):
     """a window with a rod, two drapes pushed to the sides and, close to the wall on its own thin track, a fine sheer that covers the glass"""
-    W = w; m = s[rail]; y = -.148 if sheer else -.095; z = h + .042; g.tube([(-W / 2 - .04, y, z), (W / 2 + .04, y, z)], .011, m); [g.lathe([(.0, -.005), (.018, 0), (.022, .014), (.018, .03), (0, .034)], m, at=(x, y, z - .015), n=24) for x in (-W / 2 - .045, W / 2 + .045)]; [g.tube([(x, y, z), (x, -.004, z)], .007, m) for x in (-W / 2 + .05, 0, W / 2 - .05)[::1 if W > 1.6 else 2]]
-    c = max(.34, W * stack / 2); put = lambda q, x, y: ([setattr(o, "location", (o.location.x + x, o.location.y + y, o.location.z)) for o in q.obs], g.obs.extend(q.obs))
-    for k, x in ((0, -W / 2 + c / 2), (1, W / 2 - c / 2)): q = Group(g.name, g.col); curtain(q, round(c + .03 * (k - .5), 2), h, s, cloth, seed * 7 + k, 2.0 + .15 * (seed + k & 1), wall=-y - .085 * sheer); put(q, x, y)          # its folds stay before the sheer
-    if sheer: q = Group(g.name, g.col); curtain(q, W - .06, h - .01, s, "sheer", seed * 7 + 5, 1.45, wall=.046, track=True); put(q, 0, -.046); t = s.get("trim", WHITE); g.block((-W / 2 + .01, -.054, h + .003), (W / 2 - .01, -.038, h + .015), t, .002); [g.tube([(x, -.046, h + .009), (x, -.004, h + .009)], .004, t, n=10) for x in np.linspace(-W / 2 + .12, W / 2 - .12, max(2, round(W / .8)))]
+    W = w; m = s[rail]; y = -.148 if sheer else -.095; z = h + .042; g.tube([(-W / 2 - .04, y, z), (W / 2 + .04, y, z)], .011, m); [g.lathe([(.0, -.005), (.018, 0), (.022, .014), (.018, .03), (0, .034)], m, at=(x, y, z - .015), n=24) for x in (-W / 2 - .045, W / 2 + .045)]; [g.tube([(x, y, z), (x, -.004, z)], .007, m) for x in np.linspace(-W / 2 + .05, W / 2 - .05, max(2, math.ceil(W / 1.6) + (W > 1.6)))]
+    one = W < .95; c = max(.24, W * .36) if one else max(.34, W * stack / 2); put = lambda q, x, y: ([setattr(o, "location", (o.location.x + x, o.location.y + y, o.location.z)) for o in q.obs], g.obs.extend(q.obs))
+    for k, x in ((0, -W / 2 + c / 2), (1, W / 2 - c / 2))[slice(seed % 2, seed % 2 + 1) if one else slice(2)]: q = Group(g.name, g.col); curtain(q, round(c + .03 * (k - .5), 2), h, s, cloth, seed * 7 + k, 2.0 + .15 * (seed + k & 1), wall=-y - .085 * sheer); put(q, x, y)          # its folds stay before the sheer; a narrow window has one drape
+    if sheer: q = Group(g.name, g.col); curtain(q, W - .06, h - .01, s if "sheer" in s else dict(s, sheer=s[cloth]), "sheer", seed * 7 + 5, 1.45, wall=.046, track=True); put(q, 0, -.046); t = s.get("trim", WHITE); g.block((-W / 2 + .01, -.054, h + .003), (W / 2 - .01, -.038, h + .015), t, .002); [g.tube([(x, -.046, h + .009), (x, -.004, h + .009)], .004, t, n=10) for x in np.linspace(-W / 2 + .12, W / 2 - .12, max(2, round(W / .8)))]
 
 
 def rug_art(id, wide=900):
@@ -127,10 +127,10 @@ def bag(g, X, D, sewn, mat, smooth=80, fine=1):
     return o
 
 
-def filled(w, h, t=.16, seed=0, cell=.0068, seam=.0065, full=.88, by=.05):
+def filled(w, h, t=.16, seed=0, cell=.0068, seam=.0065, full=.88, by=.035):
     """a cushion as it comes from the shop: two sheets sewn at the edge over a soft filling; the seam is a little shorter than its cloth, so fine folds run from it. seam: how wide the flat edge beyond the stitches is
     -> two sheets of points (x width, y thickness, z height from 0), their pattern, where they are sewn, how thick the filling is"""
-    D = C.flat(w, h, cell); ny, nx = D.shape[:2]; r = np.random.default_rng(seed); p = r.uniform(0, 6.28, 6); u, v = D[..., 0] / (w / 2), D[..., 1] / (h / 2); cut = lambda q, l: 1 - 2 * 1.45 * (t / 2 / l) ** 2 * (1 - (1 - np.abs(q) ** 2.2) ** (2 * full)); D = np.dstack([D[..., 0] * cut(v, w), D[..., 1] * cut(u, h)]) * (1 - .09 * np.abs(u * v) ** 14)[..., None]          # the filling pulls the middle of every side in: the corners are cut back by as much and rounded, as a tailor does it, else they stand out like horns
+    D = C.flat(w, h, cell); ny, nx = D.shape[:2]; r = np.random.default_rng(seed); p = r.uniform(0, 6.28, 6); u, v = D[..., 0] / (w / 2), D[..., 1] / (h / 2); cut = lambda q, l: 1 - 2 * 1.45 * (t / 2 / l) ** 2 * (1 - (1 - np.abs(q) ** 2.2) ** (2 * full)); D = np.dstack([D[..., 0] * cut(v, w), D[..., 1] * cut(u, h)]) * (1 - .055 * np.abs(u * v) ** 14)[..., None]          # the filling pulls the middle of every side in: the corners are cut back by as much and rounded, as a tailor does it, else they stand out like horns
     e = np.minimum(np.minimum(np.arange(nx), nx - 1 - np.arange(nx))[None], np.minimum(np.arange(ny), ny - 1 - np.arange(ny))[:, None]); k = max(1, round(seam / cell)); sewn = e <= k; q = lambda a, l: np.clip(np.abs(a) / (1 - 2 * k * cell / l), 0, 1); fill = t * ((1 - q(u, w) ** 2.2) * (1 - q(v, h) ** 2.2)) ** full * (1 + .10 * np.sin(5 * u + p[2]) * np.sin(4 * v + p[3]) * (1 - np.abs(u * v))); z = .003 * np.sin(D[..., 0] * 31 + p[0]) * np.sin(D[..., 1] * 27 + p[1])
     X = C.settle(np.stack([np.dstack([D, z + .004]), np.dstack([D, z - .004])]), D, secs=.7, g=0, stuff=fill, weld=sewn, ease=-by * np.clip((k + 1 - e) / k, 0, 1) * (np.abs(u * v) < .8), bend=.03, drag=20, store=CLOTH); X = np.stack([X[..., 0], -X[..., 2], X[..., 1]], -1); X[..., 2] -= X[..., 2].min(); return X, D, sewn, fill
 
@@ -141,40 +141,44 @@ def cushion(g, w, h, t, mat, at=(0, 0, 0), tilt=0.0, turn=0.0, seed=0, chop=0.0,
     if seed % 2: X = X[:, :, ::-1] * np.array([-1, 1, 1], np.float32); D = D[:, ::-1] * [-1, 1]; sewn, fill = sewn[:, ::-1], fill[:, ::-1]
     if chop: X = X.copy(); X[..., 2] -= np.exp(-(X[..., 0] / (w * .22)) ** 2) * np.clip((X[..., 2] / h - .5) / .5, 0, 1) ** 1.6 * chop * h * .18
     c, s = math.cos(tilt), math.sin(tilt); X = np.stack([X[..., 0], X[..., 1] * c + X[..., 2] * s, -X[..., 1] * s + X[..., 2] * c], -1); c, s = math.cos(turn), math.sin(turn); X = np.stack([X[..., 0] * c - X[..., 1] * s, X[..., 0] * s + X[..., 1] * c, X[..., 2] - X[..., 2].min()], -1) + np.asarray(at, np.float32)
-    if on is not None and (hasattr(on, "at") or len(on)): S = on if hasattr(on, "at") else C.Solid(on); X = C.lean(X, S, (-s, c), sink); X = C.settle(X, D, S, secs=.35, stuff=fill, weld=sewn, bend=.03, gap=-sink, mu=2.0, keep=X, hold=.008, tie=X, tied=.0015, drag=8, store=CLOTH)
+    if on is not None and (hasattr(on, "at") or len(on)): S = on if hasattr(on, "at") else C.Solid(on); X = C.lean(X, S, (-s, c), sink); X = C.settle(X, D, S, secs=.6, stuff=fill, weld=sewn, bend=.03, gap=-sink, mu=2.0, keep=X, hold=.009, tie=X, tied=.0002, drag=8, store=CLOTH)          # its own weight presses the lower side in until the seam too lies on the seat
     o = bag(g, X, D, sewn, mat)
     if piped: R = X[0]; R = np.vstack([R[0], R[1:, -1], R[-1, -2::-1], R[-2:0:-1, 0]]); g.tube(np.vstack([R, R[:1]]), .0032, piped, n=8)
     return o
 
 
-def drape(g, over, w, l, at, mat, turn=0.0, seed=0, cell=.0135, thick=.004, fringe=.055, gather=1.0, secs=1.6):
+def drape(g, over, w, l, at, mat, turn=0.0, seed=0, cell=.0135, thick=.004, fringe=.068, gather=1.0, secs=1.6):
     """a throw let fall from `at`, l long (along y before the turn) and w wide; gather: how many times its width is pushed together into loose folds (1 = spread flat); fringe: length of the twisted ends at both short sides"""
     S = over if hasattr(over, "at") else C.Solid(over); r = np.random.default_rng(seed); nf = round(fringe / cell) if fringe else 0; D = C.flat(w, l + 2 * nf * cell, cell); ny, nx = D.shape[:2]; p = r.uniform(0, 6.28, 9); u, v = D[..., 0], D[..., 1]
     if gather > 1:                                              # the cloth goes up and down across its folds, every fold another width; they wander a little along its length
         k = np.cumsum(r.uniform(.6, 1.5, 9)); k = k / k[-1] * w; q = u + w / 2 + .03 * np.sin(2.1 * v + p[0]) + .02 * np.sin(4.7 * v + p[1]); a = 1.5 * math.acos(1 / gather) * np.sin(np.interp(q, np.r_[-.2, 0, k, w + .2], np.r_[-1:11]) * math.pi + .5 * np.sin(1.7 * v + p[2])) * (.85 + .25 * np.sin(2.3 * v + p[3])); X, Z = np.cumsum(np.cos(a), 1) * w / (nx - 1), np.cumsum(np.sin(a), 1) * w / (nx - 1); X -= X.mean(1, keepdims=True); Z -= Z.mean(1, keepdims=True); Z -= Z.min()
     else: X, Z = u, .010 * np.sin(u * 11 + p[0]) * np.sin(v * 9 + p[1]) + .008 * np.sin(u * 5 + v * 4 + p[2])
-    c, s = math.cos(turn), math.sin(turn); Q = C.settle(np.dstack([at[0] + X * c - v * s, at[1] + X * s + v * c, at[2] + Z])[None], D, S, secs=secs, bend=.004, bend2=.002, shear=.03, gap=thick / 2 + .006, own=max(.0095, thick * 1.8), mu=1.6, drag=4.0, store=CLOTH); Q = C.smooth(Q)[0]
+    c, s = math.cos(turn), math.sin(turn); Q = C.settle(np.dstack([at[0] + X * c - v * s, at[1] + X * s + v * c, at[2] + Z])[None], D, S, secs=secs, bend=.004, bend2=.002, shear=.03, gap=thick / 2 + .0015, own=max(.0095, thick * 1.8), mu=1.6, drag=4.0, store=CLOTH); Q = C.touch(C.smooth(Q), S, thick / 2 + .0012)[0]
     o = g.sheet(Q[nf:ny - nf], D[nf:ny - nf], mat, smooth=85); m = o.modifiers.new("s", "SUBSURF"); m.levels = m.render_levels = 1; m = o.modifiers.new("t", "SOLIDIFY"); m.thickness = thick; m.offset = 0
-    if nf: strands(g, [q[nf + 1::-1] if e else q[ny - nf - 2:] for e in (0, 1) for q in np.swapaxes(Q, 0, 1)], .0026, mat, seed)
+    if nf: strands(g, [q[nf::-1] if e else q[ny - nf - 1:] for e in (0, 1) for q in np.swapaxes(Q, 0, 1)], .0028, mat, seed)
     return o
 
 
-def strands(g, paths, r, mat, seed=0, n=6):
-    """the twisted ends of a throw in one mesh: thick at the knot, thin at the tip"""
-    z = np.random.default_rng(seed + 5); V, F, U = [], [], []; a = np.linspace(0, 2 * math.pi, n, endpoint=False)
+def strands(g, paths, r, mat, seed=0, n=8):
+    """the twisted ends of a throw in one mesh: cords of two yarns that start at the hem, a small knot before the end and a loose tuft after it"""
+    z = np.random.default_rng(seed + 5); V, F, U = [], [], []; a = np.linspace(0, 2 * math.pi, n, endpoint=False); m = 30; f = np.linspace(0, 1, m); shape = np.interp(f, [0, .06, .12, .66, .73, .79, .84, .93, 1], [.9, 1.15, .95, .92, 1.55, 1.5, .85, 1.25, .75])
     for p in paths:
-        m = len(p); f = np.linspace(0, 1, m); d = np.gradient(p, axis=0); d /= np.maximum(np.linalg.norm(d, axis=1), 1e-9)[:, None]; p = p + z.normal(0, .0025, 3) * f[:, None]; u = np.cross(d, [.31, .2, .93]); u /= np.maximum(np.linalg.norm(u, axis=1), 1e-9)[:, None]; w = np.cross(d, u); R = r * z.uniform(.8, 1.2) * np.interp(f, [0, .25, .4, .9, 1], [1.0, 1.6, 1.0, .9, .3]); b = len(V); V += [p[i] + R[i] * (math.cos(q) * u[i] + math.sin(q) * w[i]) for i in range(m) for q in a]
+        p = np.asarray(p, float); k = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]; l = k[-1] * z.uniform(.86, 1.0); p = np.stack([np.interp(f * l, k, p[:, c]) for c in range(3)], 1)
+        for _ in range(3): p[1:-1] = .25 * p[:-2] + .5 * p[1:-1] + .25 * p[2:]
+        d = np.gradient(p, axis=0); d /= np.maximum(np.linalg.norm(d, axis=1), 1e-9)[:, None]; p[0] -= d[0] * .003; u = np.cross(d, [.31, .2, .93]); u /= np.maximum(np.linalg.norm(u, axis=1), 1e-9)[:, None]; w = np.cross(d, u); p = p + (u * z.normal(0, .0022) + w * z.normal(0, .0012) + u * .0016 * np.sin(5 * f + z.uniform(0, 6))[:, None]) * f[:, None]; t = f * l / (r * 5.5) * 2 * math.pi + z.uniform(0, 6); R = (r * z.uniform(.88, 1.12) * shape)[:, None] * (1 + .24 * np.cos(2 * (a - t[:, None])) * (f < .83)[:, None]); b = len(V); V += (p[:, None] + R[..., None] * (np.cos(a)[None, :, None] * u[:, None] + np.sin(a)[None, :, None] * w[:, None])).reshape(-1, 3).tolist()
         for i in range(m - 1):
-            for j in range(n): F.append((b + i * n + j, b + i * n + (j + 1) % n, b + i * n + n + (j + 1) % n, b + i * n + n + j)); U += [(j * r, i * .012), (j * r + r, i * .012), (j * r + r, i * .012 + .012), (j * r, i * .012 + .012)]
+            for j in range(n): F.append((b + i * n + j, b + i * n + (j + 1) % n, b + i * n + n + (j + 1) % n, b + i * n + n + j)); v = f[i] * l; U += [(j * r, v), (j * r + r, v), (j * r + r, v + l / m), (j * r, v + l / m)]
+        F.append([b + (m - 1) * n + j for j in range(n)]); U += [(0, 0)] * n
     return g.add(V, F, mat, smooth=80, uv=U)
 
 
-def creases(U, V, seed=0, n=80, high=.010, wide=.013, way=.35):
-    """soft creases of a cover that is a little too large, as heights on its pattern: single long ridges with a shallow valley beside them, most of them along the bed, in bundles that run together, quiet places between"""
+def creases(U, V, seed=0, n=110, high=.011, wide=.013, way=.35):
+    """soft creases of a cover that is a little too large, as heights on its pattern: single long ridges with a shallow valley beside them, most of them along the bed, in bundles that run together, quiet places between; short puckers run in from the seam"""
     r = np.random.default_rng(seed + 900); Z = np.zeros_like(U); lo, hi = np.array([U.min(), V.min()]), np.array([U.max(), V.max()])
     for i in range(n):
         if i % 4 == 0: c = r.uniform(lo, hi); a0 = math.pi / 2 + r.normal(0, way) if r.random() < .7 else r.uniform(0, math.pi); bow = r.normal(0, .5)
         q = c + r.normal(0, .07, 2); a = a0 + r.normal(0, .22); l = r.uniform(.12, .42); h = high * r.uniform(.25, 1.0) * min(1.2, math.sqrt(l / .3)); x = (U - q[0]) * math.cos(a) + (V - q[1]) * math.sin(a); y = -(U - q[0]) * math.sin(a) + (V - q[1]) * math.cos(a) - bow * x * x; f = np.clip(1 - (x / l) ** 2, 0, 1) ** 1.3; w = wide * r.uniform(.7, 1.6) * (1.5 - .6 * f); Z += h * f * (np.exp(-(y / w) ** 2) - .45 * np.exp(-((y - 1.9 * w) / (1.5 * w)) ** 2))
+    for t, d in ((V, U - lo[0]), (V, hi[0] - U), (U, V - lo[1]), (U, hi[1] - V)): k = np.cumsum(r.uniform(.009, .028, 400)) + t.min() - .02; a = np.interp(t + .10 * d * np.sin(7 * t + 6 * r.random()), k, r.uniform(-1, 1, 400) * r.choice([.2, .6, 1], 400)); Z += .0032 * a * np.exp(-d / np.interp(t, k[::9], r.uniform(.02, .06, len(k[::9])))) * np.minimum(d / .012, 1)
     return Z
 
 
@@ -184,11 +188,13 @@ def duvet(g, over, w, foot, fold, turned, top, mat, thick=.05, seed=0, cell=.025
     r = np.random.default_rng(seed); p = r.uniform(0, 6.28, 9); L = fold - foot; l = L + turned; D = C.flat(w, l, cell); ny, nx = D.shape[:2]; s = np.linspace(0, l, ny); rad = thick * .76; X = np.zeros((1, ny, nx, 3), np.float32); x = D[0, :, 0]
     for i, v in enumerate(s):
         a = min(max(v - L, 0) / rad, math.pi); y = min(v, L) + rad * math.sin(a) - max(v - L - rad * math.pi, 0); X[0, i] = np.c_[x, foot + y + .012 * np.sin(2.6 * x + p[0]) * min(1, v / L), top + thick * .6 + rad * (1 - math.cos(a)) + .006 * np.sin(9 * x + p[1]) * math.sin(6 * v + p[2])]
-    X = C.settle(X, D, over if hasattr(over, "at") else C.Solid(over), secs=2.2, bend=.003, bend2=.001, shear=.008, limp=np.repeat(np.exp(-((s - L - rad * 1.57) / .07) ** 4)[:, None], nx, 1), gap=thick * .5, own=thick * 1.15, mu=.35, drag=1.5, store=CLOTH); X = C.smooth(X, 3)[0]          # no fold of a thick thing is sharp
+    X = C.settle(X, D, over if hasattr(over, "at") else C.Solid(over), secs=2.2, bend=.003, bend2=.001, shear=.008, limp=np.repeat(np.exp(-((s - L - rad * 1.57) / .07) ** 4)[:, None], nx, 1), gap=thick * .5, own=thick * 1.15, mu=.35, drag=1.5, store=CLOTH); X = C.smooth(X, 3)[0]; D0 = D          # no fold of a thick thing is sharp
     Ny, Nx = (ny - 1) * fine + 1, (nx - 1) * fine + 1; M = np.stack([zoom(X[..., c], (Ny / ny, Nx / nx), order=3, mode="nearest") for c in range(3)], -1).astype(np.float32); D = np.stack(np.meshgrid(np.linspace(-w / 2, w / 2, Nx), np.linspace(-l / 2, l / 2, Ny)), -1); N = C.areas(M[None])[0]; N /= np.maximum(np.linalg.norm(N, axis=-1), 1e-9)[..., None]; U, V = D[..., 0], D[..., 1]
-    e = np.minimum(np.minimum(np.arange(Nx), Nx - 1 - np.arange(Nx))[None], np.minimum(np.arange(Ny), Ny - 1 - np.arange(Ny))[:, None]); sewn = e <= 1; a = np.clip((e - 1) * cell / fine / (thick * 1.3), 0, 1); h = thick * np.sqrt(1 - (1 - a) ** 2) ** .9 * (1 + .10 * np.sin(5.1 * U + p[3] + 1.2 * np.sin(3 * V)) * np.sin(4.3 * V + p[4]) + .05 * np.sin(13 * U + p[5]) * np.sin(11 * V + p[6])); near = np.clip(e * cell / fine / .08, 0, 1)
+    e = np.minimum(np.minimum(np.arange(Nx), Nx - 1 - np.arange(Nx))[None], np.minimum(np.arange(Ny), Ny - 1 - np.arange(Ny))[:, None]); sewn = e <= 1; a = np.clip((e - 1) * cell / fine / (thick * 1.3), 0, 1); h = thick * np.sqrt(1 - (1 - a) ** 2) ** .9 * (1 + .10 * np.sin(5.1 * U + p[3] + 1.2 * np.sin(3 * V)) * np.sin(4.3 * V + p[4]) + .05 * np.sin(13 * U + p[5]) * np.sin(11 * V + p[6])); near = np.clip(e * cell / fine / .035, 0, 1)
+    space = [gaussian_filter(zoom(np.minimum(q, .2), (Ny / ny, Nx / nx), order=1, mode="nearest"), 1.5) - .0015 for q in C.room(X, D0, thick * 2)]          # where two folds lie on each other neither goes through the other
     K_ = lambda a, b: np.pad(((M[1 + a:Ny - 1 + a, 1 + b:Nx - 1 + b] - 2 * M[1:-1, 1:-1] + M[1 - a:Ny - 1 - a, 1 - b:Nx - 1 - b]) * N[1:-1, 1:-1]).sum(-1) / (a * a + b * b) * (fine / cell) ** 2, 1, mode="edge"); K = np.stack([K_(0, 1), K_(1, 0), K_(1, 1), K_(1, -1)]); half = lambda s: ((h / 2 + 1e-5) ** -4.0 + (np.maximum(gaussian_filter(maximum_filter((s * K).max(0), 5), 1.5), 0) / .7) ** 4) ** -.25; up, dn = half(1), half(-1)          # inside a sharp fold the filling is squeezed away, else the cover would run through itself
-    B = np.stack([M + N * (up + near * creases(U, V, seed))[..., None], M - N * (dn + near * creases(U, V, seed + 50))[..., None]]); X = C.settle(B, D, secs=.12, g=0, stuff=up + dn, fill=.3, weld=sewn, ease=np.where(sewn, -.008, 0), squeeze=.05, bend=.03, shear=.05, tie=B, tied=.02, drag=30, store=CLOTH); return bag(g, X, D, sewn, mat, fine=0)
+    close = space[0] < thick * .95; lies = np.clip((V + l / 2 - L - rad * math.pi) / .05, 0, 1) * close; M = M + N * gaussian_filter(lies * np.clip(2 * space[0] - up - thick * .53, 0, thick), 3)[..., None]; space[0] = gaussian_filter(np.where(lies > 0, up + .001, np.where(close, np.minimum(space[0], thick * .53), space[0])), 2)          # the part turned back comes down until its thin edge too lies on the layer below
+    hi, lo = (C.raised(M, n, np.minimum(q + near * creases(U, V, k), f)) for n, q, k, f in ((N, up, seed, space[0]), (-N, dn, seed + 50, space[1]))); up, dn = np.minimum(up, hi), np.minimum(dn, lo); B = C.calm(np.stack([M + N * hi[..., None], M - N * lo[..., None]]), D, e <= 2); X = C.settle(B, D, secs=.12, g=0, stuff=up + dn, fill=.3, weld=sewn, ease=np.where(sewn, -.008, 0), squeeze=.05, bend=.03, shear=.05, tie=B, tied=.02, drag=30, store=CLOTH); return bag(g, C.calm(X, D, e <= 2, 12), D, sewn, mat, fine=0)
 
 
 def pad(g, lo, hi, mat, r=.035, crown=.012, piping=None):
@@ -459,7 +465,7 @@ def cane(n, k):
 
 def veil(n, k):
     """curtain cloth: part of the light goes through; a sheer lets one see through"""
-    u, v = n.uv(); m = A.haven(k.get("tex", "rough_linen")); su, sv = m["size"]; q = n.xy(n.div(u, su), n.div(v, sv)); g = n.t.nodes.new("ShaderNodeRGBToBW"); n.t.links.new(n.image(m["color"], q), g.inputs[0]); w = n.add(.88, n.mul(g.outputs[0], .25)); c = n.tone(n.node("ShaderNodeRGB"), 1, 1); s = c.node; r = n.node("ShaderNodeRGB"); r.default_value = stuff.rgb(k["colour"]); n.put(s, "Color", r); n.put(s, "Value", w); nm = n.node("ShaderNodeNormalMap", at=dict(uv_map="m"), Strength=k.get("relief", .7), Color=n.image(m["normal"], q, True)); nm = n.bump(n.noise(n.xy(n.mul(u, 5.0), n.mul(v, 1.6)), 1.0, 3.0, .55), .5, .010, nm)
+    u, v = n.uv(); m = A.haven(k.get("tex", "rough_linen")); su, sv = m["size"]; q = n.xy(n.div(u, su), n.div(v, sv)); g = n.t.nodes.new("ShaderNodeRGBToBW"); n.t.links.new(n.image(m["color"], q), g.inputs[0]); w = n.add(.80, n.mul(g.outputs[0], .45)); c = n.tone(n.node("ShaderNodeRGB"), 1, 1); s = c.node; r = n.node("ShaderNodeRGB"); r.default_value = stuff.rgb(k["colour"]); n.put(s, "Color", r); n.put(s, "Value", w); nm = n.node("ShaderNodeNormalMap", at=dict(uv_map="m"), Strength=k.get("relief", .7), Color=n.image(m["normal"], q, True)); nm = n.bump(n.noise(n.xy(n.mul(u, 5.0), n.mul(v, 1.6)), 1.0, 3.0, .55), .5, .010, nm)
     d = n.node("ShaderNodeBsdfPrincipled", None); n.put(d, "Base Color", c); n.put(d, "Roughness", .9); n.put(d, "Specular IOR Level", .2); n.put(d, "Sheen Weight", .2); n.put(d, "Normal", nm); t = n.node("ShaderNodeBsdfTranslucent", Color=c, Normal=nm); a = n.node("ShaderNodeMixShader", None); n.put(a, 0, k.get("glow", .4)); n.put(a, 1, d.outputs[0]); n.put(a, 2, t)
     if k.get("open"): p = n.node("ShaderNodeBsdfTransparent", Color=(1, 1, 1, 1)); b = n.node("ShaderNodeMixShader", None); n.put(b, 0, k["open"]); n.put(b, 1, a.outputs[0]); n.put(b, 2, p); n.close(b.outputs[0])
     else: n.close(a.outputs[0])

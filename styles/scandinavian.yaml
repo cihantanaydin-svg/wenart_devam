@@ -85,8 +85,8 @@ stuff:
   pot2:    {kind: ceramic, colour: "#4a4c49", gloss: .4}
   art:     ["#c9b79c", "#8a9489", "#b0845a", "#d9cfbf", "#3b3d3c"]
 pieces:
-  sofa3:    {id: B07B4D84F8, seat: .44, back: .30, arm: .10, dye: [{under: .125, colour: "#1f2020", cloth: false}, {colour: "#cbc2b1", depth: .8}]}
-  sofa2:    {id: B07B4FZK8X, seat: .44, back: .28, arm: .10, dye: [{under: .125, colour: "#1f2020", cloth: false}, {colour: "#cbc2b1", depth: .8}]}
+  sofa3:    {id: B07B4D84F8, seat: .44, back: .30, arm: .10, dye: [{under: .125, colour: "#1f2020", cloth: false}, {colour: "#cbc2b1", depth: .3}]}
+  sofa2:    {id: B07B4FZK8X, seat: .44, back: .28, arm: .10, dye: [{under: .125, colour: "#1f2020", cloth: false}, {colour: "#cbc2b1", depth: .3}]}
   armchair: {id: B071J7Q9X4, dye: [{sat: .66, colour: "#c9a97c", depth: .6, cloth: false}, {colour: "#a9b1a1", depth: .45}]}
   coffee:   {id: B072ZK885D, dye: [{colour: "#cfb389", depth: .5, cloth: false}]}
   side:     {id: B07B7J5XSQ}

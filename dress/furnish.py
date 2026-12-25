@@ -463,7 +463,7 @@ class Furnish:
             if '"metal"' in (o.data.materials[0].get("spec") or "") or np.ptp(v[:, 2]) < .2: arm += [v[k]] if k.any() and np.ptp(v[:, 2]) < .1 else []          # the arms of the rail end at the wall
             else: fold = max(fold, float(v[:, 1].max()))
         off = max(far) + max(0.0, fold + .025); gap = off - max(high)
-        for v in arm if gap > .004 else (): x, z = (v[:, k].min() / 2 + v[:, k].max() / 2 for k in (0, 2)); rad = np.ptp(v[:, 2]) / 2; g.tube([(x, -.012, z), (x, gap - .001, z)], rad, self.S[c.get("rail", "metal")]); g.lathe([(rad * 2.4, 0), (rad * 2.4, .003), (rad * 1.5, .005)], self.S[c.get("rail", "metal")], at=(x, gap - .0002, z), n=28).rotation_euler = (math.pi / 2, 0, 0)          # longer arms with their plate on the wall
+        for v in arm if gap > .004 else (): x, z = (v[:, k].min() / 2 + v[:, k].max() / 2 for k in (0, 2)); rad = np.ptp(v[:, 2]) / 2; m = self.S.get("trim", T.WHITE) if rad < .005 else self.S[c.get("rail", "metal")]; g.tube([(x, -.012, z), (x, gap - .001, z)], rad, m); g.lathe([(rad * 2.4, 0), (rad * 2.4, .003), (rad * 1.5, .005)], m, at=(x, gap - .0002, z), n=28).rotation_euler = (math.pi / 2, 0, 0)          # longer arms with their plate on the wall
         self.stick(g, (q.a + u * (lo + hi) / 2 + q.n * off, q.n), r.z0)
 
     def lamp_over(self, x, y, r, name="pendant", drop=None, seed=0):
@@ -513,17 +513,17 @@ class Furnish:
 
     def cushions(self, it, g, k=0):
         """a few cushions against the back, never in a row like soldiers"""
-        K = self.D["cushions"]; w, d, _ = g.size; rng = np.random.default_rng(self.seed + k); h = Group("cushion")
+        K = self.D.get("cushions", [dict(mat="linen", size=[.50, .50]), dict(mat="accent", size=[.50, .34])]); w, d, _ = g.size; rng = np.random.default_rng(self.seed + k); h = Group("cushion")
         with self.home(g) as on: S = cloth.Solid(on)
         z, x1, y1 = self.seat(S, w, d)
         side = 1 - 2 * (k % 2); size = lambda c: K[c % len(K)].get("size", [.48, .48]); pair = sorted((0, 1) if k % 2 == 0 else (3, 2), key=lambda c: -np.prod(size(c)))          # a pair at one end, the smaller one before the larger; on the next sofa another pair at the other end
-        for c, inn in ((pair[0], 0), (pair[1], .05 if size(pair[1])[1] < .8 * size(pair[0])[1] else .27)):
-            q = K[c % len(K)]; s = size(c); full = q.get("full", min(.16, .39 * s[1])); turn = -side * (.08 + rng.uniform(0, .12)); o = T.cushion(h, s[0], s[1], full, self.S[q["mat"]], at=(side * (x1 - s[0] / 2 * math.cos(turn) - full / 2 * abs(math.sin(turn)) - .02 - inn), y1 - full - .16 - inn * .4, z + .05), tilt=.24 + inn * .4, turn=turn, seed=c + 2 * k, chop=.3, on=S); S = cloth.Solids(*getattr(S, "s", [S]), cloth.Solid([o]))
+        for c, inn in ((pair[0], 0), (pair[1], .05 if size(pair[1])[1] < .8 * size(pair[0])[1] else .27))[int(x1 < w / 2 - .42):]:          # a sofa that brings cushions of its own gets one more, not two
+            q = K[c % len(K)]; s = size(c); full = q.get("full", min(.16, .39 * s[1])); turn = -side * (.08 + rng.uniform(0, .12)); o = T.cushion(h, s[0], s[1], full, self.S[q["mat"]], at=(side * (x1 - s[0] / 2 * math.cos(turn) - full / 2 * abs(math.sin(turn)) - .02 - inn), y1 - full - .16 - inn * .4, z + .05), tilt=.24 + inn * .4, turn=turn, seed=c + 2 * k, chop=.0 if inn else .16, on=S); S = cloth.Solids(*getattr(S, "s", [S]), cloth.Solid([o]))
         self.put(h, it.x, it.y, it.z, it.face)
 
     def seat(self, S, w, d):
         """measured on the model itself: height of the seat, half the room between the arms, y of the back's front"""
-        first = lambda P, other: next((p for p, q in zip(P, S.at(np.array(P, np.float32))) if q < 0), other); z = first([(0, -.06, v) for v in np.arange(1.0, .2, -.01)], (0, 0, .44))[2]; x = min(abs(first([(e * v, y, z + u) for v in np.arange(.2, w / 2, .01)], (w / 2 - .03, 0, 0))[0]) for e in (-1, 1) for u in (.09, .18, .27) for y in (-.10, .04)); return z, x, first([(0, v, z + .22) for v in np.arange(-.05, d / 2, .01)], (0, d / 2 - .1, 0))[1]
+        first = lambda P, other: next((p for p, q in zip(P, S.at(np.array(P, np.float32))) if q < 0), other); z = float(np.median([first([(u, -.06, v) for v in np.arange(1.0, .2, -.01)], (0, 0, .44))[2] for u in (-.22, .04, .22)])); x = min(abs(first([(e * v, y, z + u) for v in np.arange(.2, w / 2, .01)], (w / 2 - .03, 0, 0))[0]) for e in (-1, 1) for u in (.09, .18, .27) for y in (-.10, .04)); return z, x, first([(0, v, z + .22) for v in np.arange(-.05, d / 2, .01)], (0, d / 2 - .1, 0))[1]
 
     def throw(self, it, g):
         """a wool throw in loose folds over back, seat and front near one end of the sofa"""
@@ -686,7 +686,7 @@ class Furnish:
         """folded blinds at the head of a window, one for each metre and a half; in a deep recess they hang inside it, before the pane"""
         n = max(1, round(q.w / 1.6)); w = (q.w - .03) / n; back = max(0.0, q.deep - .055) if q.deep > .22 else 0.0
         for k in range(n):
-            g = Group("blind"); roman(g, w - .012, q.z1 - q.z0, self.S, min(drop, .35 * (q.z1 - q.z0))); u = (q.b - q.a) / q.w; p = q.a + u * (.015 + (k + .5) * w)
+            g = Group("blind"); roman(g, w - .005, q.z1 - q.z0, self.S, min(drop, .35 * (q.z1 - q.z0))); u = (q.b - q.a) / q.w; p = q.a + u * (.015 + (k + .5) * w)
             if back: self.put(g, *(p - q.n * back), q.z0, math.degrees(math.atan2(q.n[0], -q.n[1])))
             else: self.wall(g, q, .015 + (k + .5) * w, q.z0)
 
@@ -697,7 +697,7 @@ class Furnish:
         if len(U) < 2 or not R: return
         P = sorted(polys(r.area - unary_union(U) - cut_at([p for p in self.parts if p.kind in ("wall", "column", "beam")], r.z0 + top - .012).buffer(.0006, join_style=2)), key=lambda q: -q.area)
         for q in P[1:]:
-            if .003 < q.area < .5 and any(q.distance(k) < .01 for k in R): g = Group("counter"); g.plate(q.buffer(.003, join_style=2), top - t, top, self.S.get("worktop", self.S["stone"]), .0012); self.lay(g, r.z0)
+            if .003 < q.area < .5 and any(q.distance(k) < .01 for k in R): g = Group("worktop"); g.plate(q.buffer(.003, join_style=2), top - t, top, self.S.get("worktop", self.S["stone"]), .0012); self.lay(g, r.z0)
 
     def run_(self, r, i, K):
         """a counter with its cabinets. opt: sink, hob, dish = place along it from its left end; upper: list of (from, to) with wall cabinets; joint: length at an end that runs into another counter: (left, right).
@@ -707,14 +707,16 @@ class Furnish:
         [g.block((min(p, q), f - .020, .10), (max(p, q), f, top - t - air), k_, .0008, grain=2) for p, q, j in ((-X + jl - .0255, -X + jl + fill - .0015, jl or el), (X - jr + .0255, X - jr - fill + .0015, jr or er)) if j]
         m = s["stone"] if "worktop" not in s else s["worktop"]; wall = self.behind(i, r.z0 + top - .012); xl, xr = -X - (.0042 if el else 0), X + (.0042 if er else 0)          # stone against stone in the corner: a hairline joint
         plate = box(xl, -d / 2 + .005, xr, y0 + .16) - wall.buffer(.0006, join_style=2); plate = max(polys(plate.buffer(-.01, join_style=2).buffer(.01, join_style=2) if plate.area else plate), key=lambda q: q.area) if not wall.is_empty else box(xl, -d / 2 + .005, xr, y0); hole = None; back = lambda x, y=y0: next((k for k in np.arange(0, .16, .002) if not plate.contains(Point(x, y0 - .001 + k))), 0.0) + y0 - .001 if not wall.is_empty else y0          # back(x): where the wall really is
-        g.plate(plate & box(-X, f, X, y0), .10, top - .26, k_, 0)
+        g.plate(plate & box(-X, f, X, y0), .10, top - .26, k_, 0); soap = 1
         if "sink" in o:
             c = -X + o["sink"]; hole = (c - .27, c + .27, -d / 2 + .10, d / 2 - .13); x0, x1, b0, b1 = hole; mx, my = (x0 + x1) / 2, (b0 + b1) / 2; q = outline(x1 - x0, b1 - b0, .022, 6); plate = plate - Polygon(q + (mx, my)); q = q * (1 + .006 / np.ptp(q, axis=0)); steel = dict(kind="metal", colour="#c4c6c6", gloss=.62) if not K.get("dark_sink") else dict(kind="lacquer", colour="#3a3b3a", gloss=.3)
-            g.loft([ring(q, z, k, mx, my) for z, k in ((top - t, 1.0), (top - .195, .997), (top - .207, .988), (top - .213, .965), (top - .2145, .93), (top - .217, .16))], steel, caps=(False, True), smooth=50); g.lathe([(.0005, .0), (.030, .0), (.0385, .0022), (.040, .0016), (.040, -.002)], steel, at=(mx, my, top - .2165), n=48); W.tap(g, (mx, b1 + .055, top), s, K.get("tap", "arc"), K.get("tap_high", .32), b1 + .055 - my); W.bottles(g, (x1 + .08, b1 + .03, top), s, 5, ("pump",))
+            g.loft([ring(q, z, k, mx, my) for z, k in ((top - t, 1.0), (top - .195, .997), (top - .207, .988), (top - .213, .965), (top - .2145, .93), (top - .217, .16))], steel, caps=(False, True), smooth=50); g.lathe([(.0005, .0), (.030, .0), (.0385, .0022), (.040, .0016), (.040, -.002)], steel, at=(mx, my, top - .2165), n=48); W.tap(g, (mx, b1 + .055, top), s, K.get("tap", "arc"), K.get("tap_high", .32), b1 + .055 - my); soap = 1 if x1 + .13 < X - jr else -1; W.bottles(g, (x1 + .08 if soap > 0 else x0 - .08, b1 + .03, top), s, 5, ("pump",))
         g.plate(plate, top - t, top, m, .0018)
-        cuts = sorted({-X + jl + (fill if jl or el else 0), X - jr - (fill if jr or er else 0)} | {-X + o[k] + e * .30 for k in ("hob", "dish") if k in o for e in (-1, 1)})
+        cuts = sorted({-X + jl + (fill if jl or el else 0), X - jr - (fill if jr or er else 0)} | {-X + o[k] + e * .30 for k in ("hob", "dish") if k in o for e in (-1, 1)}); hard = [-X + o[k] + e * .30 for k in ("hob", "dish") if k in o and (k == "dish" or K.get("oven_under", True)) for e in (-1, 1)]; cuts = [c for c in cuts if c in (cuts[0], cuts[-1]) or c in hard or min(c - cuts[0], cuts[-1] - c) > .12]          # only an oven and a dishwasher have a fixed width: other fronts take a narrow rest
         for p, q in zip(cuts, cuts[1:]):
-            if q - p < .12: continue
+            if q - p < .12:
+                if q - p > .004: g.block((p + .0015, f - .020, .10), (q - .0015, f, top - t - air), k_, .0008, grain=2)          # a rest beside them gets a blind strip, no open slot
+                continue
             mid = (p + q) / 2 + X; hob = "hob" in o and abs(mid - o["hob"]) < .29; dish = "dish" in o and abs(mid - o["dish"]) < .29
             if hob and K.get("oven_under", True): oven(g, p, q, .13, top - t - .02, f, s)
             elif dish: W.fronts(g, p, q, .10, top - t - air, f, s, n=1, how=how, mat="kitchen", pull=pull)
@@ -734,7 +736,7 @@ class Furnish:
             z0 = top + bh; h = K.get("upper_high", .78); ud = .35; g.block((-X + p, y0 - ud + .02, z0), (-X + q, min(back(-X + x) for x in np.linspace(p + .02, q - .02, 9)), z0 + h), s["kitchen"], 0); W.fronts(g, -X + p, -X + q, z0, z0 + h, y0 - ud + .02, s, n=max(1, round((q - p) / .5)), how=how, mat="kitchen", pull=pull if pull != "bar" else "none"); self.strip(g, s, -X + p + .03, -X + q - .03, y0 - ud + .055, z0, (-X + o["hob"] - .31, -X + o["hob"] + .31) if "hob" in o and K.get("hood", True) else None)
         if "hob" in o and up and K.get("hood", True): c = -X + o["hob"]; z = top + bh; g.block((c - .299, y0 - .36, z - .034), (c + .299, y0 - .01, z - .001), s.get("hood", dict(kind="metal", colour="#b9bbbb", gloss=.6)), .003); g.block((c - .299, y0 - .385, z - .028), (c + .299, y0 - .355, z - .004), dict(kind="lacquer", colour="#17181a", gloss=.7), .002); [g.lathe([(.0005, -.0345), (.022, -.0345)], dict(kind="glow", kelvin=3000, strength=2.5), at=(c + e * .2, y0 - .10, z)) for e in (-1, 1)]
         g.deep = d; put = []; shut_ = up or ([(0, w)] if o.get("back") else [])
-        for x, what in self.apart(o.get("still", []), w, [(o[k] - .30, o[k] + b) for k, b in (("hob", .30), ("sink", .38)) if k in o] + ([(0, jl + .02)] if jl else []) + ([(w - jr - .02, w)] if jr else [])): still(self, g, (-X + x, y0 - .20, top), what); put.append((x, what))
+        for x, what in self.apart(o.get("still", []), w, [(o[k] - a, o[k] + b) for k, a, b in (("hob", .30, .30), ("sink", .30 if soap > 0 else .38, .38 if soap > 0 else .30)) if k in o] + ([(0, jl + .02)] if jl else []) + ([(w - jr - .02, w)] if jr else [])): still(self, g, (-X + x, y0 - .20, top), what); put.append((x, what))
         free = [(o[k] - .42, o[k] + .42) for k in ("hob", "sink") if k in o] + self.panes(r, i, r.z0 + top + .40) + [(x - .14, x + .26) for x, what in put if what in ("boards", "vase", "herbs")]; near = next((x for x, what in put if what in ("kettle", "coffee")), w * .6)          # sockets over the worktop: beside the kettle, on a flat piece of wall or on the tiles, never over hob or sink
         for x in sorted(np.arange(jl + .14, w - jr - .14, .02), key=lambda x: abs(abs(x - near) - .21)) if K.get("sockets", True) and not wall.is_empty else ():
             y = [back(-X + x + k) for k in (-.10, 0, .10)]; on = [p + .09 < x < q - .09 for p, q in shut_]; off = [p - .09 < x < q + .09 for p, q in shut_]
@@ -1077,10 +1079,10 @@ def bed(g, w, l, S, conf, seed=0, sleepers=2):
     T.pad(g, (-X + .004, -Y + (.05 if how == "iron" else .004), .325 if how == "soft" else .30), (X - .004, Y - t - .004, top), S["sheet"], .045, .006); hard = Group("hard", g.col); hard.block((-X - .05, Y - t, .1), (X + .05, Y + .03, max(hb, 1.1)), S["sheet"], 0); base = cloth.Solids(cloth.Solid(g.obs + hard.obs)); _drop(hard.obs[0])          # the mattress fills its frame
     P = conf.get("pillows", [["sheet", .70, .50], ["linen", .66, .48]]); k = sleepers; back = Y - t; front = back - .4; throw = S[conf.get("throw_mat", "wool")]
     for row, (mat, pw, ph) in enumerate(P[:2]):                 # they lean on the headboard, the second row on the first
-        lay = [T.cushion(g, min(pw, (w - .04) / k - .02), ph, .17 - .015 * row, S[mat], at=((i - (k - 1) / 2) * (w / k) * (.97 - .04 * row), back - .36 - .17 * row, top + .06), tilt=(.40, .50)[row], turn=(-1) ** i * (.03 + .05 * row), seed=seed * 3 + row * 2 + i, chop=.25 * row, on=base, seam=.0065 if row == 0 else conf.get("flange", .025), full=.72) for i in range(k)]; front = min(v.co.y for o in lay for v in o.data.vertices); base = cloth.Solids(*base.s, cloth.Solid(lay))
+        lay = [T.cushion(g, min(pw, (w - .04) / k - .02), ph, .17 - .015 * row, S[mat], at=((i - (k - 1) / 2) * (w / k) * (.97 - .04 * row), back - .36 - .17 * row, top + .06), tilt=(.40, .50)[row], turn=(-1) ** i * (.03 + .05 * row), seed=seed * 3 + row * 2 + i, chop=.16 * row, on=base, seam=.0065 if row == 0 else conf.get("flange", .025), full=.72) for i in range(k)]; front = min(v.co.y for o in lay for v in o.data.vertices); base = cloth.Solids(*base.s, cloth.Solid(lay))
     d = T.duvet(g, base, w + 2 * conf.get("side", .30), -Y + .075 if how == "iron" else -Y - .26, min(front - .06, Y - .5), conf.get("turned", .34), top, S[conf.get("duvet", "linen")], .05 * conf.get("puff", 1.0), seed); d["tag"] = "duvet"; base = cloth.Solids(*base.s, cloth.Solid([d]))
     if conf.get("bolster", True): T.cushion(g, .55 if k == 2 else .45, .32, .14, S[conf.get("accent", "accent")], at=(.05, front - .17, top + .16), tilt=.42, turn=.06, seed=seed + 4, on=base)
-    if conf.get("throw", True): T.drape(g, base, 1.25, w + .42, (.03, -Y + .50, top + .13), throw, turn=math.pi / 2 + .05, seed=seed + 1, gather=1.8)
+    if conf.get("throw", True): T.drape(g, base, 1.25, w + .42, (.03, -Y + (.68 if how == "iron" else .50), top + .13), throw, turn=math.pi / 2 + .05, seed=seed + 1, gather=1.8)
     g.top = top; return g
 
 

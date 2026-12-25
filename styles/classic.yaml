@@ -101,7 +101,7 @@ pieces:
   console:  {id: ClassicConsole_01, w: 1.3, most: .25, dye: [{colour: "#5a3d29", cloth: false, depth: .7}]}
   night:    {id: B07DBDZC9N, own: true, dye: [{colour: "#e6dfcf", cloth: false, depth: .7}]}
   tablelamp: {id: B07DBDV67C, own: true}
-  desk:     {id: B07B7GXKCN, dye: [{colour: "#5a3d29", cloth: false, depth: .7}]}
+  desk:     {id: B07DBGJ5PM, dye: [{colour: "#5a3d29", cloth: false, depth: .7}]}
   deskchair: {id: B07B78LXZJ}
   officechair: {id: B01DN7NFRG}
   pendant_table: {id: Chandelier_02, drop: .95, count: 1, stem: .52, bulbs: [[0, 0, .30]], watt: 14}

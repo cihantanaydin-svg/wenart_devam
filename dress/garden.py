@@ -93,7 +93,7 @@ def lawn(area, z=0.0, eyes=None, near=34.0, step=.17, seed=1, high=.045, mat=Non
 
 
 # ------------------------------------------------------------------ trees and shrubs
-def _thin(id, res, part, most):
+def _light(id, res, part, most):
     """the same plant with at most so many triangles (stored once): from some metres away nobody sees a difference, and a scene needs half the memory"""
     f = f"{A.STORE}/light/{id}_{part or 'all'}_{res}_{most // 1000}k.blend"; path = A.haven(id, res)
     if not os.path.exists(f):
@@ -114,7 +114,7 @@ def plant(id, res="2k", part=None, most=None):
     """a plant of the library as a collection standing on the origin -> (collection, size). part: only the pieces whose name holds this word (a file may hold several plants side by side)"""
     name = f"plant {id} {part or ''}" + (f" {most}" if most else ""); c = bpy.data.collections.get(name)
     if c: return c, list(c["size"])
-    if most: new = keep = _thin(id, res, part, most)
+    if most: new = keep = _light(id, res, part, most)
     else: path = A.haven(id, res); old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=path); new = [o for o in bpy.data.objects if o not in old]; bpy.context.view_layer.update(); keep = [o for o in new if o.type == "MESH" and (part is None or part in o.name)]
     P = np.array([o.matrix_world @ mathutils.Vector(q) for o in keep for q in o.bound_box]); lo, hi = P.min(0), P.max(0); M = mathutils.Matrix.Translation((-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2])); c = bpy.data.collections.new(name)
     for o in keep: w = M @ o.matrix_world; o.parent = None; o.matrix_world = w; [q.objects.unlink(o) for q in list(o.users_collection)]; c.objects.link(o)

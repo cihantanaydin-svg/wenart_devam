@@ -93,13 +93,13 @@ pieces:
   side:     {id: B072ZKPK7J}
   floorlamp: {id: B07376VCCW, own: true}
   plant:    {id: anthurium_botany_01, part: [01_b], high: .55, planter: {r: .17, high: .30, form: belly, mat: pot2}}
-  plant2:   {id: pachira_aquatica_01, part: [_c], high: 1.15, planter: {r: .20, high: .38, form: taper, mat: pot2}}
+  plant2:   {id: pachira_aquatica_01, part: [_d], high: 1.25, planter: {r: .20, high: .38, form: taper, mat: pot2}}
   table:    {id: B07B7BJK89, most: .30, dye: [{colour: "#8c6b48", cloth: false, depth: .7}]}
   chair:    {id: B0857JWWVP}
   table_small: {id: B07B7BJK89, most: .30, dye: [{colour: "#8c6b48", cloth: false, depth: .7}]}
   sideboard: {id: modern_wooden_cabinet, w: 1.9, most: .25}
   console:  {id: B075YQ46KX, w: 1.2, dye: [{sat: .3, colour: "#8c6b48", cloth: false, depth: .7}]}
-  night:    {id: B07VB7Q6W7, own: true, dye: [{sat: .25, colour: "#8c6b48", cloth: false, depth: .7}]}
+  night:    {id: B072ZKPK7J, own: true}
   tablelamp: {id: B0825CXG81, own: true}
   desk:     {id: B07QC84LRJ, dye: [{colour: "#8c6b48", cloth: false, depth: .7}]}
   deskchair: {id: B0857JWWVP}
