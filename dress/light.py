@@ -18,7 +18,7 @@ def sky(az, el, north=0.0, strength=.04, haze=1.0, clouds=None, soft=.6):
     t.sky_type = "MULTIPLE_SCATTERING"; t.sun_disc = False; t.sun_elevation = math.radians(max(el, -4)); t.sun_rotation = a; t.altitude = 60; t.air_density = 1.0; t.aerosol_density = haze; t.ozone_density = 1.0
     c = t.outputs[0]
     if clouds:
-        d = n.split(n.node("ShaderNodeTexCoord", 0)); k = n.math("MAXIMUM", d[2], .03); q = n.xy(n.div(d[0], n.add(k, .12)), n.div(d[1], n.add(k, .12)), 3.7); f = n.add(n.mul(n.noise(q, .55, 7.0, .58), .75), n.mul(n.noise(q, .16, 2.0), .35)); f = n.mul(n.step(f, .56, .86), n.mul(n.step(d[2], .02, .22), clouds))
+        d = n.split(n.node("ShaderNodeTexCoord", 0)); k = n.math("MAXIMUM", d[2], .03); q = n.xy(n.div(d[0], n.add(k, .12)), n.div(d[1], n.add(k, .12)), 3.7); f = n.add(n.mul(n.noise(q, .55, 7.0, .58), .75), n.mul(n.noise(q, .16, 2.0), .35)); f = n.mul(n.step(f, .50, .80), n.mul(n.step(d[2], .02, .20), clouds))
         lum = 1.0 if el > 3 else .25; n_ = n.t.nodes.new("ShaderNodeMix"); n_.data_type = "RGBA"; s = [i for i in n_.inputs if i.type == "RGBA"]; n.put(n_, 0, f); n.t.links.new(c, s[0]); wb = n.tone(c, .25, 2.1 * lum); n.t.links.new(wb, s[1]); c = next(o for o in n_.outputs if o.type == "RGBA")
     b = n.t.nodes.new("ShaderNodeBackground"); n.t.links.new(c, b.inputs[0]); b.inputs[1].default_value = strength; o = n.t.nodes.new("ShaderNodeOutputWorld"); n.t.links.new(b.outputs[0], o.inputs[0])
     w.cycles.sampling_method = "MANUAL"; w.cycles.sample_map_resolution = 1024

@@ -46,6 +46,7 @@ def views(S, V, names, st, site, sty):
     for w, obs, who in suns.values():
         for o in obs: o["only"] = ",".join(who)
     S.around([dict(V[n], name=n) for n in names], st); rooms = sorted({r for n in names for r in (V[n].get("room") or "all").split(",")}); F = furnish.Furnish(site, S.MAIN, S.layout(site), st); F.run(None if "all" in rooms else rooms)
+    if hasattr(S, "outside"): S.outside(F)
     for l in bpy.data.lights:
         for o in bpy.data.objects:
             if o.data == l and "lamp" in o: o["watt"] = l.energy

@@ -102,10 +102,20 @@ def _maps(n, tex, u, v, turn=False, res="2k", scale=1.0):
     m = A.haven(tex, res); su, sv = (s * scale for s in m["size"]); q = n.xy(n.div(v, sv), n.div(u, su)) if turn else n.xy(n.div(u, su), n.div(v, sv)); out = {k: n.image(m[k], q, data=k != "color") for k in ("color", "rough", "normal", "height", "metal") if k in m}; return out
 
 
+def photo_of(src):
+    """the picture behind a socket, through mixes and tints"""
+    seen = [src]
+    while seen:
+        q = seen.pop(0)
+        if q.node.type == "TEX_IMAGE" and q.name == "Color": return q
+        seen += [l.from_socket for i in q.node.inputs for l in i.links]
+    return src
+
+
 def mean(src, sat=None, grey=None):
     """middle brightness of the picture behind a socket; sat / grey: only of its coloured or its colourless parts"""
     import numpy as np
-    q = src.node
+    q = photo_of(src).node
     if q.type != "TEX_IMAGE" or q.image is None: return float(np.mean(src.default_value[:3])) if hasattr(src, "default_value") and hasattr(src.default_value, "__len__") else .5
     key = f"mean {sat} {grey}"
     if key not in q.image:
@@ -183,6 +193,9 @@ def photo(n, k):
     """a photographed surface in its real size: fabric, stone, wood, gravel, roof tiles"""
     u, v = n.uv(k.get("map", "m"))
     M = _maps(n, k["tex"], u, v, turn=k.get("turn", False), res=k.get("res", "2k"), scale=k.get("scale", 1.0)); c = _tint(n, M["color"], k); nm = _normal(n, M, k)
+    if k.get("crease"):                                        # linen that has been slept in: fine ridges that run into each other
+        q = n.node("ShaderNodeTexCoord", 3); w_ = n.t.nodes.new("ShaderNodeVectorMath"); w_.operation = "ADD"; n.put(w_, 0, q); d_ = n.t.nodes.new("ShaderNodeTexNoise"); n.put(d_, "Vector", q); n.put(d_, "Scale", 2.6); sc = n.t.nodes.new("ShaderNodeVectorMath"); sc.operation = "SCALE"; n.put(sc, 0, d_.outputs["Color"]); sc.inputs["Scale"].default_value = .9; n.t.links.new(sc.outputs[0], w_.inputs[1])
+        a_ = n.noise(w_.outputs[0], 2.6, 2.0, .4); b_ = n.math("ABSOLUTE", n.sub(n.noise(w_.outputs[0], 5.5, 2.0, .4), .5)); nm = n.bump(n.add(n.mul(a_, .030), n.mul(n.step(b_, -.02, .22), .0045)), k["crease"], 1.0, nm)
     if k.get("deep") and "height" in M: nm = n.bump(M["height"], 1.0, k["deep"], nm)
     n.end(Base_Color=c, Roughness=_gloss(n, M.get("rough"), k) if ("gloss" in k or "rough" not in M) else M["rough"], Metallic=M.get("metal", 0.0) if k.get("metal") else 0.0, Specular_IOR_Level=k.get("shine", .5), Sheen_Weight=k.get("sheen", 0.0), Sheen_Roughness=.4,
           Coat_Weight=k.get("coat", 0.0), Coat_Roughness=k.get("coat_rough", .1), Normal=nm)
@@ -238,7 +251,8 @@ def water(n, k):
     """pool water: small waves, clear, light goes in and comes back coloured by the depth"""
     p = n.node("ShaderNodeTexCoord", 3); h = n.add(n.mul(n.noise(p, 2.1, 2.0), .016), n.mul(n.noise(p, 7.5, 2.0), .0035)); nm = n.bump(h, 1.0, k.get("waves", .55)); lp = n.node("ShaderNodeLightPath", None)
     r = n.node("ShaderNodeBsdfRefraction", Color=rgb(k.get("colour", "#e4f7f7")), Roughness=0.0, IOR=1.33, Normal=nm); g = n.node("ShaderNodeBsdfGlossy", Color=(1, 1, 1, 1), Roughness=0.0, Normal=nm); f = n.node("ShaderNodeFresnel", IOR=1.33, Normal=nm)
-    a = n.node("ShaderNodeMixShader", None); n.put(a, 0, f); n.put(a, 1, r); n.put(a, 2, g); t = n.node("ShaderNodeBsdfTransparent", Color=rgb(k.get("through", "#cdeef0"))); b = n.node("ShaderNodeMixShader", None); n.put(b, 0, lp.outputs["Is Shadow Ray"]); n.put(b, 1, a.outputs[0]); n.put(b, 2, t); n.close(b.outputs[0])
+    q = n.node("ShaderNodeBsdfDiffuse", Color=rgb(k.get("body", "#58b7b6"))); d = n.node("ShaderNodeMixShader", None); n.put(d, 0, k.get("milk", .16)); n.put(d, 1, r); n.put(d, 2, q)          # light scattered in the water: without it the shaded part of a pool is black
+    a = n.node("ShaderNodeMixShader", None); n.put(a, 0, f); n.put(a, 1, d.outputs[0]); n.put(a, 2, g); t = n.node("ShaderNodeBsdfTransparent", Color=rgb(k.get("through", "#cdeef0"))); b = n.node("ShaderNodeMixShader", None); n.put(b, 0, lp.outputs["Is Shadow Ray"]); n.put(b, 1, a.outputs[0]); n.put(b, 2, t); n.close(b.outputs[0])
 
 
 def unseen(n, k): n.close(n.node("ShaderNodeBsdfTransparent", Color=(1, 1, 1, 1)))

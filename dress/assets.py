@@ -77,8 +77,28 @@ def haven(id, res="2k"):
 
 def abo(id):
     """one product of Amazon Berkeley Objects as .glb"""
-    p = get(f"{ABO}/3dmodels/original/{id[-1]}/{id}.glb", f"{STORE}/abo/{id}.glb")
+    p = slim(get(f"{ABO}/3dmodels/original/{id[-1]}/{id}.glb", f"{STORE}/abo/{id}.glb"))
     note(id, "https://amazon-berkeley-objects.s3.amazonaws.com", "Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)", "CC-BY 4.0"); return p
+
+
+def slim(path, most=2048):
+    """the same .glb with its pictures at 2k: nobody sees more of a chair, and it loads and travels four times as fast"""
+    import io, struct
+    from PIL import Image
+    out = path[:-4] + "_2k.glb"
+    if os.path.exists(out): return out
+    b = open(path, "rb").read(); n = struct.unpack("<I", b[12:16])[0]; j = json.loads(b[20:20 + n]); k = 20 + n; m = struct.unpack("<I", b[k:k + 4])[0]; bin_ = b[k + 8:k + 8 + m]; views = j["bufferViews"]; pic = {i["bufferView"]: i for i in j.get("images", []) if "bufferView" in i}; new = bytearray()
+    for i, v in enumerate(views):
+        d = bin_[v.get("byteOffset", 0):v.get("byteOffset", 0) + v["byteLength"]]
+        if i in pic:
+            im = Image.open(io.BytesIO(d))
+            if max(im.size) > most: im = im.resize([max(1, round(s * most / max(im.size))) for s in im.size], Image.LANCZOS); q = io.BytesIO(); a = "A" in im.getbands() and im.getchannel("A").getextrema()[0] < 250; im.save(q, "PNG") if a else im.convert("RGB").save(q, "JPEG", quality=93, subsampling=0); d = q.getvalue(); pic[i]["mimeType"] = "image/png" if a else "image/jpeg"
+        while len(new) % 4: new.append(0)
+        v["byteOffset"] = len(new); v["byteLength"] = len(d); new += d
+    while len(new) % 4: new.append(0)
+    j["buffers"][0]["byteLength"] = len(new); t = json.dumps(j, separators=(",", ":")).encode(); t += b" " * (-len(t) % 4)
+    with open(out + ".part", "wb") as f: f.write(struct.pack("<III", 0x46546C67, 2, 28 + len(t) + len(new)) + struct.pack("<II", len(t), 0x4E4F534A) + t + struct.pack("<II", len(new), 0x004E4942) + bytes(new))
+    os.replace(out + ".part", out); return out
 
 
 def many(kind, ids, at_once=8, **k):

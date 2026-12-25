@@ -103,10 +103,11 @@ def _green(m):
     for l in list(b.inputs["Metallic"].links): t.links.remove(l)
     b.inputs["Metallic"].default_value = 0; b.inputs["Specular IOR Level"].default_value = .3; name = m.name.lower()
     if b.inputs["Alpha"].is_linked and not any(w in name for w in ("bark", "trunk", "branch", "pot")):
-        src = b.inputs["Base Color"].links[0].from_socket if b.inputs["Base Color"].is_linked else None; out = next(n for n in t.nodes if n.type == "OUTPUT_MATERIAL"); tr = t.nodes.new("ShaderNodeBsdfTranslucent"); mx = t.nodes.new("ShaderNodeMixShader"); tp = t.nodes.new("ShaderNodeBsdfTransparent"); a = t.nodes.new("ShaderNodeMixShader"); al = b.inputs["Alpha"].links[0].from_socket
+        src = stuff.photo_of(b.inputs["Base Color"].links[0].from_socket) if b.inputs["Base Color"].is_linked else None; src and t.links.new(src, b.inputs["Base Color"]); out = next(n for n in t.nodes if n.type == "OUTPUT_MATERIAL"); tr = t.nodes.new("ShaderNodeBsdfTranslucent"); mx = t.nodes.new("ShaderNodeMixShader"); tp = t.nodes.new("ShaderNodeBsdfTransparent"); a = t.nodes.new("ShaderNodeMixShader"); al = b.inputs["Alpha"].links[0].from_socket
         t.links.remove(b.inputs["Alpha"].links[0]); b.inputs["Alpha"].default_value = 1
+        if src and stuff.mean(src) < .17: q_ = t.nodes.new("ShaderNodeHueSaturation"); q_.inputs["Value"].default_value = min(4.0, .17 / max(stuff.mean(src), .01)); q_.inputs["Saturation"].default_value = .95; t.links.new(src, q_.inputs["Color"]); src = q_.outputs[0]; t.links.new(src, b.inputs["Base Color"])          # some library leaves are darker than any leaf in the sun
         if src: h = t.nodes.new("ShaderNodeHueSaturation"); h.inputs["Saturation"].default_value = 1.1; h.inputs["Value"].default_value = 1.35; t.links.new(src, h.inputs["Color"]); t.links.new(h.outputs[0], tr.inputs[0])
-        mx.inputs[0].default_value = .35; t.links.new(b.outputs[0], mx.inputs[1]); t.links.new(tr.outputs[0], mx.inputs[2]); t.links.new(al, a.inputs[0]); t.links.new(tp.outputs[0], a.inputs[1]); t.links.new(mx.outputs[0], a.inputs[2]); t.links.new(a.outputs[0], out.inputs[0])
+        mx.inputs[0].default_value = .45; t.links.new(b.outputs[0], mx.inputs[1]); t.links.new(tr.outputs[0], mx.inputs[2]); t.links.new(al, a.inputs[0]); t.links.new(tp.outputs[0], a.inputs[1]); t.links.new(mx.outputs[0], a.inputs[2]); t.links.new(a.outputs[0], out.inputs[0])
 
 
 def frond(seed, long=1.9, n=46):
@@ -151,14 +152,14 @@ def hedge(line, z, wide=.8, high=1.4, seed=0, mat=None):
 def sprig(seed, mat=None, n=9):
     g = np.random.default_rng(seed + 50); V, F, uv, pc = [], [], [], []
     for _ in range(n):
-        c = g.normal(0, .022, 3); u = g.normal(0, 1, 3); u /= np.linalg.norm(u); w = np.cross(u, g.normal(0, 1, 3)); w /= np.linalg.norm(w); l, b = g.uniform(.022, .034), g.uniform(.008, .012); k = len(V); V += [c, c + u * l * .5 + w * b, c + u * l, c + u * l * .5 - w * b]; F.append((k, k + 1, k + 2, k + 3)); uv += [(0, 0), (1, .5), (.5, 1), (0, .5)]; pc += [g.random(2)] * 4
+        c = g.normal(0, .022, 3); u = g.normal(0, 1, 3); u /= np.linalg.norm(u); w = np.cross(u, g.normal(0, 1, 3)); w /= np.linalg.norm(w); l, b = g.uniform(.022, .034), g.uniform(.008, .012); q_ = np.cross(u, w) * b * .35; k = len(V); V += [c, c + u * l * .32 + w * b * .85 + q_, c + u * l * .68 + w * b * .7 + q_, c + u * l, c + u * l * .68 - w * b * .7 + q_, c + u * l * .32 - w * b * .85 + q_]; F += [(k, k + 1, k + 2, k + 3), (k, k + 3, k + 4, k + 5)]; uv += [(.5, 0), (1, .3), (1, .7), (.5, 1), (.5, 0), (.5, 1), (0, .7), (0, .3)]; pc += [g.random(2)] * 8
     o = _raw(f"sprig {seed}", V, F, [mat or stuff.make(dict(kind="leaf", foot="#2f3f1b", tip="#54702e", dry=.1))], uv=uv); o.data.uv_layers.new(name="piece").data.foreach_set("uv", np.asarray(pc, np.float32).ravel()); me = o.data; bpy.data.objects.remove(o); return me
 
 
 # ------------------------------------------------------------------ the land around
 def ground_plane(z=-.02, r=900, hole=None, spec=None):
     from clay.solid import polys; from .tags import _tri
-    g = box(-r, -r, r, r); g = g - hole if hole is not None else g; T = np.array([np.c_[t if np.cross(np.r_[t[1] - t[0], 0], np.r_[t[2] - t[0], 0])[2] > 0 else t[::-1], np.full(3, z)] for t in _tri(g)]); return mesh_object("far land", T, T[:, :, :2], np.zeros(len(T)), [stuff.make(spec or dict(kind="photo", tex="leafy_grass", val=.75, sat=.9))], col=collection("land"))
+    g = box(-r, -r, r, r); g = g - hole if hole is not None else g; T = np.array([np.c_[t if np.cross(np.r_[t[1] - t[0], 0], np.r_[t[2] - t[0], 0])[2] > 0 else t[::-1], np.full(3, z)] for t in _tri(g)]); return mesh_object("far land", T, T[:, :, :2], np.zeros(len(T)), [stuff.make(spec or dict(kind="photo", tex="leafy_grass", dye="#7d8a4c", depth=.7))], col=collection("land"))
 
 
 def house(at, size, floors=2, turn=0.0, seed=0, wall="#ddd6c9", roof="#8d5a45", hip=True):
@@ -213,24 +214,37 @@ def holes(part):
 
 def quarter(plot, taken, seed=1, eye=None, first=24.0, z=0.0):
     """the neighbourhood: two rows of quiet houses round the plot with trees between them, then tree belts out to the horizon. taken: ground that stays free (roads, the plot)"""
-    g = np.random.default_rng(seed); L = collection("land"); used = []; trees = []; W = ("#d9d2c4", "#e2dccf", "#cfc4b2", "#e6e1d6", "#d5cbbd"); R = ("#8d5a45", "#9a6a52", "#7a5a4a", "#6b6460"); n = 0
-    for ring, gap in ((first + 8, 25.0), (first + 40, 30.0)):
+    g = np.random.default_rng(seed); L = collection("land"); used = []; trees = []; front = []; W = ("#c9bda8", "#d6cbb8", "#b9a890", "#cdc3b4", "#bfae9a"); R = ("#8d5a45", "#9a6a52", "#7a5a4a", "#6b6460"); n = 0
+    for ring, gap in ((first + 9, 31.0), (first + 42, 36.0)):
         line = plot.buffer(ring, join_style=1).exterior; s = g.uniform(0, 8)
         while s < line.length - 12:
             p, q = (np.asarray(line.interpolate(v).coords[0]) for v in (s, s + .5)); a = math.atan2(*(q - p)[::-1]) + g.normal(0, .04); w, d = g.uniform(10, 14), g.uniform(8.5, 11); foot = shapely_box(p, w + 3, d + 3, a)
-            if not foot.intersects(taken) and all(not foot.intersects(u) for u in used): house((*p, z), (w, d), int(g.choice([1, 2, 2, 3] if ring < 50 else [2, 3])), a, seed=n, wall=W[n % 5], roof=R[n % 4], hip=g.random() < .85); used.append(foot); n += 1
+            if not foot.intersects(taken) and all(not foot.intersects(u) for u in used): house((*p, z), (w, d), int(g.choice([1, 2, 2, 3] if ring < 50 else [2, 3])), a, seed=n, wall=W[n % 5], roof=R[n % 4], hip=g.random() < .85); used.append(foot); n += 1; m_ = p + 0 * p; v_ = np.asarray(plot.centroid.coords[0]) - p; v_ /= np.linalg.norm(v_); [front.append((int(g.choice([0, 1, 2, 2])), p + v_ * (d / 2 + g.uniform(3.2, 5.5)) + np.array([-v_[1], v_[0]]) * g.uniform(-w * .62, w * .62), g.uniform(5.5, 9.5))) for _ in range(3)]
             s += gap * g.uniform(.85, 1.35)
-    free = unary_union(used + [taken]); kinds = [("island_tree_01", 5.03), ("tree_small_02", 4.65), ("jacaranda_tree", 19.8), ("island_tree_02", 3.41)]
-    for r0, r1, m in ((first, first + 34, 46), (first + 34, first + 80, 80), (first + 80, first + 190, 200)):
+    free = unary_union(used + [taken]); trees += [t for t in front if free.distance(Point(t[1])) > 1.2]; kinds = [("island_tree_01", 5.03), ("tree_small_02", 4.65), ("jacaranda_tree", 19.8), ("island_tree_02", 3.41)]
+    for r0, r1, m in ((first, first + 34, 90), (first + 34, first + 80, 150), (first + 80, first + 200, 320)):
         for _ in range(m):
             for _t in range(12):
                 p = np.asarray(plot.buffer(g.uniform(r0, r1), join_style=1).exterior.interpolate(g.random(), normalized=True).coords[0])
                 if free.distance(Point(p)) > 2.2: break
             else: continue
             k = int(g.choice(4, p=(.28, .27, .3, .15))); high = g.uniform(5, 8) if k != 2 else g.uniform(8, 13); trees.append((k, p, high))
+    B = []                                                      # hedges and bushes at the foot of it all: no bare line where land begins
+    for _ in range(170):
+        p = np.asarray(plot.buffer(g.uniform(first - 1, first + 26), join_style=1).exterior.interpolate(g.random(), normalized=True).coords[0]); r_ = g.uniform(.7, 1.7)
+        if free.distance(Point(p)) > r_ + .3: B.append((*p, r_, g.uniform(1.0, 2.4), z))
+    bushes(B, "far bushes", seed=9, leaf_size=2.6, dense=.28)
     for k, (id, h0) in enumerate(kinds):
         c, _ = plant(id, "1k"); copies(c, [(*p, z - .05, g.uniform(0, 6.28), h / h0) for q, p, h in trees if q == k], L, f"far {id}")
     return used
+
+
+def hills(r=1500, high=130, seed=3):
+    """low hills far away, pale with distance"""
+    g = np.random.default_rng(seed); n = 260; a = np.linspace(0, 2 * math.pi, n, endpoint=False); ph = g.uniform(0, 6.28, 8); V, F = [], []
+    for j, (q, k) in enumerate(((1.0, 0), (1.16, .55), (1.4, 1.0), (1.9, 1.25))):
+        h = high * k * (.45 + .22 * np.sin(3 * a + ph[0]) + .16 * np.sin(7 * a + ph[1]) + .10 * np.sin(13 * a + ph[2] + j) + .05 * np.sin(29 * a + ph[3])); V += list(np.c_[r * q * np.cos(a), r * q * np.sin(a), np.maximum(h, 0) - 1.5])
+    F = [(j * n + i, j * n + (i + 1) % n, j * n + n + (i + 1) % n, j * n + n + i) for j in range(3) for i in range(n)]; F = [f[::-1] for f in F]; return _raw("hills", V, F, [stuff.make(dict(kind="lacquer", colour="#8c9a96", gloss=.0))], smooth=True, col=collection("land"))
 
 
 def shapely_box(p, w, d, a):

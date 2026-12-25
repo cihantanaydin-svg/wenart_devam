@@ -74,38 +74,64 @@ def pillow_mesh(w, h, t, seed=0, n=56, chop=0.0):
     x, z = U * w / 2 * pull, V * h / 2 * pull; c = np.exp(-(U / .34) ** 2) * np.clip((V + .1) / 1.1, 0, 1) ** 1.6 * chop; z = z - c * .34 * h * .5; f = f * (1 - .45 * np.exp(-(U / .16) ** 2) * np.clip(V, 0, 1) * min(chop, 1)); return x, z, (f * (1 + wr)) * t / 2, U * w / 2, V * h / 2
 
 
+def filled(w, h, seed=0, puff=1.0, cell=.016):
+    """a pillow case that is really filled: two sheets sewn at the edge, blown up and laid down. x = width, y = height, z = thickness"""
+    nx, ny = int(w / cell), int(h / cell); x, y = np.linspace(-w / 2, w / 2, nx), np.linspace(-h / 2, h / 2, ny); X, Y = np.meshgrid(x, y); r = np.random.default_rng(seed); p = r.uniform(0, 6.28, 4); c = .035; k = np.maximum(np.abs(X) - w / 2 + c, 0) ** 2 + np.maximum(np.abs(Y) - h / 2 + c, 0) ** 2; X = X * (1 - .10 * (k > c * c) * .35); Z = .006 * np.sin(X * 19 + p[0]) * np.sin(Y * 23 + p[1]); n = nx * ny; V = np.vstack([np.c_[X.ravel(), Y.ravel(), Z.ravel() + .008], np.c_[X.ravel(), Y.ravel(), Z.ravel() - .008]]); V[:, 2] += .10; idx = lambda i, j: i * nx + j; F = [(idx(i, j), idx(i, j + 1), idx(i + 1, j + 1), idx(i + 1, j)) for i in range(ny - 1) for j in range(nx - 1)]; F += [tuple(n + q for q in f[::-1]) for f in F]; rim = [idx(0, j) for j in range(nx)] + [idx(i, nx - 1) for i in range(1, ny)] + [idx(ny - 1, j) for j in range(nx - 2, -1, -1)] + [idx(i, 0) for i in range(ny - 2, 0, -1)]; F += [(a, a + n, b + n, b) for a, b in zip(rim, rim[1:] + rim[:1])]
+    me = bpy.data.meshes.new("table"); me.from_pydata([(-2, -2, 0), (2, -2, 0), (2, 2, 0), (-2, 2, 0)], [], [(0, 1, 2, 3)]); o = bpy.data.objects.new("table", me); bpy.context.scene.collection.objects.link(o); Q = fall([o], V, F, 46, .12, .008, 3.4 * puff, .22, key="pillow"); bpy.data.objects.remove(o); Q = Q - [(Q[:, 0].min() + Q[:, 0].max()) / 2, Q[:, 1].min(), Q[:, 2].min()]; U = np.vstack([np.c_[X.ravel(), Y.ravel()], np.c_[X.ravel() + 2 * w, Y.ravel()]]); return Q, F, U, rim
+
+
 def cushion(g, w, h, t, mat, at=(0, 0, 0), tilt=0.0, turn=0.0, seed=0, chop=0.0, piped=None):
-    """stands on its lower edge, face to -y; tilt: leaning back (radians)"""
-    x, z, y, u, v = pillow_mesh(w, h, t, seed, chop=chop); n = len(x); V, F, uv = [], [], []
-    for s_ in (-1, 1): V += list(np.c_[x.ravel(), s_ * y.ravel(), z.ravel() + h / 2])
-    idx = lambda i, j, b: b * n * n + i * n + j
-    for i in range(n - 1):
-        for j in range(n - 1): F.append((idx(i, j, 0), idx(i, j + 1, 0), idx(i + 1, j + 1, 0), idx(i + 1, j, 0))); uv += [(u[a, b] + 2 * w, v[a, b] + 2 * h) for a, b in ((i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j))]; F.append((idx(i, j, 1), idx(i + 1, j, 1), idx(i + 1, j + 1, 1), idx(i, j + 1, 1))); uv += [(u[a, b] + 4 * w, v[a, b]) for a, b in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))]
-    o = g.add(V, F, mat, smooth=75, uv=uv); o.location = at; o.rotation_euler = (-tilt, 0, turn); E = [(x[0, j], 0, z[0, j] + h / 2) for j in range(n)] + [(x[i, -1], 0, z[i, -1] + h / 2) for i in range(1, n)] + [(x[-1, j], 0, z[-1, j] + h / 2) for j in range(n - 2, -1, -1)] + [(x[i, 0], 0, z[i, 0] + h / 2) for i in range(n - 2, -1, -1)]
-    q = g.tube(E, .0032 if piped else .0018, piped or mat, n=8); q.location = at; q.rotation_euler = (-tilt, 0, turn); return o
+    """stands on its lower edge, face to -y; tilt: leaning back (radians). t: how full (0.16 = normal)"""
+    Q, F, U, rim = filled(round(w, 2), round(h, 2), seed % 3, round(t / .16, 1)); T_ = np.ptp(Q[:, 2]); P = np.c_[Q[:, 0], T_ / 2 - Q[:, 2], Q[:, 1]]
+    if chop: c = np.exp(-(P[:, 0] / (w * .20)) ** 2) * np.clip((P[:, 2] / h - .45) / .55, 0, 1) ** 1.7 * chop; P[:, 2] -= c * h * .22; P[:, 1] *= 1 - .3 * c
+    if seed % 2: P[:, 0] *= -1; F = [f[::-1] for f in F]
+    o = g.add(P, [f[::-1] for f in F], mat, smooth=80, uv=[U[i] for f in F for i in f[::-1]]); o.location = at; o.rotation_euler = (-tilt, 0, turn); m = o.modifiers.new("s", "SUBSURF"); m.levels = m.render_levels = 1
+    if piped: q = g.tube([P[i] for i in rim + rim[:1]], .0035, piped, n=8); q.location = at; q.rotation_euler = (-tilt, 0, turn)
+    return o
 
 
-def drape(over, w, l, at, mat, g, turn=0.0, seed=0, frames=70, cell=.018, stiff=.6, thick=.004, fold=None, pins=None, name=None):
-    """a cloth that really falls: simulated over the things in `over` (objects), then kept as a mesh. Results are stored, the same cloth is not simulated twice"""
-    import hashlib, mathutils
-    nx, ny = max(8, int(w / cell)), max(8, int(l / cell)); r = np.random.default_rng(seed); X, Y = np.meshgrid(np.linspace(-w / 2, w / 2, nx), np.linspace(-l / 2, l / 2, ny)); Z = np.zeros_like(X) + .004 * np.sin(X * 23 + seed) * np.sin(Y * 19 + 2 * seed); U = np.dstack([X, Y])
-    if fold: X, Y, Z = fold(X, Y, Z)
-    c, s_ = math.cos(turn), math.sin(turn); P = np.dstack([at[0] + X * c - Y * s_, at[1] + X * s_ + Y * c, at[2] + Z]).reshape(-1, 3); F = [(i * nx + j, i * nx + j + 1, i * nx + nx + j + 1, i * nx + nx + j) for i in range(ny - 1) for j in range(nx - 1)]; dg = bpy.context.evaluated_depsgraph_get(); bpy.context.view_layer.update(); H = hashlib.sha256(P.astype(np.float32).tobytes() + repr((frames, stiff, thick, cell)).encode()); solids = []
-    for o in over: e = o.evaluated_get(dg); m = bpy.data.meshes.new_from_object(e); m.transform(o.matrix_world); solids.append(m); q = np.empty(len(m.vertices) * 3, np.float32); m.vertices.foreach_get("co", q); H.update(np.round(q, 4).tobytes())
+def fall(over, V, F, frames=70, stiff=.6, thick=.004, pressure=0.0, mass=.35, pins=None, key=""):
+    """cloth that really falls: simulated over the things in `over`, then kept as corners of a mesh. Results are stored, the same cloth is not simulated twice"""
+    import hashlib
+    V = np.asarray(V, float); bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); H = hashlib.sha256(V.astype(np.float32).tobytes() + repr((frames, stiff, thick, pressure, mass, key)).encode()); solids = []
+    for o in over: m = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); m.transform(o.matrix_world); solids.append(m); q = np.empty(len(m.vertices) * 3, np.float32); m.vertices.foreach_get("co", q); H.update(np.round(q, 3).tobytes())
     path = f"{A.STORE}/cloth/{H.hexdigest()[:24]}.npy"
-    if os.path.exists(path): Q = np.load(path)
-    else:
-        old = bpy.context.scene; sc = bpy.data.scenes.new("cloth"); obs = []
-        for m in solids:
-            o = bpy.data.objects.new("solid", m); sc.collection.objects.link(o); obs.append(o); k = o.modifiers.new("c", "COLLISION"); o.collision.thickness_outer = .006; o.collision.cloth_friction = 25; o.collision.use_culling = False
-        me = bpy.data.meshes.new("cloth"); me.from_pydata(P.tolist(), [], F); o = bpy.data.objects.new("cloth", me); sc.collection.objects.link(o); obs.append(o)
-        if pins is not None: v = o.vertex_groups.new(name="pin"); v.add([int(i) for i in np.nonzero(pins(U[..., 0].ravel(), U[..., 1].ravel()))[0]], 1.0, "REPLACE")
-        k = o.modifiers.new("Cloth", "CLOTH"); q = k.settings; q.quality = 8; q.mass = .35; q.tension_stiffness = q.compression_stiffness = 18; q.shear_stiffness = 6; q.bending_stiffness = stiff; q.tension_damping = q.compression_damping = 5; q.air_damping = 1.5; k.collision_settings.collision_quality = 4; k.collision_settings.distance_min = .005; k.collision_settings.use_self_collision = True; k.collision_settings.self_distance_min = .004
-        if pins is not None: q.vertex_group_mass = "pin"
-        k.point_cache.frame_end = frames; sc.frame_start, sc.frame_end = 1, frames; bpy.context.window.scene = sc
-        for f in range(1, frames + 1): sc.frame_set(f)
-        m = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); Q = np.empty(len(m.vertices) * 3); m.vertices.foreach_get("co", Q); Q = Q.reshape(-1, 3); os.makedirs(os.path.dirname(path), exist_ok=True); np.save(path, Q); bpy.context.window.scene = old; [bpy.data.objects.remove(b) for b in obs]; bpy.data.scenes.remove(sc)
-    o = g.sheet(Q.reshape(ny, nx, 3), U, mat, smooth=85, tag="cloth"); k = o.modifiers.new("s", "SUBSURF"); k.levels = k.render_levels = 1; k = o.modifiers.new("t", "SOLIDIFY"); k.thickness = thick; k.offset = 1; o["world"] = 1; return o
+    if os.path.exists(path): return np.load(path)
+    old = bpy.context.scene; sc = bpy.data.scenes.new("cloth"); obs = []
+    for m in solids: o = bpy.data.objects.new("solid", m); sc.collection.objects.link(o); obs.append(o); o.modifiers.new("c", "COLLISION"); o.collision.thickness_outer = .008; o.collision.cloth_friction = 30; o.collision.use_culling = False
+    me = bpy.data.meshes.new("cloth"); me.from_pydata(V.tolist(), [], [tuple(map(int, f)) for f in F]); o = bpy.data.objects.new("cloth", me); sc.collection.objects.link(o); obs.append(o); k = o.modifiers.new("Cloth", "CLOTH"); q = k.settings; q.quality = 5 if key == "pillow" else 7; q.mass = mass; q.tension_stiffness = q.compression_stiffness = 15; q.shear_stiffness = 5; q.bending_stiffness = stiff; q.tension_damping = q.compression_damping = 6; q.air_damping = 2.0; c = k.collision_settings; c.collision_quality = 3; c.distance_min = .006; c.use_self_collision = key != "pillow"; c.self_distance_min = thick; c.self_friction = 8
+    if pressure: q.use_pressure = True; q.uniform_pressure_force = pressure
+    if pins is not None: v = o.vertex_groups.new(name="pin"); v.add([int(i) for i in pins], 1.0, "REPLACE"); q.vertex_group_mass = "pin"
+    k.point_cache.frame_end = frames; sc.frame_start, sc.frame_end = 1, frames; bpy.context.window.scene = sc
+    for f in range(1, frames + 1): sc.frame_set(f)
+    m = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); Q = np.empty(len(m.vertices) * 3); m.vertices.foreach_get("co", Q); Q = Q.reshape(-1, 3); os.makedirs(os.path.dirname(path), exist_ok=True); np.save(path, Q); bpy.context.window.scene = old; [bpy.data.objects.remove(b) for b in obs]; bpy.data.scenes.remove(sc); return Q
+
+
+def drape(g, over, w, l, at, mat, turn=0.0, seed=0, frames=70, cell=.02, stiff=.6, thick=.005, fringe=0.0):
+    """a throw or cloth of w x l let fall from `at`"""
+    nx, ny = max(8, int(w / cell)), max(8, int(l / cell)); X, Y = np.meshgrid(np.linspace(-w / 2, w / 2, nx), np.linspace(-l / 2, l / 2, ny)); r = np.random.default_rng(seed); p = r.uniform(0, 6.28, 4); Z = .012 * np.sin(X * 11 + p[0]) * np.sin(Y * 9 + p[1]) + .01 * np.sin(X * 5 + Y * 4 + p[2]); c, s_ = math.cos(turn), math.sin(turn); P = np.dstack([at[0] + X * c - Y * s_, at[1] + X * s_ + Y * c, at[2] + Z]); F = [(i * nx + j, i * nx + j + 1, i * nx + nx + j + 1, i * nx + nx + j) for i in range(ny - 1) for j in range(nx - 1)]
+    Q = fall(over, P.reshape(-1, 3), F, frames, stiff, thick).reshape(ny, nx, 3); o = g.sheet(Q, np.dstack([X, Y]), mat, smooth=85); m = o.modifiers.new("s", "SUBSURF"); m.levels = m.render_levels = 1; m = o.modifiers.new("t", "SOLIDIFY"); m.thickness = thick; m.offset = 1
+    if fringe:
+        for e, d in ((0, Q[0] - Q[2]), (-1, Q[-1] - Q[-3])):
+            for j in range(0, nx, 1): u = d[j] / max(np.linalg.norm(d[j]), 1e-6); a = Q[e, j] + np.array([0, 0, .004]); b = a + u * fringe * .5 + [0, 0, -.004]; g.tube([a, b, b + u * fringe * .4 + [r.normal(0, .004), r.normal(0, .004), -fringe * .25]], .0016, mat, n=5)
+    return o
+
+
+def duvet(g, over, w, l, at, mat, turned=.32, puff=1.0, seed=0, cell=.036):
+    """a filled duvet on a bed: a closed bag with air in it, its head end turned back, let fall and settle"""
+    nx, ny = int(w / cell), int(l / cell); x = np.linspace(-w / 2, w / 2, nx); s = np.linspace(0, l, ny); r = np.random.default_rng(seed); p = r.uniform(0, 6.28, 5); L = l - turned; rad = .055; P = np.zeros((ny, nx, 3)); N = np.zeros((ny, nx, 3))
+    for i, v in enumerate(s):
+        if v < L - rad: y, z, a = v, 0.0, 0.0
+        elif v < L + rad * (math.pi - 1): a = (v - L + rad) / rad; y, z = L - rad + rad * math.sin(a), rad * (1 - math.cos(a))
+        else: a = math.pi; y, z = L - rad - (v - L - rad * (math.pi - 1)), 2 * rad
+        P[i] = np.c_[x, np.full(nx, y), z + .008 * np.sin(9 * x + p[0]) * np.sin(6 * v + p[1])]; N[i] = (0, -math.sin(a), math.cos(a))
+    h = .010; T_, B = P + N * h, P - N * h; V = np.vstack([T_.reshape(-1, 3), B.reshape(-1, 3)]) + np.asarray(at); n = nx * ny; idx = lambda i, j: i * nx + j; F = [(idx(i, j), idx(i, j + 1), idx(i + 1, j + 1), idx(i + 1, j)) for i in range(ny - 1) for j in range(nx - 1)]; F += [tuple(n + q for q in f[::-1]) for f in F]; rim = [idx(0, j) for j in range(nx)] + [idx(i, nx - 1) for i in range(1, ny)] + [idx(ny - 1, j) for j in range(nx - 2, -1, -1)] + [idx(i, 0) for i in range(ny - 2, 0, -1)]; F += [(a, a + n, b + n, b) for a, b in zip(rim, rim[1:] + rim[:1])]
+    Q = fall(over, V, F, 80, .35, .012, 1.15 * puff, .30, key="duvet"); U = np.vstack([np.c_[np.tile(x, ny), np.repeat(s, nx)]] * 2); o = g.add(Q, F, mat, smooth=85, uv=[U[i] for f in F for i in f]); m = o.modifiers.new("s", "SUBSURF"); m.levels = m.render_levels = 1; return o
+
+
+def pad(g, lo, hi, mat, r=.035, crown=.012, piping=None):
+    """an upholstered cushion: soft edges, slightly full"""
+    (x0, y0, z0), (x1, y1, z1) = lo, hi; w, d, h = x1 - x0, y1 - y0, z1 - z0; q_ = lambda L: np.unique(np.r_[-1, -1 + 2 * r / L * (1 - np.cos(np.linspace(0, math.pi / 2, 7))), np.linspace(-1 + 2 * r / L, 1 - 2 * r / L, 18), 1 - 2 * r / L * (1 - np.cos(np.linspace(0, math.pi / 2, 7))), 1].round(6)); a, a_ = q_(w), q_(d); n = len(a); n = min(n, len(a_)); a, a_ = a if len(a) == n else np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(a)), a), a_ if len(a_) == n else np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(a_)), a_); U, V = np.meshgrid(a, a_); c = np.clip((1 - U ** 2) * (1 - V ** 2), 0, 1) ** .6; X = (x0 + x1) / 2 + U * w / 2; Y = (y0 + y1) / 2 + V * d / 2; k = np.minimum(np.minimum(X - x0, x1 - X), np.minimum(Y - y0, y1 - Y)); f = np.sqrt(np.clip(1 - (1 - np.clip(k / r, 0, 1)) ** 2, 0, 1)); top = z1 - r + r * f + crown * c; bot = z0 + r - r * f; P = np.vstack([np.dstack([X, Y, top]).reshape(-1, 3), np.dstack([X, Y, bot]).reshape(-1, 3)]); m = n * n; F = [(i * n + j, i * n + j + 1, i * n + n + j + 1, i * n + n + j) for i in range(n - 1) for j in range(n - 1)]; F += [tuple(m + q for q in f_[::-1]) for f_ in F]; rim = [j for j in range(n)] + [i * n + n - 1 for i in range(1, n)] + [(n - 1) * n + j for j in range(n - 2, -1, -1)] + [i * n for i in range(n - 2, 0, -1)]; F += [(b, b + m, c_ + m, c_)[::-1] for b, c_ in zip(rim, rim[1:] + rim[:1])]; return g.add(P, F, mat, smooth=80)
 
 
 # ------------------------------------------------------------------ small things
@@ -171,7 +197,16 @@ def stems(g, at, h=.55, n=9, seed=0, kind="branch", tone="#8a7a5c"):
 def bowl(g, at, r=.14, h=.07, mat=None, t=.006): p = [(r * math.sqrt(1 - (1 - q) ** 2) * .97 + .012, h * q) for q in np.linspace(.0, 1, 16)]; g.lathe([(.03, 0)] + p + [(a - t, b) for a, b in p[::-1]] + [(.0005, t * 1.3)], mat, at=at)
 
 
-def vase(g, at, prof, mat, scale=1.0): P = [(r * scale, z * scale) for r, z in prof]; g.lathe(P + [(max(r - .004, .001), z) for r, z in P[::-1][:-1]] + [(.0005, .006)], mat, at=at)
+def smooth_profile(p, n=9):
+    """a soft line through the points of a profile"""
+    p = np.asarray(p, float); q = np.vstack([2 * p[0] - p[1], p, 2 * p[-1] - p[-2]]); out = []
+    for i in range(1, len(q) - 2):
+        a, b, c, d = q[i - 1:i + 3]
+        for t in np.linspace(0, 1, n, endpoint=False): out.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t ** 2 + (3 * b - a - 3 * c + d) * t ** 3))
+    return [tuple(v) for v in out] + [tuple(p[-1])]
+
+
+def vase(g, at, prof, mat, scale=1.0): P = [(max(r, .004) * scale, max(z, 0) * scale) for r, z in smooth_profile(prof)]; g.lathe(P + [(max(r - .004, .001), z) for r, z in P[::-1][:-1]] + [(.0005, .006)], mat, at=at)
 
 
 VASES = dict(bottle=[(.055, 0), (.075, .02), (.085, .07), (.078, .12), (.045, .17), (.024, .21), (.021, .27), (.027, .29)], round=[(.05, 0), (.095, .04), (.115, .10), (.10, .16), (.055, .20), (.042, .215), (.05, .23)], tall=[(.05, 0), (.058, .01), (.062, .15), (.055, .30), (.050, .36), (.055, .38)], jug=[(.07, 0), (.10, .05), (.105, .14), (.085, .22), (.06, .27), (.065, .30)])
@@ -179,6 +214,26 @@ VASES = dict(bottle=[(.055, 0), (.075, .02), (.085, .07), (.078, .12), (.045, .1
 
 def candle(g, at, h=.18, r=.011, mat=None, holder=None):
     z = at[2]; g.lathe([(.032, 0), (.034, .004), (.012, .012), (.010, .05), (.016, .055), (.016, .07)], holder, at=at); g.lathe([(r, .06), (r, .06 + h), (r * .8, .06 + h + .002)], mat or dict(kind="wax"), at=at); g.tube([(at[0], at[1], z + .06 + h), (at[0] + .001, at[1], z + .07 + h)], .0008, BLACK, n=6)
+
+
+def pad_up(g, x0, x1, z0, z1, y0, y1, mat, r=.03):
+    """an upholstered field standing upright (headboards): front to -y"""
+    o = pad(g, (x0 + .002, z0, 0), (x1 - .002, z1, y1 - y0), mat, r, .010); o.rotation_euler = (math.pi / 2, 0, 0); o.location = (0, y1, 0)
+    import mathutils
+    o.data.transform(mathutils.Matrix.LocRotScale(o.location, o.rotation_euler, None)); o.location = (0, 0, 0); o.rotation_euler = (0, 0, 0); return o
+
+
+def laptop(g, at, turn=0.0, open_=1.85):
+    """an open laptop: metal body with real keys, a lit screen"""
+    al = dict(kind="metal", colour="#b9bbbd", gloss=.6); q = Group(g.name, g.col); q.loft(pebble(outline(.312, .221, .012, 5), 0, .0075, .003), al); k = dict(kind="lacquer", colour="#1b1c1d", gloss=.35)
+    for r_ in range(5):
+        for c in range(14): x = -.1365 + c * .0195 + (.0 if r_ else 0); y = .068 - r_ * .0195; q.block((x, y - .008, .0072), (x + .0165, y + .008, .0086), k, .001)
+    q.block((-.055, .068 - 5 * .0195 - .008, .0072), (.055, .068 - 5 * .0195 + .008, .0086), k, .001); q.block((-.052, -.098, .0074), (.052, -.040, .0079), al, .0005); a = open_; u = np.array([0, -math.cos(a), math.sin(a)]); n = np.array([0, -math.sin(a), -math.cos(a)]); o = np.array([0, .1085, .008]); R = outline(.312, .215, .012, 5); f = lambda d, k_=1.0: np.array([o + np.array([x * k_, 0, 0]) + u * ((y * k_) + .1075) + n * d for x, y in R]); q.loft([f(-.005), f(0)], al); w, h = .148, .092; S = np.array([o + np.array([x, 0, 0]) + u * (y + .109) + n * .0004 for x, y in ((-w, -h), (w, -h), (w, h), (-w, h))]); q.add([o + np.array([x, 0, 0]) + u * (y + .1075) + n * .0002 for x, y in ((-.154, -.105), (.154, -.105), (.154, .105), (-.154, .105))], [(0, 1, 2, 3)], T_BLACK, smooth=0); q.add(S, [(0, 1, 2, 3)], dict(kind="screen", file=_art("horizon", w, h, 5, ["#6f8f9a", "#a9b8a8", "#d9cfbf", "#3b4a4c"])), smooth=0, uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
+    for b in q.obs: b.location = at; b.rotation_euler = (0, 0, turn)
+    g.obs += q.obs
+
+
+T_BLACK = dict(kind="lacquer", colour="#0a0a0a", gloss=.8)
 
 
 # ------------------------------------------------------------------ lamps
@@ -215,6 +270,9 @@ def yarn(n, k):
 def pages(n, k): u, v = n.uv(); n.end(Base_Color=n.mix(n.noise(n.xy(n.mul(u, 3), n.mul(v, 1400)), 1.0, 2.0), "#e9e1cf", "#f6f1e4"), Roughness=.85)
 
 
+def fruit(n, k): p = n.node("ShaderNodeTexCoord", 3); n.end(Base_Color=n.mix(n.noise(p, 7.0, 3.0), k["colour"], k.get("blush", "#a8542e")), Roughness=.38, Specular_IOR_Level=.45, Normal=n.bump(n.noise(p, 160.0, 2.0), .3, .0006))
+
+
 def wax(n, k): n.end(Base_Color=k.get("colour", "#f1ead9"), Roughness=.45, Subsurface_Weight=.5, Subsurface_Scale=.01)
 
 
@@ -232,4 +290,7 @@ def veil(n, k):
 def tinted(n, k): n.end(Base_Color=k["colour"], Roughness=.04, Transmission_Weight=.75, IOR=1.45)
 
 
-stuff.KINDS.update(tinted=tinted, yarn=yarn, pages=pages, wax=wax, print=print_, veil=veil)
+def screen(n, k): u = n.node("ShaderNodeUVMap", at=dict(uv_map="m")); n.end(Base_Color="#050505", Roughness=.08, Emission_Color=n.image(k["file"], u), Emission_Strength=.035)
+
+
+stuff.KINDS.update(fruit=fruit, screen=screen, tinted=tinted, yarn=yarn, pages=pages, wax=wax, print=print_, veil=veil)

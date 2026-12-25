@@ -100,7 +100,8 @@ def write(row):
 def live(): return [p for p in api("GET", "/v2/pods")["pods"] if p["status"] not in ("EXITED", "TERMINATED")]
 
 
-def start(minutes=60, gpu=None, volume=False, idle=12, why="pictures"):
+def start(minutes=60, gpu=None, volume=False, idle=12, why="pictures", again=2):
+    """a host whose container does not start within three minutes is given back and another one taken"""
     if live(): raise SystemExit("a pod is running already: " + str([(p["id"], p.get("name")) for p in live()]))
     if minutes > MAX_MIN: raise SystemExit(f"over {MAX_MIN} minutes: ask the user")
     G = gpus(); today = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d"); tok = secrets.token_hex(24)
@@ -113,7 +114,11 @@ def start(minutes=60, gpu=None, volume=False, idle=12, why="pictures"):
         if volume: body["mounts"] = {"network": [{"volumeId": VOLUME, "path": "/workspace"}]}
         try: p = api("POST", "/v2/pods", body)
         except RuntimeError as e: print("  ", g, str(e)[:200]); continue
-        t = dt.datetime.now(dt.timezone.utc); json.dump(dict(id=p["id"], door=tok, gpu=g, price=price, start=time.time(), why=why), open(KEEP, "w")); os.chmod(KEEP, 0o600); write([t.strftime("%Y-%m-%d %H:%M"), p["id"], g.replace("NVIDIA ", ""), minutes, f"{worst:.2f}", why + " (running, worst case)"]); print("pod", p["id"], g, price, "USD/h"); return wait()
+        t = dt.datetime.now(dt.timezone.utc); json.dump(dict(id=p["id"], door=tok, gpu=g, price=price, start=time.time(), why=why), open(KEEP, "w")); os.chmod(KEEP, 0o600); write([t.strftime("%Y-%m-%d %H:%M"), p["id"], g.replace("NVIDIA ", ""), minutes, f"{worst:.2f}", why + " (running, worst case)"]); print("pod", p["id"], g, price, "USD/h", flush=True)
+        if wait(): return
+        stop()
+        if again: return start(minutes, gpu, volume, idle, why, again - 1)
+        raise SystemExit("three hosts did not start")
     raise SystemExit("no GPU free that fits")
 
 
@@ -132,12 +137,12 @@ def door(path, data=None, method=None, head=None, tries=5, timeout=100):
     raise err
 
 
-def wait(limit=420):
+def wait(limit=200):
     t = time.time()
     while time.time() - t < limit:
-        try: print("  ready after", round(time.time() - t), "s", door("state", tries=1).read().decode()); return
+        try: print("  ready after", round(time.time() - t), "s", door("state", tries=1).read().decode(), flush=True); return True
         except Exception: time.sleep(5)
-    stop(); raise SystemExit("the pod did not answer: stopped")
+    print("  no answer: a host fault"); return False
 
 
 def put(a, b, part=48 << 20):
@@ -202,7 +207,7 @@ def setup():
 def render(blend, jobs, width=2560, samples=600, sent=False):
     """jobs: [(view, file here)]. The scene holds one scene camera per view (see dress/render.py pack)"""
     if not sent: put(blend, "/tmp/scene.blend")
-    put(os.path.join(HERE, "shot.py"), "/tmp/shot.py"); s, x = sh(f"blender -b --factory-startup --python /tmp/shot.py -- /tmp/scene.blend /tmp/out {width} {samples} " + " ".join(v for v, _ in jobs) + " 2>&1 | grep -E '^@|Error|error'", quiet=False)
+    put(os.path.join(HERE, "shot.py"), "/tmp/shot.py"); s, x = sh(f"blender -b --factory-startup --python /tmp/shot.py -- /tmp/scene.blend /tmp/out {width} {samples} " + " ".join(v for v, _ in jobs) + " 2>&1 | grep --line-buffered -E '^@|Error|error'", quiet=False)
     for v, f in jobs: get(f"/tmp/out/{v}.png", f)
     return x
 

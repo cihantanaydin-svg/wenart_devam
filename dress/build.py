@@ -16,6 +16,7 @@ def role(part, space, side, rules, kinds, cover={}):
     for pat, at, r in rules:
         if fnmatch.fnmatch(part.full, pat) and at in (None, side, space.split("/")[0], f"{'out' if space == 'out' else 'in'}/{side}"): return r
     if part.kind == "roof": return "out/fascia" if side == "wall" else "out/eaves" if side == "ceiling" else "out/roof"       # tiles lie on the roof, never round its edge
+    if part.kind == "door" and space.startswith("in"): return "in/door"
     if part.kind in FITTINGS + ("glass", "water", "paving", "ground", "roof", "paint", "garden"): return "out/" + OUT[part.kind]
     if space == "out": return "out/" + ("roof" if part.kind == "roof" and side == "slope" else OUT.get(part.kind, "wall"))
     t = kinds.get(space, "room"); side = cover.get(space, "parquet") if side == "floor" else side; return f"{t}/" + {"ledge": "wall", "slope": "ceiling"}.get(side, side) if part.kind != "stair" else "stair/" + {"ledge": "floor", "slope": "ceiling", "parquet": "floor", "ceramic": "floor", "concrete": "floor"}.get(side, side)
@@ -25,7 +26,7 @@ def finish(style, r, texts=()):
     """the style's entry for a tag: the room's own, else the one for all rooms"""
     if r == "out/unseen": return dict(kind="unseen")            # sides and underside of water lie on the pool shell: only its top is a surface
     F = style["finishes"]; a, b = r.split("/", 1)
-    for k in (r, f"{a}/{b.split('/')[0]}", "*/" + b, "out/" + b):
+    for k in (r, f"{a}/{b.split('/')[0]}", "*/" + b, "out/" + b):         # in/door falls back to the door of the house
         if k in F:
             v = F[k]; return finish(style, v) if isinstance(v, str) else v
     raise KeyError(f"style {style['name']} has no finish for {r}")
@@ -118,7 +119,11 @@ class Lock:
     def sides(self, T, own, R, f):
         """doors and frames: a whole piece is either outside (its outer face sees the garden) or inside"""
         from shapely.geometry import Point, MultiPolygon
-        c = T.mean(1); c = c if f is None else np.c_[f.into(c[:, :2]), c[:, 2] - f.dz]; sp = np.full(len(T), "in", object); sd = np.full(len(T), "wall", object)
+        from shapely.ops import unary_union
+        c = T.mean(1); c = c if f is None else np.c_[f.into(c[:, :2]), c[:, 2] - f.dz]; sp = np.full(len(T), "out", object); sd = np.full(len(T), "wall", object); core = {}
+        for r in R: core.setdefault((r.z0, r.z1), []).append(r.area)
+        core = {k: unary_union([g.buffer(.16) for g in v]).buffer(-.30) for k, v in core.items()}          # everything farther than this from the outer face lies inside the house
         for k in np.unique(own):
-            i = own == k; m = c[i].mean(0); near = [r for r in R if r.z0 - .3 < m[2] < r.z1 + .1 and r.reach.distance(Point(m[:2])) < .35]; n = len({r.key for r in near}); sp[i] = "in/" + near[0].key if n >= 2 else "out"; sd[i] = "wall"
+            i = own == k; m = c[i].mean(0)
+            if any(z0 - .1 < m[2] < z1 + .1 and g.contains(Point(m[:2])) for (z0, z1), g in core.items()): sp[i] = "in/"
         return sp.tolist(), sd.tolist()
