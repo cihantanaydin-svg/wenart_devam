@@ -16,7 +16,7 @@ Make the clay of **$ARGUMENTS**. `CLAUDE.md` holds the goal, the method and the 
 6. Everything built: `python3 -m projects.<p>.run` (`run checks` = all but the pictures). Then fresh eyes that know only sheets and clay: copy `drawing` and `clay` of the work folder to `<work>/<p>/review`
    and run the workflow `strangers` (`.claude/workflows/strangers.js`; without workflows give its text to agents) with four of them: storeys and stairs, facades and sections, roof, site and ground.
    Your own look does not replace them: all three builders of the honest test had looked themselves, and strangers still found holes in stairs, floating chimneys, missing doors and beams. Look at each point
-   on the sheet yourself (they are right in about nine of ten), fix, run, repeat until none is `wrong`. Last round: `last: true`, two strangers who also get `page.md` and name only what it does not say.
+   on the sheet yourself (mostly they are right), fix, run, repeat until none is `wrong`. Last round: `last: true`, two strangers who also get `page.md` and name only what it does not say.
 7. `page.md`: first what is still wrong, then conflicts and what was taken, then what was inferred. `python3 -m clay.desk pack <p> 01 05 ..`, send pictures first, short simple English. Commit code, never drawings.
 
 If something is missing in the kit, add it to `clay/` and write one line about the trap in `CLAUDE.md` (keep it one page).
