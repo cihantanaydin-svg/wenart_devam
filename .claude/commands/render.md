@@ -5,7 +5,7 @@ argument-hint: <project, for example real07> <style, for example scandinavian>
 Render **$ARGUMENTS** (first word: project, second word: style). `CLAUDE.md` holds the rules of the render stage: read it first. Work alone to the end; decide, write it down, go on.
 
 1. The clay: `<work>/<p>/model.pkl` must be there (`python3 -m projects.<p>.run files`, drawings from `CLAY_DRAWINGS`). The style: `styles/<style>.yaml`; a new style is only a new file with the same keys (copy one, change it, look at
-   `styles/references.md` first).
+   `styles/references.md` first). Models: `python3 -m dress.assets find "linen armchair" sheet.jpg` shows the free ones of BlenderKit; Amazon Berkeley Objects and Poly Haven by id.
 2. The project: `projects/<p>/scene.py` (rooms from walls and plan texts, layout: which drawn piece is what, garden, `outside`) and `views.py` (cameras). If they are missing, write them after the pattern of `projects/real07`:
    `python3 -m dress.site <p>` prints rooms and windows, `python3 -m dress.layout <p>` draws the plan with the drawn furniture and its handles. Name a piece by its handle, never type a coordinate read from a picture.
 3. `python3 -m dress.render <p> <style> <view> 720 24` = one small picture here. `python3 -m dress.render <p> <style> pack` = the whole scene in one file, after the lock test (every building part has the surface of the clay, 0.1 mm) and the

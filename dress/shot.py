@@ -52,7 +52,7 @@ def meter(sc, q, out):
     if inside and not q.get("held"):                           # a second look with the windows at half: what became darker is the view through them, and by how much tells how many faces of glass are in the way
         C = snap(.5, 32); lum_ = lambda a: a @ [.2126, .7152, .0722]; a, b = lum_(px), lum_(np.stack([at(("Combined",), "." + c) for c in "RGB"], -1)); m = b < .6 * a; n_ = int(m.sum())
         if n_ > 300: faces = float(np.median(np.log2(a[m] / np.maximum(b[m], 1e-6)))); eff = float(np.clip(.42 / (np.percentile(a[m], 45) * 2 ** ev), .004, 1)); nd = eff ** (1 / max(faces, 2))          # one pane has two faces; a sheer before it hides that
-    print(f"@ meter {q['world']}: light {lum:.3f}, colour {np.round(c / c.max(), 2).tolist()}, exposure {ev:.2f} (written {q['ev']}), window {nd:.2f}, {len(E)} wall pixels, {n_} through glass", flush=True); return ev, white.tolist(), nd
+    print(f"@ meter {q['world']}: light {lum:.3f}, colour {np.round(c / c.max(), 2).tolist()}, exposure {ev:.2f} (written {q['ev']}), window {nd:.2f}, {len(E)} wall pixels, {n_} through glass", flush=True); return ev, white.tolist(), nd, n_
 
 
 for name in views:
@@ -73,6 +73,7 @@ for name in views:
     if how != "clay" and q.get("meter", True):
         vs.use_white_balance = False; g = meter(sc, q, out)
         if g:
+            if g[3] > 3000: sc.cycles.samples = int(sc.cycles.samples * 1.8)          # leaves behind a pane are the last thing to come out of the noise
             vs.exposure = g[0]; vs.use_white_balance = True; vs.white_balance_whitepoint = g[1]
             for m in bpy.data.materials:
                 if m.node_tree and "view" in m.node_tree.nodes: m.node_tree.nodes["view"].outputs[0].default_value = g[2]
@@ -81,4 +82,4 @@ for name in views:
         for o in bpy.data.objects:
             if o.type == "LIGHT": o.hide_render = True
     sc.cycles.adaptive_threshold = .012 * 2 ** (-max(vs.exposure, 0) / 2) if how != "clay" else .012          # the noise limit knows nothing of the exposure: a room brightened by six stops would stop far too early, and the denoiser paints patterns into it
-    sc.render.filepath = f"{out}/{name}.png"; t = time.time(); bpy.ops.render.render(write_still=True); print(f"@ {name}: {time.time() - t:.0f} s, {width} px, {samples} samples", flush=True)
+    sc.render.filepath = f"{out}/{name}.png"; t = time.time(); bpy.ops.render.render(write_still=True); print(f"@ {name}: {time.time() - t:.0f} s, {width} px, {sc.cycles.samples} samples", flush=True)

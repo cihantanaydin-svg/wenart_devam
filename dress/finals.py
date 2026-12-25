@@ -1,5 +1,5 @@
 """The final pictures of a project: for every style the scene is packed (lock test inside: a difference stops it), rendered on the pod, finished; then one sheet per view with all styles side by side.
-    python3 -m dress.finals <project> <style,style | all> [view,view | all] [--width 2560] [--samples 420]
+    python3 -m dress.finals <project> <style,style | all> [view,view | all] [--width 2560] [--samples 120]
     python3 -m dress.finals <project> sheets [view,view]
 Pictures: <work>/<project>/render/final/<style>/<view>.jpg and .../sheets/<view>.jpg. A picture that is there and newer than its scene is not made again (--again makes it)."""
 from __future__ import annotations
@@ -25,11 +25,11 @@ def pack(p, style, views, tries=3):
     raise SystemExit(f"{p} {style}: killed {tries} times")
 
 
-def pictures(p, style, views, width, samples):
+def pictures(p, style, f, views, width, samples):
     from PIL import Image
     from . import pod
     from .finish import finish
-    f = pack(p, style, views); raw, d = f"{out(p)}/render/raw/{style}", f"{out(p)}/render/final/{style}"; os.makedirs(raw, exist_ok=True); os.makedirs(d, exist_ok=True); t = time.time()
+    raw, d = f"{out(p)}/render/raw/{style}", f"{out(p)}/render/final/{style}"; os.makedirs(raw, exist_ok=True); os.makedirs(d, exist_ok=True); t = time.time()
     if not pod.lend(f, raw, width, samples, views): raise SystemExit("no pod is running: python3 -m dress.pod start --minutes 240 --idle 25 --why ..")
     for v in views: finish(Image.open(f"{raw}/{v}.png").convert("RGB")).save(f"{d}/{v}.jpg", quality=94, subsampling=0)
     os.remove(f); print(f"  {p} {style}: {len(views)} pictures of {width} px in {time.time() - t:.0f} s  {d}", flush=True)
@@ -53,6 +53,9 @@ if __name__ == "__main__":
     p, st = r[0], r[1]; want = r[2].split(",") if len(r) > 2 and r[2] != "all" else None
     if st == "sheets": sheets(p, want); sys.exit()
     V = importlib.import_module(f"projects.{p}.views").VIEWS
-    for s in STYLES if st == "all" else st.split(","):
-        need = [v for v in (want or V) if "again" in o or not os.path.exists(f"{out(p)}/render/final/{s}/{v}.jpg") or os.path.getmtime(f"{out(p)}/render/final/{s}/{v}.jpg") < max(os.path.getmtime(f"{ROOT}/styles/{s}.yaml"), os.path.getmtime(f"{ROOT}/projects/{p}/views.py"))]
-        if need: pictures(p, s, need, int(o.get("width", 2560)), int(o.get("samples", 420)))
+    old = lambda s, v: "again" in o or not os.path.exists(f"{out(p)}/render/final/{s}/{v}.jpg") or os.path.getmtime(f"{out(p)}/render/final/{s}/{v}.jpg") < max(os.path.getmtime(f"{ROOT}/styles/{s}.yaml"), os.path.getmtime(f"{ROOT}/projects/{p}/scene.py"))
+    J = [(s, [v for v in (want or V) if old(s, v)]) for s in (STYLES if st == "all" else st.split(","))]; J = [j for j in J if j[1]]
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(1) as ex:                        # while the pod renders one style, the next one is packed here
+        nxt = ex.submit(pack, p, *J[0]) if J else None
+        for k, (s, need) in enumerate(J): f = nxt.result(); nxt = ex.submit(pack, p, *J[k + 1]) if k + 1 < len(J) else None; pictures(p, s, f, need, int(o.get("width", 2560)), int(o.get("samples", 120)))
