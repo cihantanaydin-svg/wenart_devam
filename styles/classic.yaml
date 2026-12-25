@@ -69,7 +69,7 @@ stuff:
   stone:   {kind: stone, how: marble, colour: "#f0eeea", vein: "#85868a", gloss: .86}
   curtain: {kind: cloth, tex: velour_velvet, dye: "#585e55", relief: .5, sheen: .3}
   sheer:   {kind: veil, colour: "#fbf7ee", glow: .55, open: .36}
-  rug:     {kind: yarn, colour: "#7d3a2e", mark: "#c8b48a", sat: .76, val: .62}
+  rug:     {kind: yarn, colour: "#7d3a2e", mark: "#c8b48a", sat: .82, val: .60}
   towel:   {kind: cloth, tex: terry_cloth, dye: "#f1ece2", relief: 1.8}
   linen:   {kind: cloth, tex: rough_linen, dye: "#d9cdb5", relief: .9, crease: .2}
   velvet:  {kind: cloth, tex: velour_velvet, dye: "#33463a", relief: .6, sheen: .6}
@@ -102,7 +102,7 @@ pieces:
   floorlamp: {id: B07DBHPK4G, own: true, dye: [{under: 1.27, colour: "#b08d55", depth: .4, cloth: false}, {colour: "#efe5cf", depth: .5}]}
   plant:    {id: anthurium_botany_01, part: [01_b], high: .55, planter: {r: .18, high: .30, form: belly, mat: pot}}
   plant2:   {id: "bk:f91ad3e9-a3c3-46f4-b54e-7562cc1f3500", part: [Plane], high: 1.55, planter: {r: .20, high: .38, form: belly, mat: pot2}}
-  table:    {id: "bk:a485a08c-b97a-4f9f-97f2-e2a5170ce69b", most: .25, dye: [{colour: "#55341f", cloth: false, depth: .6}]}
+  table:    {id: "bk:a485a08c-b97a-4f9f-97f2-e2a5170ce69b", most: .25, dye: [{sat: .4, colour: "#5f3a22", cloth: false, depth: .6}, {colour: "#432818", cloth: false, depth: .6}]}
   chair:    {id: B07B78LXZJ, dye: [{sat: .22, colour: "#55341f", depth: .6, cloth: false}, {colour: "#d2c6ac", depth: .8}]}
   table_small: {id: round_wooden_table_01, most: .30, dye: [{colour: "#55341f", cloth: false, depth: .6}]}
   sideboard: {id: "bk:58d7cdfc-7924-49dd-81f2-4bb0fa3a7a50", w: 1.15}
@@ -119,8 +119,8 @@ pieces:
 decor:
   rug:      {how: tuft, art: B071J4VYW4, in: .20}
   rug_dining: {how: tuft, art: B071J4VYW4}
-  rug_bed_art: B071ZJ6CDG
-  panels:   {all: {how: frames, mat: trim, wide: 1.05, low: .82, gap: .22}}
+  rug_bed_art: B0723DGNGY
+  panels:   {all: {how: frames, mat: trim, wide: .98, low: .82, high: 2.30, gap: .22}}          # 2.30: the fields end under the beams, a moulding never runs over the edge of one
   casing:   {wide: .09, thick: .018, mat: trim, cap: true}
   skirting: {high: .14, thick: .018, mat: trim}
   bed:      {frame: soft, mat: bedcloth, head: 1.30, fields: 1, duvet: [duvet, sheet], accent: [accent, velvet, knit], throw_mat: [velvet, knit, accent], pillows: [[sheet, .70, .50], [knit, .60, .46]]}
@@ -139,4 +139,5 @@ decor:
   throw:    false
   sconce:   lantern
   outdoor:  {back: bars, bar: .014}
-  bath:     {tap: bridge, up: .10, lamp: shade, front: vanity, mirror: {shape: round, frame: metal, size: [.66, .94]}, fronts: frame, pull: knob, head: round, blind: true, plate: tap}
+  outplant: [othonna_cerarioides, othonna_cerarioides_a]          # upright and dense like yew, one on each side
+  bath:     {mat: "#e6dfd0", tap: bridge, up: .10, lamp: shade, front: vanity, mirror: {shape: round, frame: metal, size: [.66, .94]}, fronts: frame, pull: knob, head: round, blind: true, plate: tap}

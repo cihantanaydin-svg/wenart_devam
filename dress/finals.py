@@ -21,7 +21,7 @@ def pack(p, style, views, tries=3):
     if os.path.exists(f + ".views") and os.path.exists(f) and set(views) <= set(open(f + ".views").read().split(",")) and os.path.getmtime(f) > max(map(os.path.getmtime, src)): print(f"  {p} {style}: the packed scene is still good", flush=True); return f
     room = lambda: int(next(x for x in open("/proc/meminfo") if x.startswith("MemAvailable")).split()[1]) / 1e6
     for k in range(tries):
-        while room() < 7: time.sleep(10)                     # a scene needs about 5 GB to build
+        while room() < 9.5: time.sleep(10)                   # a scene needs 5 to 9 GB to build
         with open(log, "w") as l: r = subprocess.run(["flock", os.path.join(os.path.dirname(out(p)), os.environ.get("DRESS_LOCK", "scene.lock")), sys.executable, "-m", "dress.render", p, style, "pack", ",".join(views), f], stdout=l, stderr=subprocess.STDOUT, cwd=ROOT).returncode
         t = [x for x in open(log).read().splitlines() if x.startswith(("  !", "lock test", "  packed", "furniture"))]; print("\n".join(t[-12:]), flush=True)
         if r == 0: open(f + ".views", "w").write(",".join(views)); return f

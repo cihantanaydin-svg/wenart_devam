@@ -42,13 +42,67 @@ def site():
     return s
 
 
+def at(x, y, z): return x, y, z                              # tower A stands in the frame of the site
+
+
+NEAR = G.LIMIT.buffer(34, join_style=2); GROUND = Slope(M.OUT, G.LIMIT, 0.0); level, on, carpet = GROUND.level, GROUND.on, GROUND.carpet          # height of the ground; a place on it by eye height; surfaces that follow it
 PLANS = {}
 
 
 def layout(site):
+    """the drawn furniture of the flat: which piece it is; place and size come from its lines. Real sofas are 25 cm deeper than the drawn ones: they keep their wall, and what stands before them moves out by as much. The bath is 70 cm wide instead of 60; the washing machine beside the basin
+    stands behind the fronts of one long cabinet; the squat pan of the WC is a seat, the kit has no other. No hob is drawn: it lies left of the sink"""
     from dress.layout import Plan
     p = Plan(SH["floorA"], "TEFRİŞ", FLOOR, site["rooms"][MAIN], "floor3", box=(-1.6, -1.6, 12.0, 7.6)); i = p.item
+    i("sofa3", (1.40, -1.30, 3.21, -.40), "+y"); i("sofa2", (1.62, .85, 2.90, 1.70), "-y"); i("armchair", (.50, -.36, 1.28, .39), "+x"); i("armchair", (3.37, -.36, 4.12, .39), "-x"); i("coffee", (1.80, .02, 2.70, .52), "+y")
+    i("tv", (.50, 4.18, 2.50, 4.63), "-y"); i("dining", "424396", "+x", seats=8); i("shelf", (.12, .62, .45, 1.19), "+x")
+    i("sofa2", (4.97, -1.30, 6.25, -.45), "+y"); i("armchair", (4.45, -.27, 5.16, .48), "+x"); i("armchair", (6.41, -.27, 7.12, .48), "-x"); i("coffee", (5.34, -.05, 6.24, .45), "+y"); i("tv", (4.37, 3.20, 6.37, 3.65), "-y"); i("shelf", (7.27, .79, 7.62, 2.59), "-x")
+    i("bed2", (9.73, 1.10, 11.77, 2.70), "-x"); i("night", (11.30, .60, 11.77, 1.08), "-x"); i("night", (11.30, 2.72, 11.77, 3.20), "-x"); i("closet", "422CE9", "+x")
+    i("bed1", (10.78, 5.31, 11.77, 7.35), "-y"); i("night", (10.28, 6.88, 10.76, 7.35), "-y"); i("desk", (10.35, 3.85, 11.77, 4.56), "+y"); i("closet", "422A9F", "+x")
+    i("run", (-1.40, 6.90, 1.75, 7.50), "-y", hob=.95, dish=1.90, sink=2.50, upper=[(0, 3.15)], still=[(.30, "coffee"), (1.45, "boards"), (3.00, "herbs")]); i("tall", (1.82, 6.20, 2.42, 6.85), "-x")
+    i("vanity", (7.07, 5.01, 7.57, 6.43), "-x", bowls=(.32,)); i("wc", "22263C", "+x"); i("tub", (5.87, 6.45, 7.57, 7.15), "-y"); i("basin", "4226E1", "+x"); i("wc", "42272C", "-y"); i("closet", "42324B", "-x")
     PLANS.update(floor3=p); return p.items
 
 
 FURNISHED = [FLAT + k for k in ("salon", "oturma", "yatak", "cocuk", "mutfak", "banyo", "wc", "hol")]
+
+
+def outside(F):
+    """two chairs with a small table and a pot on the balconies of the flat, pots on some others; mats and lamps at the house door"""
+    for k, z in enumerate(W.FLOORS):
+        F.pot_out(-1.38, .95, z, k, 1.4, size=.75); F.pot_out(11.55, -1.10, z, k + 2, 1.35, size=.75)
+        if k % 2 == 0: F.seat_out(-.75, -.55, z, 135, w=.7); F.seat_out(9.35, -1.12, z, 180, w=.7); F.seat_out(10.25, -1.12, z, 180, w=.7)
+    F.doormat(-.55, 10.65, 0, 270); F.lamp_wall(-.10, 9.72, 2.35, 270); F.lamp_wall(-.10, 11.70, 2.35, 270)
+
+
+def drawn():
+    """the symbols of the site plan: trees with branches, trees with three crowns, bushes (dark, green), small flowers, cars -> middles; cars with their direction"""
+    from dress.layout import pieces
+    s = SH["site"]; P = lambda near=.05, **k: [(((b[0] + b[2]) / 2, (b[1] + b[3]) / 2), max(b[2] - b[0], b[3] - b[1]), np.vstack([s.pts(e) for e in es])) for b, es in pieces([e for e in s.ents(box=(-9, -6, 69, 63), **k) if e.kind in ("line", "arc", "poly", "ellipse", "circle")], s.pts, near)]
+    trees = [q[0] for q in P(layer="BİTKİ", color=11)]; three = [q[0] for q in P(layer="0", kind=["poly", "arc"]) if 1.9 < q[1] < 2.3]; dark = [q[0] for q in P(.2, layer="BİTKİ", color=222) if q[1] > .6]; green = [q[0] for q in P(layer="BİTKİ", color=96, kind="poly") if 1 < q[1] < 1.2]; dots = [q[0] for q in P(.12, layer="BİTKİ", color=96, kind="line") if q[1] < .6]; cars = []
+    for m, w, q in P(.06, layer="ARABA"):
+        if w > 3.5: c = q - q.mean(0); u = np.linalg.svd(c[::3], full_matrices=False)[2][0]; cars.append((*m, float(np.degrees(np.arctan2(u[0], -u[1])))))
+    return trees, three, dark, green, dots, cars
+
+
+def garden():
+    """lawn with the drawn trees, bushes and flowers; earth in the narrow beds; cars in two of three drawn bays. The streets go on where the clay ends, with lines on the 24 m road and grass on the plots around"""
+    from projects.real08.views import VIEWS
+    w = {p.name: p for p in D.kept(M.OUT + "/model.pkl").parts if p.group == "site"}; eyes = [v["eye"] for v in VIEWS.values() if not v.get("room")]; plot = D.kept(M.OUT + "/model.pkl").notes["plot"]; limit = G.LIMIT.buffer(-.01)
+    def on_from(part):
+        """a street or pavement beyond the clay: its section at the edge of the clay, straight on"""
+        g = T.cut_at([w[part]], -.2); x0, y0, x1, y1 = G.LIMIT.bounds; q = [b.bounds for b in polys(g & G.LIMIT.exterior.buffer(.05)) if b.area > .02]
+        return unary_union([g] + [box(b[0] - 40 * (b[0] < x0 + .01), b[1], b[2] + 40 * (b[2] > x1 - .01), b[3]) for b in q if b[2] - b[0] < .2] + [box(b[0], b[1] - 40 * (b[1] < y0 + .01), b[2], b[3] + 40 * (b[3] > y1 - .01)) for b in q if b[3] - b[1] < .2]) & NEAR
+    ways, walks = on_from("roads"), on_from("pavements"); street = ways | walks; land = NEAR - G.LIMIT - street
+    carpet(ways - limit, 0, dict(kind="photo", tex="asphalt_04", val=.75), "streets", 2.0); carpet(walks - limit - ways, 0, dict(kind="tiles", size=[.3, .3], stone="concrete_floor_01", to="#a8a297", much=.45, gloss=.12, joint=.006, grout="#6f6a60", differ=.16, tilt=.006), "pavement", 2.0); carpet(land, 0, dict(kind="photo", tex="leafy_grass", dye="#7d8a4c", depth=.7), "land beside", 2.0)
+    y0, y1 = LineString([(30, -40), (30, 0)]).intersection(ways).bounds[1::2]; m = (y0 + y1) / 2; x = np.arange(NEAR.bounds[0], NEAR.bounds[2] - 3, 6)          # two lanes each way
+    carpet(unary_union([box(NEAR.bounds[0], m + e - .06, NEAR.bounds[2], m + e + .06) for e in (-.18, .18)] + [box(k, m + e * (y1 - y0) / 4 - .06, k + 3, m + e * (y1 - y0) / 4 + .06) for k in x for e in (-1, 1)]) & ways, .008, dict(kind="lacquer", colour="#e6e4dc", gloss=.2), "lines on the road", 2.0)
+    trees, three, dark, green, dots, cars = drawn(); bed = lambda *n: unary_union([T.cut_at([w["soil " + k]], level(*w["soil " + k].solid.project().to_polygons()[0].mean(0)) - .02) for k in n])
+    lawn = [(bed("beds of A and B"), .05), (bed("pool garden"), -.20), (T.cut_at([w["neighbour plots"]], -.05) | land, 0.0)]; soil = [(T.cut_at([w["soil " + k]], z - .02), z) for k, z in (("bed on the basement", .05), ("south bed", .05), ("bed west of C", .05), ("bed east of C", -.20))]
+    view = unary_union([unary_union([box(-2, -2, 41, 20), box(38.6, 35.2, 59.6, 49.3), Point(e[:2])]).convex_hull for e in eyes]).buffer(4) - plot          # nothing high grows between a camera and the houses
+    low = []; [low.append(q) for q in dots if unary_union([a for a, _ in soil] + [lawn[0][0], lawn[1][0]]).buffer(-.15).contains(Point(q)) and all(np.hypot(q[0] - k[0], q[1] - k[1]) > .42 for k in low)]
+    beds = [a for a, _ in lawn[:2] + soil] + [Polygon(max(w["soil bed beside the path"].solid.project().to_polygons(), key=len))]; keep = lambda Q, r: [K.kept_in((*q, r), beds)[:2] for q in Q]; trees, three, dark, green = keep(trees, .4), keep(three, .4), keep(dark, .42), keep(green, .5)          # a few symbols lie over the edge of their bed
+    K.bushes([(*q, .50, .85, level(*q)) for q in green], "green bushes", seed=6, leaf_size=.8, dense=1.4, loose=.35)
+    paint = ("white", "graphite", "silver", "white", "navy", "sand"); g = np.random.default_rng(3)
+    return dict(plot=plot, road=street | view, pavement=False, z=0.0, hole=NEAR.buffer(-.05), levels=level, first=17, lawn=lawn, beds=soil, trees=[(*q, 1.14 if k < len(trees) else .95) for k, q in enumerate(trees + three)], shrubs=[(*q, .42) for q in dark], bed=[(*q, .22, float(g.uniform(.35, .6)), level(*q)) for q in low],
+                cars=[(x, y, a, paint[k % 6]) for k, (x, y, a) in enumerate(cars) if g.random() < .67])
