@@ -78,4 +78,4 @@ def garden():
     dash = [box(-15.06, y, -14.94, y + 3) for y in np.arange(-15.5, 26, 6)] + [box(-15.06, y - 3, -14.94, y) for y in (-30.5, -36.5, -42.5)] + [box(x, -23.05, x + 3, -22.95) for x in np.arange(-2, 42, 6)]; carpet(unary_union(dash) & NEAR, .008, dict(kind="lacquer", colour="#e6e4dc", gloss=.2), "lines on the road", .8)
     drape(K.lawn(plot - hard, 0, eyes=eyes, near=60, step=.12, high=.055)); drape(K.lawn((NEAR - STREETS - plot).buffer(-.1), 0, eyes=eyes, near=44, step=.20, seed=2, high=.07))
     view = unary_union([unary_union([house, K.Point(e[:2])]).convex_hull for e in eyes])          # nothing grows between a camera and the house
-    c = bays[2].centroid; return dict(plot=plot, road=STREETS | view, cars=[(c.x, c.y, 90)], pavement=False, z=FAR, hole=NEAR.buffer(-.05), levels=level, first=17)
+    c = [bays[k].centroid for k in (1, 3)]; return dict(plot=plot, road=STREETS | view, cars=[(c[0].x, c[0].y, 90, "graphite"), (c[1].x, c[1].y, 270, "silver")], pavement=False, z=FAR, hole=NEAR.buffer(-.05), levels=level, first=17)

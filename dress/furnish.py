@@ -163,7 +163,7 @@ class Furnish:
                     if not k.is_empty: t = [(np.asarray(p) - a) @ u for p in k.exterior.coords] if k.geom_type == "Polygon" else [(np.asarray(p) - a) @ u for q in k.geoms for p in q.exterior.coords]; cut.append((min(t) - .02, max(t) + .02))
             t = 0.0; free = []
             for c0, c1 in sorted(cut):
-                if c0 - t > .34: free.append((t, c0))
+                if min(c0, L) - t > .34: free.append((t, min(c0, L)))          # an opening that lies past the end of this wall does not make the wall longer
                 t = max(t, c1)
             free = [q for t0, t1 in free for q in self.runs(a, u, n, t0, t1, r.z0 + .16, r.z0 + min(top, 2.0)) if q[1] - q[0] > .34]
             for t0, t1 in free:

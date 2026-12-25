@@ -26,6 +26,36 @@ def store(name):
     return c
 
 
+PAINT = dict(white="#d9d9d4", silver="#8f9496", graphite="#2b2e31", navy="#141f2e", sand="#8d8272")
+
+
+def sedan(id="bk:d3d94329-838b-46c3-9cc1-1e07c4c7b705", long=4.75):
+    """a modern car without a real brand, its front to -y, as one mesh on z = 0 (kept light: no brakes, no bolts, a blank number plate)"""
+    if (m := bpy.data.meshes.get("sedan")): return m
+    f = f"{A.STORE}/light/sedan.blend"; path = A.path(id)          # noted on the list of what is used, also when the light one is there
+    if not os.path.exists(f):
+        new = A.bring(path); names = lambda o: {m.name.split(".")[0] for m in o.data.materials if m}; Q = [o for o in new if not names(o) & {"1 car paint", "Calipers", "Nickel", "Bronze"}]; view = bpy.context.view_layer
+        for o in Q:
+            t = 40000 if "Car Paint" in names(o) else 5000         # the painted skin mirrors the sky: it stays fine
+            if len(o.data.polygons) > t: m = o.modifiers.new("less", "DECIMATE"); m.ratio = t / len(o.data.polygons); view.objects.active = o; bpy.ops.object.modifier_apply(modifier="less")
+        [o.select_set(o in Q) for o in view.objects]; view.objects.active = Q[0]; bpy.ops.object.join(); me = Q[0].data; me.name = "sedan"; me.transform(Q[0].matrix_world); v = np.empty(len(me.vertices) * 3); me.vertices.foreach_get("co", v); v = v.reshape(-1, 3); v -= [*(v[:, :2].min(0) + v[:, :2].max(0)) / 2, v[:, 2].min()]; v *= long / np.ptp(v[:, 1]); me.vertices.foreach_set("co", v.astype(np.float32).ravel()); me.update()
+        for k, m in enumerate(me.materials):
+            if m and m.name.startswith("License plate"): me.materials[k] = stuff.make(dict(kind="lacquer", colour="#dcdcd8", gloss=.4))
+            if m and m.name.startswith("Car Paint.001"): m.name = "sedan paint"
+        os.makedirs(os.path.dirname(f), exist_ok=True); bpy.data.libraries.write(f, {me}, fake_user=False, compress=True); bpy.data.objects.remove(Q[0]); [bpy.data.objects.remove(o) for o in new if o not in Q and o.name in bpy.data.objects]; bpy.data.meshes.remove(me)
+    with bpy.data.libraries.load(f) as (a, b): b.meshes = ["sedan"]
+    return b.meshes[0]
+
+
+def cars(P, col):
+    """parked cars. P: rows of x, y, z, direction of the front in degrees (0 = -y), paint: a name of PAINT or "cover" """
+    for k, (x, y, z, a, how) in enumerate(P):
+        o = copies(car() if how == "cover" else sedan(), [(x, y, z, math.radians(a), 1)], col, f"car {k}")[0]
+        if how == "cover": continue
+        for q in o.material_slots:
+            if q.material and q.material.name.startswith("sedan paint"): q.link = "OBJECT"; q.material = stuff.make(dict(kind="lacquer", colour=PAINT[how], gloss=.62, coat=1.0))
+
+
 def car(id="covered_car"):
     """a parked car under a clean grey cover, its front to -y, as a mesh on z = 0. The model is rusty and its cover stained: the folds stay, the colour is new"""
     if (m := bpy.data.meshes.get("covered car")): return m
@@ -520,7 +550,7 @@ def around(g, views, every=None):
     if g.get("shrubs"): bushes([(q[0], q[1], q[2] * 1.02, 1.2, z(q, 3)) for q in g["shrubs"]], "shrubs", seed=3, leaf_size=.95, dense=1.7, loose=.45)
     for i, q in enumerate(g.get("trees", [])):
         c, s = plant(("island_tree_01", "island_tree_02", "tree_small_02")[i % 3], most=700000); k = 2 * q[2] / max(s[0], s[1]) * 1.12; copies(c, [(q[0], q[1], z(q, 3), r.uniform(0, 6.28), k)], col, f"tree {i}")
-    if g.get("cars"): copies(car(), [(q[0], q[1], z(q, 3), math.radians(q[2]), 1) for q in g["cars"]], col, "car")          # x, y, direction of the front in degrees (0 = -y), [level]
+    cars([(q[0], q[1], at(q[0], q[1]), q[2], q[3] if len(q) > 3 else "cover") for q in g.get("cars", [])], col)          # x, y, direction, paint
     for i, q in enumerate(g.get("palms", [])): copies(palm(i % 3), [(q[0], q[1], z(q, 3), r.uniform(0, 6.28), r.uniform(.94, 1.08))], col, f"palm {i}")
     plot, road = g["plot"], g.get("road"); h = g.get("z", 0.0)
     if road is not None and g.get("pavement", True): pavement(plot, road, g.get("drives", []))
