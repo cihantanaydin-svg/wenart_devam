@@ -91,7 +91,7 @@ def shower(g, w, d, s, glass=("front",), door=.0, tray=True, h=2.0, head="round"
     """w along the back wall, d out of it. glass: which open sides carry a pane: front, left, right"""
     t = s.get("frame", s["tap"]); X = w / 2
     if tray: g.loft(pebble(outline(w - .004, d - .004, .012, 4) + (0, -d / 2), .0, .028, .006), s.get("tray", dict(kind="lacquer", colour="#eceae4", gloss=.35))); g.block((-X + .06, -.075, .0275), (X - .06, -.035, .0295), t, .0008)
-    gl = dict(kind="glass", colour="#fafdfb"); edge = dict(kind="tinted", colour="#a9cbbb")
+    gl = dict(kind="glass", colour="#fafdfb", still=True); edge = dict(kind="tinted", colour="#a9cbbb")
     for k in glass:
         if k == "front": a, b = (-X + door, -d + .010), (X - .012, -d + .018)
         else: x = -X if k == "left" else X - .008; a, b = (x, -d + .010), (x + .008, -.012)
@@ -146,12 +146,12 @@ def fronts(g, x0, x1, z0, z1, y, s, n=1, how="slab", mat="front", pull="bar", ro
             elif pull == "knob": x = b - .032 if i % 2 == 0 else a + .032; g.lathe([(.006, 0), (.006, .012), (.013, .016), (.014, .022), (.0005, .027)], s["metal"], at=(x if row == 1 else (a + b) / 2, y - .02, (d - .06 if z0 < .5 else c + .06) if row == 1 else (c + d) / 2), n=24).rotation_euler = (math.pi / 2, 0, 0)
 
 
-def sconce(g, s, how="tube", on=True, watt=5, kelvin=2800):
+def sconce(g, s, how="tube", kelvin=2800, on=True, watt=5):
     """a wall lamp: a short tube that lights up and down, or a glass globe on an arm. Back at y = 0, its middle at z = 0"""
     from .things import LUX, bulb
     import bpy
     m = s.get("sconce", s["metal"])
-    if how == "globe": g.lathe([(.045, 0), (.045, .012), (.02, .016)], m, n=36).rotation_euler = (math.pi / 2, 0, 0); g.tube([(0, -.01, 0), (0, -.09, 0), (0, -.095, .02)], .008, m, soft=1); r = .06; g.lathe([(max(r * math.sin(a), .001), .02 + r - r * math.cos(a)) for a in np.linspace(.3, math.pi - .001, 30)], dict(kind="glow", kelvin=kelvin, strength=.55), at=(0, -.095, 0)); L = ((0, -.095, .08),)
+    if how == "globe": g.lathe([(.045, 0), (.045, .012), (.02, .016)], m, n=36).rotation_euler = (math.pi / 2, 0, 0); g.tube([(0, -.01, 0), (0, -.09, 0), (0, -.095, .02)], .008, m, soft=1); r = .06; g.lathe([(max(r * math.sin(a), .001), .02 + r - r * math.cos(a)) for a in np.linspace(.3, math.pi - .001, 30)], dict(kind="glow", kelvin=kelvin, strength=.42), at=(0, -.095, 0)).visible_shadow = False; L = ((0, -.095, .08),)
     else: g.block((-.03, -.03, -.05), (.03, 0, .05), m, .003); g.lathe([(.034, -.085), (.036, -.085), (.036, .085), (.034, .085), (.034, -.085)], m, at=(0, -.066, 0), n=36); [g.lathe([(.0005, z), (.033, z)], dict(kind="glow", kelvin=kelvin, strength=2.2), at=(0, -.066, 0)) for z in (-.07, .07)]; L = ((0, -.066, -.09), (0, -.066, .09))
     for k, q in enumerate(L):
         l = bpy.data.lights.new(g.name + " light", "POINT" if how == "globe" else "SPOT"); l.energy = watt * LUX * (1 if how == "globe" else 3); l.shadow_soft_size = .03; l.use_temperature = True; l.temperature = kelvin; o = bpy.data.objects.new(l.name, l); g.col.objects.link(o); o.location = q; o["lamp"] = watt; g.obs.append(o)
