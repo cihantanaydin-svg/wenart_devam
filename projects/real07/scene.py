@@ -29,6 +29,9 @@ def site():
 def at(x, y, z, g=MAIN): return (*map(float, FR[g].out([(x, y)])[0]), z)
 
 
+PLANS = {}
+
+
 def layout(site):
     """the drawn furniture: which piece it is; place and size come from its lines"""
     from dress.layout import Plan
@@ -43,7 +46,7 @@ def layout(site):
     f.item("bed1", "7912E", "-y"); f.item("bed1", "79150", "-y"); f.item("night", "79143", "-y"); f.item("closet", (11.79, 3.57, 12.37, 5.45), "+x"); f.item("desk", (15.17, 1.99, 15.76, 3.09), "-x")
     f.item("vanity", (6.50, 5.64, 7.70, 6.18), "+y", bowls=(0.0,)); f.item("wc", "77DA1", "+y"); f.item("shower", (8.70, 5.64, 9.58, 7.36), "-x", glass=("front",), door=.62)
     f.item("vanity", "52200", "+x", bowls=(-.02,), still=.42); f.item("tub_corner", "76A3F", "-y"); f.item("wc", "76B25", "-x"); f.item("shower", "76A5D", "-x", glass=("left",))
-    f.item("basin", "79291", "+y"); f.item("wc", "791EB", "+y"); f.item("shower", (14.85, 5.64, 15.74, 7.16), "-x", glass=("front",), door=.55); return g.items + f.items
+    f.item("basin", "79291", "+y"); f.item("wc", "791EB", "+y"); f.item("shower", (14.85, 5.64, 15.74, 7.16), "-x", glass=("front",), door=.55); PLANS.update(ground=g, first=f); return g.items + f.items
 
 
 def outside(F):
@@ -60,17 +63,3 @@ def garden():
     from dress.tags import cut_at
     lawn = cut_at([w["site/land/garden"]], -.01); bed = [(*f.out([(x, y)])[0], r, h) for f in FR.values() for x, y, r, h in G.bed_plants(SH["ground"])]; beds = [h for g in FR for h in K.holes(w[f"{g}/4 garden/flower beds"])]
     road = cut_at([w["site/land/roads"]], -.01); return dict(lawn=lawn - unary_union([b.buffer(.1) for b in beds]) - cut_at([w["site/garden wall/garden wall"]], .5).buffer(.03), drives=[cut_at([w["site/paving/drives and paths"]], -.05)], land=cut_at([w["site/land/land around"]], -.01), plot=plot, road=road, trees=P["tree"], palms=P["palm"], shrubs=P["ball"] + P["star"], bed=bed, beds=beds)
-
-
-def around(views, style):
-    """everything outside the walls: the same in every style. The lawn is thick where a camera stands in the garden"""
-    g = garden(); r = np.random.default_rng(7); col = K.collection("garden"); out = [v for v in views if v.get("room") is None]
-    if out: K.lawn(g["lawn"], eyes=[v["eye"] for v in out], near=38)
-    else: K.lawn(g["lawn"], eyes=[views[0]["eye"]], near=30, step=.22)
-    K.soil(unary_union(g["beds"])); B = g["bed"]
-    K.lavender(B[::2]); K.tall_grass(B[1::4]); K.bushes([(*q[:3], q[3]) for q in B[3::4]], "box balls", seed=6)
-    K.bushes([(x, y, rad * 1.05, 1.25) for x, y, rad in g["shrubs"]], "shrubs", seed=3, leaf_size=.95, dense=1.7)
-    for i, (x, y, rad) in enumerate(g["trees"]):
-        c, s = K.plant(("island_tree_01", "island_tree_02", "tree_small_02")[i % 3]); k = 2 * rad / max(s[0], s[1]) * 1.12; K.copies(c, [(x, y, 0, r.uniform(0, 6.28), k)], col, f"tree {i}")
-    for i, (x, y, rad) in enumerate(g["palms"]): K.copies(K.palm(i % 3), [(x, y, 0, r.uniform(0, 6.28), r.uniform(.94, 1.08))], col, f"palm {i}")
-    K.pavement(g["plot"], g["road"], g["drives"]); K.ground_plane(hole=g["plot"].buffer(13.9, join_style=2, mitre_limit=2)); K.quarter(g["plot"], unary_union([g["plot"].buffer(3), g["road"]]), first=14)

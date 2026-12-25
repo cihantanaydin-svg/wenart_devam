@@ -160,6 +160,47 @@ class Furnish:
             m = 2 if t1 - t0 > 2 * s[0] + .5 else 1; w = m * s[0] + (m - 1) * .09
             for i in range(m): g = Group("picture"); T.picture(g, *s, self.S, kinds[(seed + k + i) % len(kinds)], seed + 3 * k + i, frame=A.get("frame", "wood")); self.wall(g, e, (t0 + t1) / 2 - w / 2 + s[0] / 2 + i * (s[0] + .09), r.z0 + 1.55 + up - s[1] / 2)
 
+    # ---- offices and what else a plan can hold
+    def room_office(self, r, its):
+        for k, i in enumerate(its):
+            if i.kind in ("worktop", "desk"): self.desk(r, i, office=True)
+            elif i.kind == "meeting": self.table_set(r, i, "meeting" if "meeting" in self.P else "table", "chair_meeting" if "chair_meeting" in self.P else "chair", i.opt.get("seats", 6)); [self.lamp_over(*self.off(i, (q - .5) * i.w * .5, 0), r, "pendant_table") for q in (0, 1)]
+            elif i.kind == "shelf": self.shelf(r, i, k)
+            elif i.kind == "closet": self.closet(r, i)
+            elif i.kind == "reception": self.reception(r, i)
+        lounge = [i for i in its if i.kind in ("sofa3", "sofa2", "sofa_corner", "armchair", "coffee")]
+        if lounge: self.room_living(r, lounge)
+        else:
+            for k, q in enumerate(self.gap[r.key]):
+                if q.glass: self.dress_window(r, q, 50 + k)
+            for k, (x, y) in enumerate(self.corners(r, .38, 2)): self.pot(r, x, y, "plant2" if k == 0 else "plant", seed=k + 3)
+            self.hang(r, self.free_walls(r, 1.2), 1, seed=self.seed + 2)
+        x0, y0, x1, y1 = r.area.bounds; n, m = max(1, round((x1 - x0) / 2.2)), max(1, round((y1 - y0) / 2.2)); self.spots(r, [(x, y) for x in np.linspace(x0, x1, 2 * n + 1)[1::2] for y in np.linspace(y0, y1, 2 * m + 1)[1::2] if r.area.buffer(-.3).contains(Point(x, y))], 3600)
+
+    room_shop = room_office
+
+    def shelf(self, r, i, seed=0, high=2.1):
+        """an open bookcase, two thirds full: books in groups, some lying, a few objects, some air"""
+        g = Group("bookcase"); w, d = i.w, min(max(i.d, .28), .40); m = self.S["wood"]; n = max(1, round(w / .85)); L = w / n; t = .022; rows = 6; H = min(high, r.z1 - r.z0 - .1); h = (H - .08) / rows; [g.block((-w / 2 + k * L - (t / 2 if 0 < k < n else 0 if k == 0 else t), -d / 2, 0), (-w / 2 + k * L + (t / 2 if 0 < k < n else t if k == 0 else 0), d / 2, H), m, .001) for k in range(n + 1)]; [g.block((-w / 2, -d / 2 + .002, .06 + q * h), (w / 2, d / 2, .06 + q * h + t), m, .001, grain=0) for q in range(rows + 1)]; g.block((-w / 2, d / 2 - .006, .06), (w / 2, d / 2, H), m, 0); rng = np.random.default_rng(self.seed + seed + 60); tones = self.D.get("books", ("#d8cfc0", "#7d8b83"))
+        for k in range(n):
+            for q in range(rows):
+                x, z, c = -w / 2 + k * L + .03, .06 + q * h + t, rng.random()
+                if c < .62: used = T.books(g, (x + .01, -.01, z), int(rng.integers(6, 15)), lying=False, seed=int(rng.integers(1, 999)), tones=tones); x += used + .04
+                if c > .5 and x < -w / 2 + (k + 1) * L - .26: (T.books(g, (x + .12, 0, z), int(rng.integers(2, 4)), seed=int(rng.integers(1, 999)), tones=tones, big=.85) if rng.random() < .5 else T.vase(g, (x + .10, 0, z), T.VASES[str(rng.choice(["bottle", "round", "jug"]))], self.S[str(rng.choice(["pot", "pot2"]))], min(.85, (h - .05) / .31)))
+        self.put(g, i.x, i.y, r.z0, i.face)
+
+    def reception(self, r, i):
+        g = Group("reception"); X, d = i.w / 2, i.d; s = self.S; W.fronts(g, -X, X, .08, 1.06, -d / 2 + .02, s, n=max(2, round(i.w / .5)), how="flute", mat="wood", pull="none"); g.block((-X, -d / 2 + .02, .0), (X, -d / 2 + .06, 1.06), s["wood"], 0); [g.block((x, -d / 2 + .02, 0), (x + .04, d / 2, 1.06), s["wood"], .002) for x in (-X, X - .04)]; g.block((-X - .02, -d / 2 - .01, 1.06), (X + .02, -d / 2 + .30, 1.10), s["stone"], .003); g.block((-X + .04, -d / 2 + .06, .72), (X - .04, d / 2, .75), s["wood"], .002); T.laptop(g, (.3, .10, .75), math.pi); T.vase(g, (-X + .35, -d / 2 + .14, 1.10), T.VASES["round"], s["pot"], .8); T.stems(g, (-X + .35, -d / 2 + .14, 1.24), .5, 9, seed=3, kind=self.D.get("stems", "leaf")); self.put(g, i.x, i.y, r.z0, i.face)
+
+    def curtains_only(self, skip=()):
+        """rooms nobody looks into still have curtains and a lamp: no house has black holes for windows"""
+        for k, r in self.rooms.items():
+            if k in skip or self.s["kinds"][k] in ("garage", "store", "hall"): continue
+            for j, q in enumerate(self.gap[k]):
+                if q.glass and q.z1 - q.z0 > .8: self.dress_window(r, q, 70 + j)
+            c = shapely.maximum_inscribed_circle(r.area).coords[0]
+            if any(q.glass for q in self.gap[k]) and "pendant" in self.P: self.lamp_over(*c, r, "pendant")
+
     # ---- in every room
     def trim(self, r):
         """skirting along every wall that stands on the floor; switch beside each door"""
@@ -240,11 +281,11 @@ class Furnish:
 
     # ---- rooms
     def room_living(self, r, its):
-        one = lambda k: next((i for i in its if i.kind == k), None); sofas = [i for i in its if i.kind in ("sofa3", "sofa2", "sofa_corner")]; chairs = [i for i in its if i.kind == "armchair"]; ct = one("coffee")
+        one = lambda k: next((i for i in its if i.kind == k), None); sofas = sorted((i for i in its if i.kind in ("sofa3", "sofa2", "sofa_corner")), key=lambda i: -i.w); chairs = [i for i in its if i.kind == "armchair"]; ct = one("coffee")
         seat = sofas + chairs + ([ct] if ct else [])
         if seat:
             U = unary_union([_foot(i) for i in seat]).bounds; R = self.D["rug"]; m = R.get("in", .30); a, b, c, d = U[0] + m, U[1] + m, U[2] - m, U[3] - m; g = Group("rug"); T.rug(g, c - a, d - b, self.S, R.get("how", "loop"), seed=self.seed, mark=MARKS.get(R.get("mark"))); self.put(g, (a + c) / 2, (b + d) / 2, r.z0, 0)
-        for k, i in enumerate(sofas): g = self.piece(i.kind, i); self.cushions(i, g, k); k == 0 and self.D.get("throw", True) and self.throw(i, g)
+        for k, i in enumerate(sofas): g = self.piece(i.kind if i.kind in self.P else "sofa3", i, w=i.w if i.kind in self.P else min(i.w, 2.3)); self.cushions(i, g, k); k == 0 and self.D.get("throw", True) and self.throw(i, g)
         for k, i in enumerate(chairs): self.piece("armchair", i, face=i.face + (-1) ** k * self.D.get("loose", 4), seed=k)
         if ct: g = self.piece("coffee", ct); self.style_top(ct, g, "coffee")
         tv = one("tv")
@@ -264,7 +305,7 @@ class Furnish:
 
     def cushions(self, it, g, k=0):
         """a few cushions against the back, never in a row like soldiers"""
-        C = self.D["cushions"]; seat = self.P[it.kind].get("seat", .44); back = self.P[it.kind].get("back", .30); w = g.size[0]; arm = self.P[it.kind].get("arm", .16); sets = [(1, 0, 0), (1, 1, .24)] if it.kind == "sofa3" else [(1, 0, 0), (1, 1, .22)]; rng = np.random.default_rng(self.seed + k)
+        C = self.D["cushions"]; p = self.P.get(it.kind, self.P["sofa3"]); seat = p.get("seat", .44); back = p.get("back", .30); w = g.size[0]; arm = p.get("arm", .16); sets = [(1, 0, 0), (1, 1, .24)] if it.kind != "sofa2" else [(1, 0, 0), (1, 1, .22)]; rng = np.random.default_rng(self.seed + k)
         with self.home(g) as on:
             h = Group("cushion"); lay = []
             for side, c, inn in sets: q = C[c % len(C)]; s = q.get("size", [.48, .48]); x = side * (w / 2 - arm - s[0] / 2 - .03 - inn); lay.append(T.cushion(h, s[0], s[1], q.get("full", .17), self.S[q["mat"]], at=(x, g.size[1] / 2 - back - .16 - inn * .5, seat + .03), tilt=.26 + inn * .3, turn=-side * (.14 + rng.uniform(0, .14)), seed=c + 5 * k, chop=.10, on=on + lay))
@@ -272,7 +313,7 @@ class Furnish:
 
     def throw(self, it, g):
         """a wool throw that falls over arm, seat and back near one end of the sofa"""
-        p = self.P[it.kind]; w, d, h = g.size; arm = p.get("arm", .12); q = Group("throw")
+        p = self.P.get(it.kind, self.P["sofa3"]); w, d, h = g.size; arm = p.get("arm", .12); q = Group("throw")
         with self.home(g) as on: T.drape(q, on, 1.05, 1.55, (-w / 2 + arm + .28, -.10, h + .10), self.S[self.D.get("throw_mat", "knit")], turn=.24, seed=self.seed, frames=80, cell=.024, thick=.008, stiff=.12)
         self.put(q, it.x, it.y, it.z, it.face)
 
@@ -374,8 +415,8 @@ class Furnish:
             self.lamp_over(r.area.centroid.x if not one else self.off(b, 0, -b.d * .1)[0], r.area.centroid.y if not one else self.off(b, 0, -b.d * .1)[1], r, "pendant_bed" if "pendant_bed" in self.P else "pendant")
         for k, (x, y) in enumerate(self.corners(r, .36, 1)): self.pot(r, x, y, "plant", seed=4)
 
-    def desk(self, r, i):
-        g = self.piece("desk", i, w=max(i.w, .9)); z = i.z + min(g.size[2], .78); x, y = self.off(i, .05, -i.d / 2 - .12); self.piece("deskchair" if "deskchair" in self.P else "chair", x=x, y=y, z=i.z, face=i.face + 180 + 12, w=None); h = Group("work"); T.laptop(h, (.02, -.02, 0), .08); T.books(h, (-.36, .05, 0), 3, seed=31, tones=self.D.get("books", ("#d8cfc0",)), big=.8); cup(h, (.27, .02, 0), self.S["pot2"]); self.put(h, i.x, i.y, z, i.face)
+    def desk(self, r, i, office=False):
+        g = self.piece("desk", i, w=max(i.w, .9), **({"key": "worktop"} if office and "worktop" in self.P else {})); z = i.z + min(g.size[2], .78); x, y = self.off(i, .05, -i.d / 2 - .12); self.piece("officechair" if office and "officechair" in self.P else "deskchair" if "deskchair" in self.P else "chair", x=x, y=y, z=i.z, face=i.face + 180 + 12, w=None); h = Group("work"); T.laptop(h, (.02, -.02, 0), .08); T.books(h, (-.36, .05, 0), 3, seed=31, tones=self.D.get("books", ("#d8cfc0",)), big=.8); cup(h, (.27, .02, 0), self.S["pot2"]); self.put(h, i.x, i.y, z, i.face)
 
     def closet(self, r, i):
         """a wardrobe from the floor to over head height; doors in the style's front"""

@@ -45,7 +45,12 @@ def views(S, V, names, st, site, sty):
         suns[k][2].append(n); c = light.camera(v["eye"], v["to"], v.get("lens", 24), v.get("shift", 0), stop=v.get("stop"), focus=v.get("focus"), level=v.get("level", True), ratio=v.get("ratio", 9 / 16)); c.name = f"cam {n}"; note[n] = dict(world=suns[k][0], ev=v.get("ev", 0), white=v.get("white"), look=v.get("look", "AgX - Medium High Contrast"), lamps=v.get("lamps", False), ratio=v.get("ratio", 9 / 16), nd=v.get("nd", .42 if v.get("room") else 1.0), inside=bool(v.get("room")), more=v.get("more", 1))
     for w, obs, who in suns.values():
         for o in obs: o["only"] = ",".join(who)
-    S.around([dict(V[n], name=n) for n in names], st); rooms = sorted({r for n in names for r in (V[n].get("room") or "all").split(",")}); F = furnish.Furnish(site, S.MAIN, S.layout(site), st); F.run(None if "all" in rooms else rooms)
+    from . import garden as G
+    G.around(S.garden(), [dict(V[n], name=n) for n in names]); rooms = sorted({r for n in names for r in (V[n].get("room") or "all").split(",")}); F = furnish.Furnish(site, S.MAIN, S.layout(site), st); F.run(None if "all" in rooms and not hasattr(S, "FURNISHED") else [r for r in rooms if r != "all"] + (list(S.FURNISHED) if "all" in rooms else []))
+    if "all" in rooms:                                          # who looks from outside sees every window of every house
+        if hasattr(S, "FURNISHED"): F.curtains_only(set(rooms) | set(S.FURNISHED))
+        for g in site["frames"]:
+            if g != S.MAIN: furnish.Furnish(site, g, [], st, seed=2).curtains_only()
     if hasattr(S, "outside"): S.outside(F)
     from . import check
     check.clashes(F)
@@ -68,6 +73,9 @@ def pack(project, sty, names=None, out=None):
 
 if __name__ == "__main__":
     a = sys.argv[1:]
+    if a[2] == "check":                                        # everything built, tested and thrown away
+        from . import check
+        S, V, st, site = scene(a[0], a[1]); settings(bpy.context.scene); views(S, V, list(V), st, site, a[1]); sys.exit(1 if check.locked(site["world"]) else 0)
     if a[2] == "pack": pack(a[0], a[1], a[3].split(",") if len(a) > 3 else None, a[4] if len(a) > 4 else None)
     else:
         import subprocess

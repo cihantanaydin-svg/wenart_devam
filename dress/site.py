@@ -19,3 +19,10 @@ def report(s):
     for g, R in s["rooms"].items():
         for r in R: print(f"  {g:12s} {r.key:24s} {s['kinds'][r.key]:9s} {s['cover'][r.key]:8s} {r.area.area:6.1f} m2  {', '.join(r.texts)[:60]}")
         break
+
+
+if __name__ == "__main__":
+    import importlib, sys
+    from . import furnish, layout
+    S = importlib.import_module(f"projects.{sys.argv[1]}.scene"); s = S.site(); report(s); g = getattr(S, "MAIN", next(iter(s["frames"]))); P = s["world"].home(s["frames"][g], g)
+    for r in s["rooms"][g]: print(f"  {r.key:26s} z {r.z0:.2f} to {r.z1:.2f}  box {[round(v, 2) for v in r.area.bounds]}  " + "; ".join(f"{'window' if q.glass else 'door'} {q.w:.2f} wide at ({q.mid[0]:.2f}, {q.mid[1]:.2f}), {q.z0:.2f} to {q.z1:.2f}" for q in furnish.gaps(r, P)))

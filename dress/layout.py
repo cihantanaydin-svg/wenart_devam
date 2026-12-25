@@ -1,5 +1,14 @@
 """The furniture as the architect drew it: lines of the furniture layers grouped into pieces. The project says what a piece is, the drawing says where it is and how big."""
 from __future__ import annotations
+KINDS = """what a drawn piece can be. face = where its front looks (+x, -x, +y, -y of the building frame, or degrees). Boxes: (x0, y0, x1, y1) taken from drawn lines
+living    sofa3, sofa2, sofa_corner (open: "left" or "right" = the side of the long leg, seen by someone who sits), armchair, coffee, tv (the low cabinet at the wall)
+eating    dining (face = along its long side turned to a wall; seats=8), breakfast (small table in a kitchen, seats=4)
+sleeping  bed2, bed1 (front = foot), night, desk (front = where one sits), dresser (tv=True: with a television), closet (built-in wardrobe)
+kitchen   run (a counter; sink=, hob=, dish= distance of its middle from the left end as seen by someone who stands before it; joint=(left, right) length that disappears in the corner of another run; upper=[(from, to)] wall cabinets, none before a
+          window; still=[(place, what)] with what = boards, jars, kettle, coffee, herbs, bowl, vase, plates, cloth), tall (fridge and ovens behind tall fronts, one box of 1.2 to 1.4 m or a single fridge of 0.6 to 0.7 m)
+bath      vanity (a basin with a cabinet, wider than 0.9 m; bowls=(x of each basin from its middle)), basin (a single small basin), wc, shower (glass=("front", "left", "right") = the open sides, seen from the room; door= width left open in the front pane), tub (front = long open side),
+          tub_corner
+others    laundry (counter with machines), console, bench, shelf (bookshelf), meeting (seats=), worktop (office desk with chair and lamp), reception, car"""
 import math
 from dataclasses import dataclass, field
 import numpy as np
@@ -62,3 +71,20 @@ class Plan:
         b = at if isinstance(at, tuple) and not isinstance(at[0], str) else self.box((at,) if isinstance(at, str) else at); f = FACE[face] if isinstance(face, str) else face; w, d = b[2] - b[0], b[3] - b[1]; x, y = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
         if round(f) % 180 == 90: w, d = d, w
         self.items.append(Item(kind, room or self.room(x, y), x, y, w, d, f, self.z, opt)); return self.items[-1]
+
+
+def picture(plan, path, box, px=1800):
+    """the floor with its drawn pieces: each group in red with the handle of one of its lines, rooms in light colours"""
+    from clay import look
+    c = look.Canvas(box, px); pal = ((235, 242, 250), (250, 240, 230), (236, 247, 236), (248, 236, 246), (250, 249, 228))
+    for i, r in enumerate(plan.rooms): c.poly(r.area, pal[i % 5], (120, 120, 120)); q = r.area.representative_point(); c.text((q.x, q.y), r.key.split("/")[-1], (60, 90, 160), 15)
+    for b, es in plan.p:
+        for e in es: c.line(plan.sheet.pts(e), (200, 40, 40), 1)
+        if (b[2] - b[0]) * (b[3] - b[1]) > .04 or max(b[2] - b[0], b[3] - b[1]) > .35: c.text(((b[0] + b[2]) / 2, (b[1] + b[3]) / 2), es[0].handle, (0, 0, 0), 12)
+    c.grid(1); c.save(path); return path
+
+
+if __name__ == "__main__":
+    import importlib, sys
+    S = importlib.import_module(f"projects.{sys.argv[1]}.scene"); s = S.site(); S.layout(s)
+    for k, p in S.PLANS.items(): b = np.array([r.area.bounds for r in p.rooms]); box = (*b[:, :2].min(0) - .5, *b[:, 2:].max(0) + .5); print(k); p.show(); print("  ", picture(p, f"{s['out']}/layout_{k}.png", box))

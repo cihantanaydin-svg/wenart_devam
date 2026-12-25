@@ -290,3 +290,21 @@ def hills(r=1500, high=130, seed=3):
 def shapely_box(p, w, d, a):
     from shapely import affinity
     return affinity.translate(affinity.rotate(box(-w / 2, -d / 2, w / 2, d / 2), a, use_radians=True, origin=(0, 0)), *p)
+
+
+# ------------------------------------------------------------------ all of it
+def around(g, views):
+    """everything outside the walls, the same in every style. g (projects/<p>/scene.py: garden()): plot, road (outlines), z (level of the street), lawn, beds (outlines, or pairs (outline, level)), trees, palms, shrubs (x, y, radius [, level]), bed (x, y, radius, height) of the plants in
+    the beds, drives, first (distance of the first neighbours), levels: f(x, y) -> height of the ground where it is not flat"""
+    r = np.random.default_rng(7); col = collection("garden"); out = [v for v in views if v.get("room") is None]; at = g.get("levels") or (lambda x, y: g.get("z", 0.0)); z = lambda q, k: q[k] if len(q) > k else at(q[0], q[1]); lawns = g.get("lawn"); lawns = lawns if isinstance(lawns, list) else [(lawns, g.get("z", 0.0))] if lawns is not None else []
+    for k, (a, h) in enumerate(lawns): lawn(a, h, eyes=[v["eye"] for v in out] or [views[0]["eye"]], near=38 if out else 30, step=.17 if out else .22, seed=k + 1)
+    for k, b in enumerate(g.get("beds", [])): b, h = b if isinstance(b, tuple) else (b, g.get("z", 0.0)); soil(b, h + .012, name=f"soil {k}")
+    B = g.get("bed", [])
+    if B: lavender(B[::2]); tall_grass(B[1::4]); bushes([(*q[:3], q[3]) for q in B[3::4]], "box balls", seed=6)
+    if g.get("shrubs"): bushes([(q[0], q[1], q[2] * 1.05, 1.25, z(q, 3)) for q in g["shrubs"]], "shrubs", seed=3, leaf_size=.95, dense=1.7)
+    for i, q in enumerate(g.get("trees", [])):
+        c, s = plant(("island_tree_01", "island_tree_02", "tree_small_02")[i % 3]); k = 2 * q[2] / max(s[0], s[1]) * 1.12; copies(c, [(q[0], q[1], z(q, 3), r.uniform(0, 6.28), k)], col, f"tree {i}")
+    for i, q in enumerate(g.get("palms", [])): copies(palm(i % 3), [(q[0], q[1], z(q, 3), r.uniform(0, 6.28), r.uniform(.94, 1.08))], col, f"palm {i}")
+    plot, road = g["plot"], g.get("road"); h = g.get("z", 0.0)
+    if road is not None and g.get("pavement", True): pavement(plot, road, g.get("drives", []))
+    ground_plane(h - .02, hole=g.get("hole") or plot.buffer(13.9, join_style=2, mitre_limit=2)); quarter(plot, unary_union([plot.buffer(3)] + ([road] if road is not None else [])), first=g.get("first", 14), z=h)
