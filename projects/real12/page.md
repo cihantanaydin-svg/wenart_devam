@@ -58,7 +58,8 @@
 ## Mine, because nothing is drawn
 Height of the glass guards and of the railings between the drawn handrail and the floor; bars of the glass at the sides of the court (grid of the south facade, 90 cm); posts and rails of the inner glass walls (every
 1.2 m); how far the band round the tower windows stands out (5 cm); depth of the joints; rims and gratings of the light wells; roofs of the two escape houses; steps of the ship's ladders and the door leaf above
-them; landing, steps and railings at the east door; fence and gate of the car lift; gates to the technical floor, guards of the steel floor in the towers; pavement 3 m wide level with the plot, kerbs lowered to 2 cm where cars cross; the lawn lies 1.5 cm
+them; landing, steps and railings at the east door; fence and gate of the car lift; gates to the technical floor, guards of the steel floor in the towers; pavement 3 m wide level with the plot, kerbs lowered to 2 cm where cars cross and in front of the south entrance (the only way to the ramp without a step); low
+edge of 10 cm at the six showers; the lawn lies 1.5 cm
 lower than the paving beside it.
 
 ## Drawn but left out
@@ -89,7 +90,7 @@ They saw only the sheets and the clay. Every point is fixed or has a reason.
 | kerb of the long light well hangs at its south end | rim was level, the garden falls | rim follows the garden |
 | ceiling of the car park bends at the tower | my fault | straight |
 | gap and jog at the car lift | my fault | closed, kerb all round |
-| no lowered kerb for cars | not drawn | lowered to 2 cm at three crossings |
+| no lowered kerb for cars | not drawn | lowered to 2 cm at three crossings, since the fourth round also at the south entrance |
 | marks at the foot of the east garden wall | film of earth 0.3 mm thick | gone |
 | neighbours' ground lower than the garden | the survey says so | kept, see 10 |
 | side borders became walls | see 11 above | kept |
@@ -114,6 +115,20 @@ They saw only the sheets and the clay. Every point is fixed or has a reason.
 | cuts: strip of earth between two pieces of the raft | the raft was whole; the paving above was one solid down into the earth. Now 12 cm thick on earth |
 | parapets of the north terrace, court glass, closed ends of the fire stairs | sheets disagree: tables and 16 above |
 
+## Fourth round: two last reviewers, all sheets laid over the clay
+They found no mistake in the building, only finish work.
+
+| found | now |
+|---|---|
+| second basement: six showers closed all round | low edge 10 cm, open above |
+| ground floor, middle stairs: outer railing 4 m too long | ends at step 10, where the plan ends it |
+| first basement: joint of 5 cm open to the earth in both outer walls | closed as on the storey below |
+| floor of the north-east escape house sticks out through its north wall | cut |
+| coping of the garden walls 13 cm too short at all ends | as long as the wall |
+| kerb in front of the south entrance | lowered |
+| earth hangs 12 cm lower under the paving; stray edge at +16.30 over the court glass | both flush |
+| joint +16.30 at the towers broken from far | the groove is whole, 3 x 4 cm like the others: only the picture |
+
 ## Checks
 "Not explained" = drawn, not in the clay within 3 cm, and without a written reason. "Only excused" = wall and concrete lines that are not in the clay either, but have a reason in `checks.py`.
 
@@ -123,16 +138,16 @@ They saw only the sheets and the clay. Every point is fixed or has a reason.
 | first basement, ground floor with the plot, mezzanine, technical floor | 0.0 m | 0 m |
 | first, second, third floor, roof storey | 0.0 m | 0 m |
 | roof | 0.0 m | see below |
-| section A-A | 0.0 m | 46.5 m: stair -4.00 to 0.00 (19.9), slab over the court (8.2), store wall (7.2), parapets (5.6), glass wall in the ground floor (5.2), slab ends (0.3) |
-| section B-B | 0.0 m | 45.7 m: toilets (15.2), level roof beside the towers (9.4), lintels drawn inside walls (4.5), wall in the car park (4.3), landing after 8 risers (3.2), nine smaller ones |
-| south facade | 0.0 m | 169 m: windows of the lift halls and their band 20 cm wider than on all plans (78), edges of the stair projections 15 to 20 cm beside the plans (26), ground line (22), edge of an older vault (17), smaller ones |
+| section A-A | 0.0 m | 46.8 m: stair -4.00 to 0.00 (19.9), slab over the court (8.2), store wall (7.2), parapets (5.6), glass wall in the ground floor (5.2), slab ends (0.3), roof top against the lawn (0.3) |
+| section B-B | 0.0 m | 57.9 m: toilets (15.2), outer faces of basement and lift pit against the earth, in place but without an edge in the cut (12.1), level roof beside the towers (9.9), lintels drawn inside walls (4.5), wall in the car park (4.4), landing after 8 risers (3.2), smaller ones |
+| south facade | 0.0 m | 177 m: windows of the lift halls and their band 20 cm wider than on all plans (78), edges of the stair projections 15 to 20 cm beside the plans (26), ground line (22), edge of an older vault (17), lower edge of the roof slab over the court glass (8), smaller ones |
 | north facade | 0.0 m | 187 m: frames of the north glass drawn wider than the space between the columns (140), ground line (32), smaller ones |
 | east facade | 0.3 m | 179 m: windows of the mezzanine copied from the west side (70), WC windows (41), corner glass behind the escape house (22), top of the gable walls 2.5 cm lower than in section A-A (20), smaller ones |
 | west facade | 0.3 m | 117 m: WC windows (41), corner glass (27), gable walls (20), smaller ones |
 
 The facades have no layer for walls; there every outline, edge and window line is counted. On the roof plan it is 251 m, nearly all seams of the covering and the court walls 15 cm beside the roof storey plan.
 
-More checks: every one of the 164 door leaves drawn on the plans has a door in the clay (ten more quarter circles are kerb corners and the walking line of the winding steps); no open slot over a door; no part inside another; no skin without thickness; no glass against earth.
+More checks: every one of the 166 door leaves drawn on the plans has a door in the clay; no open slot over a door; no part inside another; no skin without thickness; no glass against earth.
 176 of 182 written levels fit within 4 cm. The other six: the south-west light well (-2.70 on purpose), +19.65 (older vault), and four marks copied to a wrong place (-1.50 on both middle stairs, -1.43 and +-0.00 in
 front of the entrance). The second number "+-0,00" beside every mark was not counted: it is a field nobody filled in.
 A walk through the clay from the street reaches everything except: rooms under the vaults ("unused"), water tank, closed space under a stair, lift pits, shafts, the steel floor in the towers, roofs, and the court terrace
@@ -147,4 +162,4 @@ A walk through the clay from the street reaches everything except: rooms under t
 - Section B-B fits only after its towers, lift shafts and east side are moved by 27 to 57 cm to where the plans have them. The section is a weak witness for places; its levels fit.
 - The other way round (edges of the clay that a sheet does not draw) is listed but not cleared: 700 and 750 m in the sections, 290 m on the south facade, 510 m on the roof plan, mostly things behind the cut that the
   architect left out. I looked at them in the pictures, not one by one.
-- After this third round nobody else has looked at the clay.
+- After the small fixes of the fourth round nobody else has looked at the clay.

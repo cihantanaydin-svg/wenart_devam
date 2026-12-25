@@ -46,7 +46,7 @@ def build(w, bl, X):
     s = bl["ground"]; q = lambda h: s.pts(h); add = lambda n, m, kind="ground", why="", st="land": w.add(n, m, storey=st, kind=kind, inferred=why); tin = lay
     def layer(n, m, dig, why=""):
         """paving 12 cm thick, earth under it"""
-        low = m.translate((0, 0, -PAVE)); add(n, m - low - dig, "paving", why); add("earth under the " + n, low - dig, "ground")
+        low = m.translate((0, 0, -PAVE)) ^ S.prism(box(-99, -99, 199, 199), DEEP, 50); add(n, m - low - dig, "paving", why); add("earth under the " + n, low - dig, "ground")
     out = survey(bl); X.out = out
     plot = Polygon(q("3BE60")[:-1]) if False else Polygon([(0, 0), (0, 65.077), (50.888, 62.056), (49.648, 1.182)])
     ls = [LineString(s.curve(e)) for e in s.ents(layer="vaziyet-01_sgh", color=33, kind=["line", "poly", "arc"]) if e.handle not in ("3CC69", "3CC75", "3CC79", "3CC7A", "3CC78", "3CBFC")]
@@ -67,7 +67,7 @@ def build(w, bl, X):
     add("earth under kerbs, walls and steps", tin(under, lambda x, y: Z(x, y) - .35) - dig - S.prism(walls.buffer(.006, join_style=2), -3.0, 5), "ground"); line = LineString(q("3CBFC")); c = np.array(line.coords); u = (c[-1] - c[0]) / np.linalg.norm(c[-1] - c[0]) * .20; cutter = LineString([c[0] - u, *c[1:-1], c[-1] + u]); far = unary_union([f for g in S.polys(pave) for f in split(g, cutter).geoms if f.representative_point().y > c[:, 1].min() and f.centroid.y > 57.5 and 10 < f.centroid.x < 40]).buffer(1e-4); add("beds", tin(beds, lambda x, y: Z(x, y) + LAWN) - dig, "ground"); layer("paths, drive and forecourt", tin(pave - far, Z), dig); layer("forecourt at the road", tin(pave & far, Z), dig); add("kerbs", lay(kerb, lambda x, y: Z(x, y) + KERB, -2.4) - dig, "wall", "double lines on the plan; 12 cm high", "garden")
     add("earth under the building", S.prism(prec(S.clean(plot - under - beds - pave)), DEEP, B2 - RAFT) - R - S.prism(twog(box(17.844, 16.954, 20.244, 21.254)), PIT, 0), "ground")
     # ---- garden walls west and east: 1.00 over the ground (south facade, detail sheet), coping 10 cm wider and 11.5 cm high
-    top = lambda x, y: side(y) + 1.0; cap = prec(LineString([(.1, .1), (.1, 64.95)]).buffer(.15, cap_style=2) | LineString([(49.55, 1.30), (50.784, 61.95)]).buffer(.15, cap_style=2))
+    top = lambda x, y: side(y) + 1.0; cap = prec(walls.buffer(.05, join_style=2) & Polygon([(-1, -.0238), (51, 1.2142), (51, 62.0494), (-1, 65.1364)]))          # 5 cm wider on both sides, as long as the wall
     m = S.tin(walls, lambda x, y: top(x, y) - .11, -3.0, step=1.6) + (S.tin(cap, top, -3, step=1.6) - S.tin(cap.buffer(.02), lambda x, y: top(x, y) - .115, -4, step=1.6)); add("garden walls", m - dig, "wall", "", "garden")
     # ---- entrance: six steps of 15 cm, ramp beside them, low walls of the ramp
     tr = [box(20.244, 15.454 + .30 * k, 28.644, 15.754 + .30 * k) for k in range(5)]; add("entrance steps", S.steps(tr, -.90, .15, base=-1.30), "stair", "", "garden")
@@ -90,7 +90,7 @@ def build(w, bl, X):
         o, u = np.array(e.coords[0]), np.array(e.coords[1]); u = (u - o) / np.linalg.norm(u - o)
         for g in getattr(e.buffer(.02) & pave, "geoms", [e.buffer(.02) & pave]):
             t = (np.array(g.exterior.coords) - o) @ u; a, b = t.min(), t.max()
-            if b - a < 2 or k and (o + u * a)[0] < 40: continue          # openings between the kerbs; the entrance court in the south is for walking
+            if b - a < 2: continue          # openings between the kerbs; in the south the court in front of the entrance too: the only way to the ramp without a step
             v = np.array([-u[1], u[0]]) * (1 if k == 0 else -1); low_.append((k, Polygon([o + u * (a + .3) - v * .05, o + u * (b - .3) - v * .05, o + u * (b - .3) + v * 9, o + u * (a + .3) + v * 9]) & pv))
     drop = lambda k: lambda x, y: near(x, y) - (near(x, y) - (out(x, y) - .08)) * min(1.0, edge[k].distance(Point(x, y)) / 2.9); cross = unary_union([g for _, g in low_])
     none = S.prism(box(0, 0, 1, 1), -50, -49); layer("pavements", S.tin(prec((pn | ps) - cross), near, DEEP, step=1.6), none, "3 m wide as drawn; level with the plot at the border"); layer("pavement where cars cross", S.union([S.tin(prec(g), drop(k), DEEP, step=.8) for k, g in low_]), none, "lowered to 2 cm over the road; not drawn"); add("roads", S.tin(prec(north | south), lambda x, y: out(x, y) - .10, DEEP, step=3.0), "ground", "survey level; kerb 10 cm"); add("neighbour plots", S.tin(prec(nb), lvl, DEEP, step=2.4), "ground", "existing ground of the survey; nothing is drawn there")
@@ -102,8 +102,8 @@ def build(w, bl, X):
 
 def houses(w, bl, X, faces, ho):
     """the two small houses over the escape stairs: walls and doors from the plan; no sheet shows their height"""
-    s = bl["ground"]; H = 2.60; D = [(g, q) for g, q in X.doors("ground") if ho.buffer(.1).intersects(g)]; why = "outline and door 100/220 are drawn; the height (2.60 clear) is mine"; m = P.openings(unary_union(faces), 0, H, [(g, 0, 2.20) for g, _ in D]); base = S.prism(ho, -.60, 0) - S.prism(unary_union([g.buffer(.03) for g in X.esc.values()]), -1, 1)
+    s = bl["ground"]; H = 2.60; D = [(g, q) for g, q in X.doors("ground") if ho.buffer(.1).intersects(g)]; why = "outline and door 100/220 are drawn; the height (2.60 clear) is mine"; m = P.openings(unary_union(faces), 0, H, [(g, 0, 2.20) for g, _ in D]); core = ho.buffer(-.05, join_style=2); base = S.prism(ho, -.60, 0) - S.prism(unary_union([g.buffer(.03) for g in X.esc.values()]) & core, -1, 1)          # the shaft of the east stair reaches 6 cm further than the house: its base stays closed outside
     w.add("walls of the escape houses", m + base, "building", "2 ground floor", "wall", why); roof = unary_union([p.buffer(.15, join_style=2) for p in S.polys(ho)]); w.add("roofs of the escape houses", S.prism(roof, H, H + .20), "building", "2 ground floor", "roof", why); w.add("doors of the escape houses", P.doors(D, 0, 2.20, fields=((.10, .95), (1.08, 2.02))), "building", "2 ground floor", "door")
     for k, e in X.esc.items():
-        y0 = 53.106 if k else 50.726; w.add("floor of the escape house " + ("west" if k else "east"), S.prism(e & box(0, y0, 60, 60), -.15, 0), "building", "2 ground floor", "slab"); x0, x1 = e.bounds[0], e.bounds[2]
+        y0 = 53.106 if k else 50.726; w.add("floor of the escape house " + ("west" if k else "east"), S.prism(e & core & box(0, y0, 60, 60), -.15, 0), "building", "2 ground floor", "slab"); x0, x1 = e.bounds[0], e.bounds[2]
         w.add("floor in the escape stair " + ("west" if k else "east"), S.prism(e.buffer(-.012, join_style=2) & box(0, y0, 60, 60) & X.out2.buffer(-.1, join_style=2), -4.15, -4.0), "building", "1 first basement", "slab"); w.add("guard in the escape house " + ("west" if k else "east"), S.guard([(x0 + .02, y0 + .05), (x0 + 1.33, y0 + .05)], 0, h=.90, every=.7), "building", "2 ground floor", "guard")

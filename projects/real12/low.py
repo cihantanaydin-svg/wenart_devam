@@ -30,7 +30,7 @@ def outline(faces):
 
 
 def build(w, bl, X):
-    b2 = X.W["b2"]; b1 = X.W["b1"] + [f for f in b2 if f.centroid.y < 6.8]          # the south wall of the first basement is interrupted by its texts: same wall as below
+    b2 = X.W["b2"]; b1 = X.W["b1"] + [f for f in b2 if f.centroid.y < 6.8 or 16.85 < f.centroid.y < 17.0 and f.area < .02]          # the south wall of the first basement is interrupted by its texts, and the joint of 5 cm in the outer walls is open on its sheet: same walls as below
     add = lambda n, m, z, k, why="": w.add(n, m, "building", ST[z], k, why)
     tank = lambda f: 2 * f.area / f.length < .36; X.out2 = outline(b2); wells = [q for q in wells_of(bl["b1"], bl["ground"])]; X.wells = wells; well = unary_union([o for o, _ in wells])
     X.out1 = X.out2; X.esc = {True: box(1.75, 49.14, 4.15, 54.63), False: box(46.444, 46.754, 48.844, 52.36)}; esc = unary_union(list(X.esc.values())) & X.out2; shaft = twog(SHAFT); pits = twog(box(17.844, 16.954, 20.244, 21.254))

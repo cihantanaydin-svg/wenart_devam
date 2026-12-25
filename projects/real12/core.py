@@ -78,7 +78,7 @@ def escape(w, X):
 def guards(w, X):
     """level railings: the double lines of the plans round the openings and beside the stairs"""
     G = lambda z, *paths: w.add("railings at the openings", both(S.union([S.guard(p, z, h=.90, every=1.2) for p in paths])), "building", ST[z], "guard", "double lines on the plans; height as the stairs")
-    G(B1, [(18.419, 31.849), (18.069, 31.849), (18.069, 33.004)], [(18.069, 34.204), (18.069, 38.404)], [(20.069, 31.849), (20.27, 31.849)]); G(G0, [(20.769, 32.879), (21.019, 32.879), (21.019, 39.77)], [(20.319, 35.83), (20.319, 39.772), (20.069, 39.772)], [(18.069, 34.204), (18.069, 38.404)])
+    G(B1, [(18.419, 31.849), (18.069, 31.849), (18.069, 33.004)], [(18.069, 34.204), (18.069, 38.404)], [(20.069, 31.849), (20.27, 31.849)]); G(G0, [(20.769, 32.879), (21.019, 32.879), (21.019, 36.175)], [(20.319, 35.83), (20.319, 39.772), (20.069, 39.772)], [(18.069, 34.204), (18.069, 38.404)])
     G(TEC, [(18.419, 31.769), (18.069, 31.769), (18.069, 33.004)], [(18.069, 34.204), (18.069, GATE4[0]), (18.394, GATE4[0])], [(18.069, GATE4[1]), (18.069, 38.404)])
     w.add("gate to the technical floor, open", both(S.guard([(18.044, GATE4[1] - .025), (18.044 - (GATE4[1] - GATE4[0]) + .05, GATE4[1] - .025)], TEC + .03, h=.87, every=.9, mids=5)), "building", ST[TEC], "guard", "no sheet draws a way onto the steel floor +5.50; here the step +5.48 of the middle stairs lies level with it")
     G(MEZ, [(20.769, 31.769), (21.019, 31.769), (21.019, 39.772), (20.769, 39.772)], [(18.419, 31.769), (18.069, 31.769), (18.069, 33.004)], [(18.069, 34.204), (18.069, 38.404)])
@@ -93,7 +93,7 @@ def cabins(w, X):
     """partitions of the toilets and showers (3 cm boards on the plans), and the two pipes of the shelter"""
     for k, F, levels in (("b2", B2, (B2,)), ("mezz", MEZ, (MEZ,)), ("f1", FL[0], FL)):
         s = X.bl[k]; f = unary_union([l.buffer(.0105, cap_style=2) for l in s.lines(s.ents(layer="ahsap-mal_sgh", kind=["line", "poly"]))]).buffer(-.0095, join_style=2); f = [q for q in S.polys(f.buffer(-.004).buffer(.004, join_style=2)) if q.area > .001]          # two lines 2 cm apart are a board
-        F_ = unary_union(f); L = []; stop = unary_union([F_, *[q.buffer(.045, join_style=2) for q in X.W[k]]])
+        F_ = unary_union(f); L = []; low = unary_union([box(*np.vstack([s.pts(a), s.pts(b)]).min(0), *np.vstack([s.pts(a), s.pts(b)]).max(0)) for a, b in (("48FE1", "4936F"), ("49377", "49378"))]) if k == "b2" else Polygon(); F_ = F_ - low.buffer(.002, join_style=2); stop = unary_union([F_, *[q.buffer(.045, join_style=2) for q in X.W[k]]])
         for e in s.ents(kind="arc", layer="ahsap-mal_sgh|dograma_sgh"):          # a door 70/210 of a cabin: its leaf closed between the two short boards of the front
             q = s.pts(e); a, b = q[0], q[-1]
             if not .55 < abs(a[0] - b[0]) < .75 or not .55 < abs(a[1] - b[1]) < .75 or F_.distance(LineString([a, b])) > .8: continue
@@ -102,6 +102,6 @@ def cabins(w, X):
                 h = np.array(h); u = (c - h) / np.linalg.norm(c - h); o = LineString([c + u * .01, c + u * .06]).buffer(.03, cap_style=2)
                 if (stop & o).area > 2e-4: L.append(LineString([h + u * .005, c - u * .005]).buffer(.0125, cap_style=2)); break
         print(f"  cabins {k}: {len(f)} boards, {len(L)} doors") if len(L) else None
-        for z in levels: w.add("toilet partitions", S.prism(F_, z + .10, z + 2.05), "building", ST[z], "door", "boards drawn on the plan; height is mine"); w.add("doors of the cabins", S.prism(unary_union(L), z + .10, z + 2.10), "building", ST[z], "door")
+        for z in levels: w.add("toilet partitions", S.prism(F_, z + .10, z + 2.05), "building", ST[z], "door", "boards drawn on the plan; height is mine"); w.add("low edges of the showers", S.prism(low, z, z + .10), "building", ST[z], "wall", "a double line of 2 cm along the front of the six showers, no door: a low edge, open above") if not low.is_empty else None; w.add("doors of the cabins", S.prism(unary_union(L), z + .10, z + 2.10), "building", ST[z], "door")
     y = sorted({round(float(X.bl["b2"].pts(e)[0][1]), 3) for e in X.bl["b2"].ents(layer="MERDIVEN")}); m = [S.cylinder((0, 0), (b - a) / 2, 0, 9.40 - 2.80, 24).rotate((0, 90, 0)).translate((2.994, (a + b) / 2, B1 - SLAB - .20)) for a, b in zip(y[::2], y[1::2])]
     w.add("ventilation pipes of the shelter", S.union(m), "building", ST[B2], "frame", "two pipes of 30 cm on the plan; under the ceiling")
