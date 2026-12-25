@@ -38,7 +38,7 @@ WIN0 = ns(8.77, [1.56, 18.845], 1.3, -1) + ns(.025, [7.645, 11.495], 1.3, -1) + 
 WIN0_E = ew(20.275, [15.393, 10.095], 1.3, 1) + ew(13.945, [4.60], 1.3, 1) + ew(13.945, [2.20], 1.175, 1)
 SMALL0 = ew(13.945, [7.295], .5, 1)
 AIRWIN = [((8.65, 13.092), (9.10, 13.092)), ((8.65, 13.692), (9.10, 13.692)), ((11.21, 13.092), (11.65, 13.092)), ((11.21, 13.692), (11.65, 13.692))]
-NICHE = [box(1.56, 8.44, 2.86, 8.645), box(7.645, -1.81, 8.945, -1.6), box(11.495, -1.81, 12.795, -1.6), box(-1.81, 15.143, -1.6, 16.443), box(21.9, 15.143, 22.11, 16.443)] + [box(4.51, a, 4.72, b) for a, b in ((7.295, 7.795), (5.295, 6.595), (1.748, 3.048))] + [box(x, 19.495, x + 1.3, 19.705) for x in (2.225, 5.05, 7.875, 11.125, 13.95, 16.775)] + [box(15.57, 2.075, 15.78, 3.375), box(15.57, 4.503, 15.78, 5.945)]
+NICHE = [box(1.56, 8.44, 2.86, 8.645), box(7.645, -1.81, 8.945, -1.6), box(11.495, -1.81, 12.795, -1.6), box(-1.81, 15.143, -1.6, 16.443), box(21.9, 15.143, 22.11, 16.443)] + [box(4.51, a, 4.72, b) for a, b in ((7.295, 7.795), (5.295, 6.595), (1.748, 3.048))] + [box(x, 19.495, x + 1.3, 19.705) for x in (2.225, 5.05, 7.875, 11.125, 13.95, 16.775)] + [box(15.57, 2.075, 15.78, 3.375), box(15.57, 4.503, 15.78, 5.803)]
 FLUES = [box(-1.35, 17.495, -.85, 17.745), box(21.15, 17.495, 21.65, 17.745), box(5.90, 8.895, 6.205, 9.145), box(14.095, 8.895, 14.40, 9.145), box(9.37, 4.745, 9.87, 4.995), box(9.97, -1.35, 10.22, -.85)]
 FLUES0 = [box(.15, 17.495, .40, 17.745), box(19.90, 17.495, 20.15, 17.745), box(5.90, 8.895, 6.205, 9.145), box(14.095, 8.895, 14.40, 9.145), box(9.52, 4.745, 10.02, 4.995), box(10.12, .145, 10.37, .395)]
 PIPES0 = [(.10, 18.09), (20.06, 18.13), (-.23, 8.79), (20.49, 8.82), (6.37, -.22), (14.53, .14)]                           # the same pipes on the ground floor plan
@@ -159,7 +159,7 @@ def storey(sh, w, F, first=False, attic=False, group="block", name="floor1", gap
     entry = [g for g in inn if g.distance(Point(6.95, 11.75)) < .1 or g.distance(Point(13.35, 11.75)) < .1 or g.distance(Point(6.95, 8.75)) < .1]; inn = [g for g in inn if g not in entry]
     if attic: inn = [g for g in inn if g.distance(Point(4.65, 13.79)) > .1] + [box(3.30, 13.742, 4.20, 13.842)]           # living room door: section A-A draws it free beside the stair, the plan behind its upper steps
     lift = box(9.305, 11.645, 11.005, 11.845); holes = ho + [(g, F, F + 2.40) for g in out + entry] + [(g, F, F + 2.10) for g in inn] + [(lift, F, F + 2.20), (LIGHT, F + .90, F + 2.40)]
-    W = join(X.W, box(1.1, 18.845, 1.35, 19.495), box(1.1, 19.245, 2.225, 19.495), box(6.22, -.1, 6.97, .145), box(6.72, -1.6, 6.97, .145), box(20.15, 8.645, 20.4, 9.195), box(13.85, 8.645, 13.95, 8.845), box(11.17, 4.35, 11.27, 6.195), box(11.17, 4.40, 13.60, 4.50), box(6.72, -1.6, 7.645, -1.35), box(9.105, 11.645, 11.205, 13.742) - box(9.305, 11.80, 11.005, 13.542)); W = W - unary_union([a.buffer(-1e-3) for a in AIR])
+    W = join(X.W, box(1.1, 18.845, 1.35, 19.495), box(1.1, 19.245, 2.225, 19.495), box(6.22, -.1, 6.97, .145), box(6.72, -1.6, 6.97, .145), box(20.15, 8.645, 20.4, 9.195), box(13.85, 8.645, 13.95, 8.845), box(15.50, 5.803, 15.772, 5.95), box(11.17, 4.35, 11.27, 6.195), box(11.17, 4.40, 13.60, 4.50), box(6.72, -1.6, 7.645, -1.35), box(9.105, 11.645, 11.205, 13.742) - box(9.305, 11.80, 11.005, 13.542)); W = W - unary_union([a.buffer(-1e-3) for a in AIR])
     if attic: W = join(W, box(4.15, 13.742, 5.25, 13.842), box(6.15, 12.795, 6.25, 13.80)) - box(6.15, 11.845, 6.4, 12.795)             # beside the inner stair the wall is 5 cm thicker (line at x = 6.15)
     [print(f"  ? {st}: door without wall at both ends", np.round(g.bounds, 2).tolist(), e) for g, e in loose(W, out + inn + entry)]
     add("walls and columns", P.openings(W, F, F + H - SLAB, holes) + S.prism(box(6.15, 11.845, 6.4, 12.795), F + 2.40, F + H - SLAB) if attic else P.openings(W, F, F + H - SLAB, holes), "wall")
@@ -258,10 +258,11 @@ def chimney(g, z0, z1, cap=.05):
     return S.prism(g, z0, z1 - cap) + S.prism(g.buffer(cap, join_style=2), z1 - cap, z1)
 
 
-def ladder(y0, y1, x, F, axis="x"):
-    """iron ladder to the hatch: two stiles, a rung every 30 cm"""
-    pt = (lambda a, b: (a, b)) if axis == "x" else (lambda a, b: (b, a)); out = [S.bar((*pt(x, y), F), (*pt(x, y), TOP - .02), .04, .03) for y in (y0 + .02, y1 - .02)]
-    return S.union(out + [S.bar((*pt(x, y0 + .02), z), (*pt(x, y1 - .02), z), .025) for z in np.arange(F + .30, TOP - .1, .30)])
+def ladder(y0, y1, x, wall, F, axis="x"):
+    """iron ladder to the hatch as both roof plans draw it: 3 cm bars, 50 cm wide, held 25 cm off the wall by brackets; a rung every 30 cm. x: its front line, wall: face of the wall behind it"""
+    pt = (lambda a, b, *z: (a, b, *z)) if axis == "x" else (lambda a, b, *z: (b, a, *z)); ys = (y0 + .015, y1 - .015); t = .03; x += t / 2
+    post = lambda y: S.prism(Point(pt(x, y)).buffer(t / 2, cap_style=3), F, TOP - .02)
+    return S.union([post(y) for y in ys] + [S.bar(pt(x, ys[0], z), pt(x, ys[1], z), .025) for z in np.arange(F + .30, TOP - .1, .30)] + [S.bar(pt(x, y, z), pt(wall, y, z), t) for y in ys for z in (F + .45, F + 1.35)])
 
 
 def panels(x0, y0, zf, lift=.06):
@@ -279,9 +280,8 @@ def machine(add, steps, air3=None):
 def attic(sh, w, group="block"):
     """+21.50 of block A: upper room of the flat with the inner stair, a flat of 46 m2, stair hall and lift machine, two small terraces, all under the gable roof; common terrace on the south wing"""
     F = ROOF; st = ST[F]; add = lambda n, m, kind, why="": w.add(n, m, group, st, kind, why); fire = box(12.49, 5.945, 18.8, 8.645); inner = box(4.2, 11.342, 5.25, 13.742) | box(4.2, 11.845, 6.15, 13.742)
-    void = unary_union([STAIR, FIRE, LIFT, *AIR, inner]); halls = unary_union(HALLS); par, groove, cap = parapet(sh, "A", fire.buffer(.05, join_style=2) - box(0, 8.645, 30, 9))
-    add("floor slab", S.prism(prec(OUT_ - halls - void), F - SLAB, F) + S.prism(prec(halls - void), F - HALL, F) - groove, "slab"); add("parapet", par - groove, "wall")
-    # ---- walls: lines of the attic plan; outer walls 25 cm, stair hall 20, inner walls 10
+    void = unary_union([STAIR, FIRE, LIFT, *AIR, inner]); halls = unary_union(HALLS); par, groove, cap = parapet(sh, "A", fire)
+    add("floor slab", S.prism(prec(OUT_ - halls - void), F - SLAB, F) + S.prism(prec(halls - void), F - HALL, F) - groove, "slab");     # ---- walls: lines of the attic plan; outer walls 25 cm, stair hall 20, inner walls 10
     hall = [box(6.2, 8.645, 6.4, 11.845), box(6.15, 8.645, 6.4, 9.145), box(6.15, 11.345, 6.4, 11.845), box(6.4, 11.645, 13.9, 11.845), box(6.4, 8.645, 13.9, 8.845), box(13.9, 8.645, 14.1, 11.645), box(13.9, 11.345, 14.15, 11.845), box(13.9, 8.645, 14.4, 8.895), box(6.15, 12.795, 6.4, 15.242), box(6.2, 13.342, 6.475, 13.842), box(6.15, 14.992, 12.855, 15.242), box(12.605, 11.845, 12.855, 15.242)]
     outer = [box(2.3, 8.645, 6.2, 8.895), box(2.3, 8.645, 2.55, 11.645), box(2.3, 11.395, 4.2, 11.645), box(3.95, 11.395, 4.2, 13.992), box(3.95, 13.742, 6.2, 13.992), box(12.605, 15.2, 12.855, 19.595), box(14.1, 8.645, 18.8, 8.895), box(17.75, 8.645, 18.0, 19.595), box(12.8, 17.845, 17.8, 18.095)]
     thin = [box(15.05, 11.545, 15.15, 17.9), box(15.1, 13.045, 17.8, 13.145), box(14.1, 11.545, 17.8, 11.645), box(12.8, 15.142, 15.1, 15.242)]; gable = [box(18.7, 8.645, 21.97, 8.895), box(-1.67, 10.145, 2.35, 10.345)]
@@ -296,14 +296,14 @@ def attic(sh, w, group="block"):
     add("north gable", under(R0 & (box(-9, 19.395, 12.605, 19.595) | box(18.0, 19.395, 30, 19.595)), F), "wall", "the facades show a closed gable behind the parapet, no thickness"); add("low walls under the eaves", under(eaves - unary_union(low_flues()), F), "wall", "system detail: the eaves rest on a low wall behind the gutter")
     terrace_door(add, F); add("doors", leafs(inn, F, 2.10), "door"); hb = machine(add, 8.495)
     # ---- the stair hall has its own slab +24.00 under the gable roof
-    slab = Polygon([(5.95, 8.445), (14.3, 8.445), (14.3, 11.845), (13.305, 11.845), (13.305, 15.292), (5.95, 15.292)]); hatch = box(13.5, 9.49, 13.9, 10.089); sky = box(8.98, 10.625, 10.735, 11.405); SHO, SHI = box(13.645, 8.745, 13.95, 9.428), box(13.745, 8.845, 13.90, 9.328)
+    slab = Polygon([(5.95, 8.445), (14.3, 8.445), (14.3, 11.845), (13.305, 11.845), (13.305, 15.292), (5.95, 15.292)]); hatch = box(13.5, 9.427, 13.9, 10.224); sky = box(8.98, 10.625, 10.735, 11.405); SHO, SHI = box(13.645, 8.745, 13.95, 9.428), box(13.745, 8.845, 13.90, 9.328)
     db = KB; fl = [box(6.55, 15.242, 7.0, 15.592), box(13.4, 15.242, 13.65, 15.492)]
-    add("slab over the stair hall", S.prism(prec(slab - hatch - sky - SHO - unary_union(hb) - W.buffer(.004, join_style=2)), 23.90, TOP), "roof"); add("skylight", S.prism(sky, 23.94, 23.97), "glass"); add("ladder to the hatch", ladder(9.57, 10.07, 13.70, F), "guard")
+    add("slab over the stair hall", S.prism(prec(slab - hatch - sky - SHO - unary_union(hb) - W.buffer(.004, join_style=2)), 23.90, TOP), "roof"); add("skylight", S.prism(sky, 23.94, 23.97), "glass"); add("ladder to the hatch", ladder(9.574, 10.074, 13.65, 13.90, F), "guard")
     # ---- what the roof plan draws on the slab and the sections close under the tiles goes on through the slope: roof window, hatch, smoke flue
-    lie = lambda g, a, b: S.M.hull_points(np.array([(x, y, zr(x) + d) for x, y in list(g.exterior.coords)[:4] for d in (a, b)])); edge = lambda g, t=.07: lie(g.buffer(t, join_style=2), -THICK, .08) - lie(g, -1, 1); light_, lid = box(8.28, 10.625, 10.035, 11.405), box(13.32, 9.50, 13.88, 10.08)
+    lie = lambda g, a, b: S.M.hull_points(np.array([(x, y, zr(x) + d) for x, y in list(g.exterior.coords)[:4] for d in (a, b)])); edge = lambda g, t=.07: lie(g.buffer(t, join_style=2), -THICK, .08) - lie(g, -1, 1); light_, lid = box(8.28, 10.625, 10.035, 11.405), box(13.5, 9.62, 13.9, 10.42)
     add("roof window", edge(light_), "frame", "same size as the skylight in the slab, in the western slope beside the ridge; no sheet draws it"); add("pane of the roof window", lie(light_, .03, .05), "glass", "as the roof window")
-    add("hatch in the roof", edge(lid) + lie(lid.buffer(.10, join_style=2), .08, .12), "door", "over the ladder and the hatch in the slab; no sheet draws it")
-    top = round(zr(13.645) + .48, 2); add("smoke flue", S.prism(SHO, F, top - .05) - S.prism(SHI, F + .1, top - .05) + S.prism(SHO.buffer(.05, join_style=2), top - .05, top) - body, "wall", "D.B: partition of the attic plan, closed on the fourth side and carried through the tiles with a cap; no sheet draws its upper end")
+    add("hatch in the roof", edge(lid) + lie(lid.buffer(.08, join_style=2), .08, .12), "door", "40 x 80 like the hatch in the slab under it, but 20 cm further north: there its lid clears the cap of the smoke flue; no sheet draws it")
+    top = round(zr(13.645) + .48, 2); add("smoke flue", S.prism(SHO & box(0, 8.845, 30, 30), F, top - .05) - S.prism(box(12.7, 8.6, 13.76, 8.857), F, F + 2.11) + S.prism(SHO, zr(13.95) - THICK, top - .05) - S.prism(SHI, F + .1, top - .05) + S.prism(SHO.buffer(.05, join_style=2), top - .05, top) - body, "wall", "D.B: partition of the attic plan, closed on the fourth side and carried through the tiles with a cap; no sheet draws its upper end")
     # ---- gable roof with the holes of the two terraces, chimneys through it
     R = R0 - box(-9, -9, 1.97, 10.145) - box(12.855, 18.095, 17.75, 19.7); ch = unary_union([*hb, *db, *fl, SHO, light_.buffer(.07, join_style=2), lid.buffer(.07, join_style=2), box(-1.45, 17.395, -.75, 17.845), box(21.05, 17.395, 21.75, 17.845)])
     add("gable roof", S.roof_shell([(prec((R - ch) & box(-9, -9, 10.15, 99)), PW), (prec((R - ch) & box(10.15, -9, 99, 99)), PE)], THICK), "roof")
@@ -312,7 +312,7 @@ def attic(sh, w, group="block"):
     # ---- head of the fire stair: open to the sky. The attic plan draws its 20 cm walls; the bedroom window beside it looks over them (south facade), nothing stands above +22.40 on any facade
     g = join(box(12.49, 7.045, 12.69, 8.645), box(12.49, 7.045, 14.45, 7.245), box(14.25, 6.3, 14.45, 7.245), box(14.07, 5.945, 14.42, 6.345), box(14.4, 5.945, 18.8, 6.145), box(18.6, 5.945, 18.8, 8.645))
     g = join(g, (OUT_ - TOPF.buffer(-.05, join_style=2)) & box(15.7, 5.8, 18.9, 8.645)); add("cap of the parapet", (cap + S.prism(prec(cap_of(g) - box(0, 8.645, 30, 9)), F + EDGE - CAP, F + EDGE)) - S.prism(prec(R0), F, 26), "slab", CAPS)
-    add("walls of the fire stair", S.prism(prec(g), F, F + EDGE - CAP), "wall", "height as the parapet: all four facades end at +22.40 here, the attic plan writes +24.50 at the landing")
+    tower = S.prism(prec(g), F, F + EDGE - CAP); add("parapet", par - groove - tower, "wall"); add("walls of the fire stair", tower, "wall", "height as the parapet: all four facades end at +22.40 here, the attic plan writes +24.50 at the landing")
     add("guard of the landing", landing_guard(F) + end_guard(F), "wall"); add("guard of the inner stair", S.prism(box(5.25, 11.815, 6.15, 11.845) | box(5.10, 11.342, 5.25, 12.842), F, F + 1.0) + S.prism(box(5.15, 11.342, 5.25, 12.842), F - SLAB, F), "guard"); add("guard of the fire stair", S.balustrade([(15.63, 7.40), (15.63, 8.62)], F, ((.45, .48), (.84, .90)), bar=.02, every=.12, wide=.04, ends=.04), "guard", "open edge over the last flight")
 
 
@@ -356,7 +356,7 @@ def flat_roof(sh, w, group="block"):
     W = join(O - unary_union(I) - box(6.0, 8.6, 6.196, 11.145), box(6.146, 8.645, 6.396, 9.145)); doors = [box(6.446, 11.645, 7.446, 11.845)]; ter = box(6.45, 8.645, 7.45, 8.845)
     add("walls of the stair hall", P.openings(W - hb3, F, 23.90, [(g, F, F + 2.10) for g in doors] + [(ter, F, F + 2.20)]) + S.prism(flue, F, 23.90), "wall"); terrace_door(add, F); add("doors", leafs(doors, F, 2.10), "door"); hb = machine(add, 8.541)
     slab = Polygon([(5.946, 8.445), (14.296, 8.445), (14.296, 11.845), (13.301, 11.845), (13.301, 15.292), (5.946, 15.292)]); hatch = box(12.919, 11.045, 13.716, 11.445); sky = box(9.561, 10.625, 10.731, 11.145); al = unary_union([*hb, hb3])
-    smoke = SMOKE; add("slab over the stair hall", S.prism(prec(slab - sky - hatch - al - SMOKE - unary_union(KB)), 23.90, TOP) + S.prism(sky.buffer(.10, join_style=2) - sky, TOP, TOP + .15), "roof"); add("rim of the smoke flue", S.prism(prec(smoke.buffer(.10, join_style=2) - smoke), TOP, TOP + .15), "roof", "D.B (duman bacasi): triangle on both roof plans; rim as at the skylight"); add("skylight", S.prism(sky, TOP + .10, TOP + .13), "glass"); add("hatch", S.prism(hatch, 23.95, TOP + .05), "door"); add("ladder to the hatch", ladder(13.069, 13.569, 11.42, F, "y"), "guard")
+    smoke = SMOKE; add("slab over the stair hall", S.prism(prec(slab - sky - hatch - al - SMOKE - unary_union(KB)), 23.90, TOP) + S.prism(sky.buffer(.10, join_style=2) - sky, TOP, TOP + .15), "roof"); add("rim of the smoke flue", S.prism(prec(smoke.buffer(.10, join_style=2) - smoke), TOP, TOP + .15), "roof", "D.B (duman bacasi): triangle on both roof plans; rim as at the skylight"); add("skylight", S.prism(sky, TOP + .10, TOP + .13), "glass"); add("hatch", S.prism(hatch, 23.95, TOP + .05), "door"); add("ladder to the hatch", ladder(13.069, 13.569, 11.195, 11.445, F, "y"), "guard")
     inn = unary_union([box(8.641, 13.142, 9.141, 13.642), box(11.151, 13.142, 11.651, 13.642), box(13.896, 11.645, 14.396, 12.145)]); add("air shafts", S.union([chimney(g, F, 24.50) for g in [*hb, hb3]]) - S.prism(inn, F - 1, 24.40), "wall")
     add("chimneys", S.union([chimney(g, F, 24.50) for g in KB] + [chimney(g, F, 22.70) for g in low_flues() + [box(6.546, 15.142, 6.996, 15.842), box(13.296, 15.142, 13.746, 15.842)]]) - S.prism(W, F, 23.90), "wall"); add("guard of the landing", landing_guard(F) + end_guard(F), "wall")
     tilt = lambda y0: (lambda x, y: F + .10 + (y - y0) * .30); add("solar collectors", panels(.025, 11.15, tilt(11.15), .02) + panels(16.571, 12.015, tilt(12.015), .02) + S.union([S.prism(box(x, y + 1.80, x + .05, y + 1.85), F, F + .62) for x0, y in ((.025, 11.15), (16.571, 12.015)) for x in (x0 + .1, x0 + 1.95, x0 + 3.85)]), "garden", "outline on the roof plan; tilt 17 degrees is mine: they stay behind the parapet, the facades do not show them")
@@ -372,6 +372,8 @@ def both(sh):
     WHY = "no sheet draws it: the landing passes behind the opening of the facade, which goes on to 90 cm over the landing"
     for F in FLOORS[1:6]: C.add("railing at the opening of the fire stair", light_guard(F), "block", ST[F], "guard", WHY)
     C.add("downpipes", S.union([S.cylinder(c, .05, FLOORS[1] - SLAB - .02, ROOF - SLAB, 16) for c in PIPES] + [S.cylinder(c, .05, 0.02, FLOORS[1] - SLAB - .22, 16) for c in PIPES0] + [S.bar((*a, FLOORS[1] - SLAB - .24), (*b, FLOORS[1] - SLAB), .08) for a, b in zip(PIPES0, PIPES)]), "block", ST[FLOORS[0]], "pipe", "the facades draw them on the ground floor, all plans mark them: on the ground floor 5 to 36 cm beside the upper ones, with a bend below the first floor")
+    wc, wall_, z = (5.11, 7.80), (6.11, 4.58), FLOORS[1] - SLAB - .09; C.add("drain of the WC over the ramp", S.cylinder(wall_, .05, FLOORS[0] - .02, z, 16) + S.bar((*wc, z), (wall_[0], wc[1], z), .09) + S.bar((wall_[0], wc[1] + .045, z), (*wall_, z), .09) + S.cylinder(wc, .045, z, FLOORS[1] - SLAB, 16), "block", ST[FLOORS[0]], "pipe",
+          "the ground floor plan has as many drain signs as the floors above: the one of the WC, which hangs over the ramp, stands here at the wall of the terrace; its way under the ceiling is mine")
     A, B = World(), World(); A.parts, B.parts = list(C.parts), list(C.parts); F = FLOORS[6]
     for w, up_ in ((A, True), (B, False)):
         storey(sh, w, F, attic=up_, name="floor6" if up_ else "floor1"); m, r, _ = main_stair(F); w.add("main stair", m, "block", ST[F], "stair"); w.add("railing of the main stair", r, "block", ST[F], "guard")

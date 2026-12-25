@@ -8,21 +8,24 @@
 3. **Mouth of the ramp.** The ramp is level from side to side and falls 15 % from the border (6.02 = -2.07). At section A-A it lies 4 cm lower than drawn. The street falls 70 cm across the ramp: I take this up outside the plot, over the 5 m
    to the road axis (up to 15 % there). The street beside it dips a little, and a small wall with a railing stands against the higher pavement (up to 0.60 m).
 4. **Garage door is low.** From the ramp to the top gate line of section A-A (-2.30) it is 1.93 m, to the beam 1.98 m. Too low for a van. With a flat beam there is room for 2.30 m.
-5. **Inner stairs of floor 3.** They pass over the top corner of the entrance doors of the two flats (picture 25). A fault of the plan; I copied it.
-6. **Section B-B is a weak witness.** It is drawn from the long side of the house and stands up to 79 cm beside the plans. 910 m of its lines fit only after I moved them to the place of the plans.
-7. **What holds the earth.** The ground on the entrance side is dug away by up to 1.90 m. No sheet shows a wall at the border. The garden walls on three sides are mine, also the railings over the ramp (drop up to 3.50 m) and the wall
+5. **Inner stairs of floor 3.** They pass over the top corner of the entrance doors of the two flats (picture 25). A fault of the plan; I copied it. The beam over these doors would stand in the stair,
+   so I cut it back there: my decision, an engineer must check it.
+6. **Section B-B is a weak witness.** It is drawn from the long side of the house and stands up to 79 cm beside the plans. 896 m of its lines fit only after I moved them to the place of the plans.
+7. **What holds the earth.** The ground on the entrance side is dug away by up to 1.90 m. No sheet shows a wall at the border. The garden walls on three sides are mine (behind and on the ramp side only low border walls, 50 cm), also the railings over the ramp (drop up to 3.50 m) and the wall
    over the garage door. The outer wall of the ramp stands 10 cm over the neighbour's ground; section A-A draws it level.
 8. **Beams.** I put beams where the two sections cut them and along the walls there. There is no beam plan in the set, so other rooms may have beams that are missing in the clay.
+   The foundation strips stand where the two sections cut them; how they run between is mine.
 9. **Basement windows.** Behind, one window lies 20 cm lower than the ground (rear facade). I made a small window well.
-10. **Air ducts of the shelter** are left out; the four shafts in front of the wall are built, their upper end is mine.
-11. **One round of strangers** has looked at the first clay; this is the answer to their list. Nobody but me has looked at the new parts.
+10. **Ceiling under the balconies.** Section A-A draws a thin line between the beams (detail 6). It may be a light ceiling. The clay leaves this space open.
+11. **Air ducts of the shelter** are left out; the four shafts in front of the wall are built, their upper end is mine.
+12. **Last changes.** Two rounds of strangers looked at the clay. The answers to their last list were seen only by me.
 
 ## Where the sheets disagree, and what I took
 | what | sheets say | taken |
 |---|---|---|
 | stair in section A-A | first flight in the cut; on all plans the cut line runs through the second flight | plans |
 | garage behind the house | plan and area table 6.20 m; section B-B 3.16 m | plan |
-| ground behind the house | section B-B level 0.00; rear facade and site plan fall to -0.69 | rear facade |
+| ground behind the house | section B-B level 0.00; rear facade falls to -0.69 at the house; site plan 10.00 and 6.45 at the rear corners | rear facade at the house, from there straight to the corners |
 | start of the ramp | site plan at the end of the house, basement plan a line 9 m from the street, section A-A -3.61 at the cut | 15 % from the border at 6.02; -3.65 at section A-A |
 | ground at the front border | corners 8.96 and 6.02; the levels of the street stand on its axis, 5 m further out | straight between the corners; pavement and gardens on both sides meet it |
 | level on the first basement plan | +1.00 | -1.75 |
@@ -47,17 +50,17 @@ Cars, kitchen and bathroom fittings, floor tiles, air ducts, rain and sewer pipe
 ## Checks
 | sheet | drawn | in the clay | of this only after moving | not explained | walls and concrete only excused |
 |---|---|---|---|---|---|
-| second basement | 1015 m | 433 m | 0 | 0.0 m | 0 m |
-| first basement | 913 m | 497 m | 0 | 0.0 m | 0 m |
-| ground floor | 1209 m | 566 m | 0 | 0.0 m | 0 m |
-| floors 1, 2, 3 | 1125, 1172, 1158 m | 615, 619, 648 m | 0 | 0.0 m | 0 m |
+| second basement | 1015 m | 434 m | 0 | 0.0 m | 0 m |
+| first basement | 913 m | 505 m | 0 | 0.0 m | 0 m |
+| ground floor | 1209 m | 574 m | 0 | 0.0 m | 0 m |
+| floors 1, 2, 3 | 1125, 1172, 1158 m | 621, 625, 654 m | 0 | 0.0 m | 0 m |
 | attic and roof | 527 m | 338 m | 0 | 0.0 m | 0 m |
-| section A-A | 2748 m | 2519 m | 294 m (doors, ramp) | 0.0 m | 32 m |
-| section B-B | 2608 m | 2408 m | **910 m** | 0.0 m | 12 m |
-| front facade | 1705 m | 1618 m | 63 m | 0.0 m | 16 m |
+| section A-A | 2748 m | 2520 m | 294 m (doors, ramp) | 0.0 m | 32 m |
+| section B-B | 2608 m | 2424 m | **896 m** | 0.0 m | 7 m |
+| front facade | 1705 m | 1621 m | 62 m | 0.0 m | 16 m |
 | right facade | 1660 m | 1533 m | 140 m | 0.0 m | 19 m |
 | rear facade | 1639 m | 1564 m | 106 m | 0.0 m | 12 m |
-| left facade | 2341 m | 2199 m | **761 m** | 0.0 m | 47 m |
+| left facade | 2341 m | 2199 m | **765 m** | 0.0 m | 47 m |
 | site plan | 433 m | 227 m | 18 m | 0.0 m | 0 m |
 
 Tolerance 3 cm, both ways. 44 of 45 written levels fit (the other one is the old ground +1.40 in section B-B, which is dug away). All 8 surveyed corner and road levels fit. All 97 door leaves drawn on the plans have a door in the clay.

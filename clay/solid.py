@@ -325,6 +325,11 @@ class Frame:
         T = np.zeros((3, 4)); T[:2, :2] = self.R * self.s; T[2, 2] = 1; T[:2, 3] = self.o; T[2, 3] = self.dz
         return m.transform(T)
 
+    def back(self, m):
+        """a placed solid (metres of the parent) in its own frame again"""
+        T = np.zeros((3, 4)); T[:2, :2] = self.R.T / self.s; T[2, 2] = 1; T[:2, 3] = -self.R.T @ self.o / self.s; T[2, 3] = -self.dz
+        return m.transform(T)
+
 
 class Warp(Frame):
     """the frame of a section or facade whose heights are drawn wrong: the written levels and dimensions were changed later, the lines were not (storeys drawn 2.95, written

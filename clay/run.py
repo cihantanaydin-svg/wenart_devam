@@ -1,7 +1,9 @@
 """One command per project: checks, sheet pictures, overlays, clay pictures, .blend, .glb. A project's run.py only names its checks:
     from clay import run;  run.main("projects.real07", [["ground", "first"], ["south", "north"]])"""
 from __future__ import annotations
-import importlib, os, subprocess, sys, time
+import importlib, os, re, subprocess, sys, time
+
+SAID = []          # what the steps of this run have printed
 
 
 def together(jobs, again=True):
@@ -12,8 +14,15 @@ def together(jobs, again=True):
         t = p.communicate()[0]
         if p.returncode < 0: print(f"  !! {' '.join(j)} was killed (signal {-p.returncode}, mostly: no memory left)" + (", once more alone" if again else "")); dead.append(j); continue
         bad += p.returncode != 0
+        SAID.append(t)
         print("\n".join(l for l in t.splitlines() if l.strip().startswith(("==", "?", "%", "level", "+", "shared", "Trace", "saved", "!")) or p.returncode), flush=True)
     return bad + sum(together([j], False) if again else 1 for j in dead)
+
+
+def left(text):
+    """what a run must not hide: the sheets with drawn lines that are neither in the model nor explained, and door leaves without a door"""
+    L = [(n, float(m)) for n, m in re.findall(r"^== (.+?): drawn lines .* unexplained ([\d.]+) m", text, re.M) if float(m) > .05]; d = len(re.findall(r"! a leaf swings here", text))
+    return ("OPEN LINES: " + ", ".join(f"{n} {m:.1f} m" for n, m in L) if L else "every drawn line is in the model or has a written reason") + (f"; {d} door leaves drawn without a door in the model (look at each)" if d else "")
 
 
 def files(project):
@@ -52,4 +61,4 @@ def main(project, checks, width=2400, samples=16):
         bad += together([(project + ".checks", k) for k in g])
     bad += together([(project + ".sheets",), (project + ".run", "files")])
     if a[:1] != ["checks"]: bad += subprocess.run([sys.executable, "-m", project + ".pictures", "all", *map(str, a or (width, samples))]).returncode != 0
-    print(f"done in {time.time() - t:.0f} s, {bad} steps failed; everything is in {M.OUT}")
+    print(f"done in {time.time() - t:.0f} s, {bad} steps failed; {left(chr(10).join(SAID))}. Everything is in {M.OUT}")

@@ -43,7 +43,9 @@ def dormer(p, d):
     up = lambda g, t0, t1: S.upright(g, right, -t1, -t0, o=o); along = lambda g, s0, s1: S.upright(g, d, s0, s1, o=o); roof = lambda s, dz=0.0: APEX - PITCH * abs(s) - dz; gable = lambda s, z, dz: Polygon([(-s, z), (s, z), (s, roof(s, dz)), (0, roof(0, dz)), (-s, roof(s, dz))])
     zw = top(*(p + d * .15)) - THICK - .80; front = z0 + SILL; F = [(0, front), (.10, front), (out, zw), (out + .05, zw)]; low = [(t, z - .08) for t, z in F][::-1]           # floor of the recess: from the sill down to the opening in the wall, 80 cm high
     band = Polygon([(-HALF, roof(HALF, BOARD)), (0, roof(0, BOARD)), (HALF, roof(HALF, BOARD)), (HALF, roof(HALF)), (0, APEX), (-HALF, roof(HALF))])
+    void = Polygon([*F, (out + .20, zw), (out + .20, 16), (0, 16)])                            # recess and wall opening: full width up to the underside of the roof
     space = below(up(gable(POST - .05, zw - 1, BOARD), 0, far), BOARD) ^ along(Polygon([*F, (far + 1, zw), (far + 1, 16), (0, 16)]), -1, 1)
+    space = space + (along(void, .05 - POST, POST - .05) ^ under(EAVES, 0, THICK - .001))
     body = below(up(band.union(gable(POST, z0 - .3, .01)), 0, far)) - space - under(EAVES, 0) + up(band, -NOSE, 0)
     side = Polygon([*F, (out + .05, 16), (0, 16)]); recess = (along(Polygon(F + low), -POST, POST) + along(side, -POST, .05 - POST) + along(side, POST - .05, POST)) ^ under(EAVES, 0, THICK)
     light = gable(POST - .05, front, BOARD) - box(-.025, 0, .025, 20); pane = light.buffer(-.03, join_style=2)

@@ -57,10 +57,10 @@ def build():
     """the whole site: both blocks, the shelter, the ground. World: metres of the site plan, z = survey levels"""
     from projects.real14 import block, shelter, ground
     if "w" not in _B:
-        d, sh = load(); w = World(); X = block.both(sh); w.place(X["A"], PLACE["A"], "block A"); w.place(X["B"], PLACE["B"], "block B"); shelter.build(w, lambda x, y: ground.level(*shelter.PLACE.out([(x, y)])[0])); ground.build(w); _B.update(w=w, X=X)
+        d, sh = load(); w = World(); X = block.both(sh); w.place(X["A"], PLACE["A"], "block A"); w.place(X["B"], PLACE["B"], "block B"); shelter.build(w, lambda x, y: ground.level(*shelter.PLACE.out([(x, y)])[0])); ground.build(w); _B["w"] = w
     return _B["w"]
 
 
 def block_parts(b):
     """block A or B in its own frame, for the comparison with its sheets"""
-    build(); return _B["X"][b].parts if "X" in _B else None
+    return build().home(PLACE[b], f"block {b}")

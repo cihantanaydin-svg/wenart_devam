@@ -18,23 +18,24 @@ COLS = [box(1.249, -5.111, 1.749, -4.861)] + [box(x, y, x + .5, y + .25) for y i
 CROSS = [-2.234, -3.585, -4.936, -6.586, -8.161]               # upper faces of the partitions between the WCs
 
 PUMP_DOOR, MANHOLE = box(1.499, .264, 1.749, 1.064), box(5.60, 1.60, 6.20, 2.20)          # ways into the pump room and the water tank: the plan draws none
+END = box(1.499, .014, 1.699, 1.414)                          # end wall of the stair pit, one piece from the floor to its top, with the door to the pump room
 LOW = box(-4.761, -.186, 1.699, .014)                            # wall beside the stair, on the edge of the shelter roof
 
 
 def build(w, top):
     """top(x, y): level of the yard in this frame"""
     add = lambda n, m, kind, why="", st="0 shelter": w.add(n, PLACE.solid(m), "shelter", st, kind, why); zt = top(-4.6, .6); r = (zt - FL) / N
-    wc = [box(10.099, -9.736, 10.199, -.236)] + [box(10.1, y - .10, 11.6, y) for y in CROSS]; W = join(OUT - INN - PUMP - TANK, BAFFLE, *COLS, *wc)
+    wc = [box(10.099, -9.736, 10.199, -.236)] + [box(10.1, y - .10, 11.6, y) for y in CROSS]; W = join(OUT - INN - PUMP - TANK, BAFFLE, *COLS, *wc) - END
     d = [(box(.199, -.236, 1.199, .014), 2.10), (PUMP_DOOR, 2.00), (box(-1.001, -1.736, -.901, -.736), 2.10), (box(10.099, -2.184, 10.199, -1.284), 2.10)] + [(box(10.099, a, 10.199, b), 2.10) for a, b in ((-3.535, -2.735), (-4.535, -3.735), (-6.086, -5.086), (-8.087, -7.311), (-9.111, -8.311))]
     win = [(box(11.599, -1.735, 11.849, -.735), FL + 1.60, FL + 2.10), (box(5.15, .064, 5.35, 1.064), FL + 1.60, FL + 2.10)]
-    add("walls and columns", P.openings(W, FL, UNDER, [(g, FL, FL + h) for g, h in d] + win), "wall"); add("doors", leafs([g for g, _ in d], FL, 2.10), "door")
+    add("walls and columns", P.openings(W, FL, UNDER, [(g - END, FL, FL + h) for g, h in d] + win), "wall"); add("doors", S.union([leafs([g], FL, h) for g, h in d]), "door")
     fr, gl = [], []
     for p, q in (((11.724, -1.735), (11.724, -.735)), ((5.25, .064), (5.25, 1.064))): f, g = single(1.0, FL + 1.60, FL + 2.10); a, b = P.set_in(p, q, f, g); fr.append(a); gl.append(b)
     add("window frames", S.union(fr), "frame"); add("glass", S.union(gl), "glass")
-    full = OUT | WELL | PIT.buffer(.0); add("floor slab", S.prism(prec(OUT | PIT), FL - .40, FL) + S.prism(WELL, FL + 1.30, FL + 1.45), "slab"); add("roof slab", S.prism(prec(OUT - MANHOLE), UNDER, ROOF), "slab", "thickness and height are mine: the car park lies on it, 28 cm slab, 2.30 clear")
+    full = OUT | WELL | PIT.buffer(.0); add("floor slab", S.prism(prec(OUT | PIT), FL - .40, FL) + S.prism(WELL, FL + 1.30, FL + 1.45), "slab"); add("roof slab", S.prism(prec(OUT - MANHOLE - END), UNDER, ROOF), "slab", "thickness and height are mine: the car park lies on it, 28 cm slab, 2.30 clear")
     add("light well", S.prism(prec(WELL - WELL_I), FL + 1.45, top(12.3, -1.2) + .10), "wall"); add("grating of the light well", S.union([S.prism(box(x, -2.234, x + .03, -.236), top(12.3, -1.2) + .02, top(12.3, -1.2) + .06) for x in np.arange(11.90, 12.52, .10)] + [S.prism(box(11.849, y, 12.549, y + .03), top(12.3, -1.2) + .02, top(12.3, -1.2) + .06) for y in (-2.234, -1.24, -.266)]), "guard", "a car park needs one; not drawn")
     add("stair", S.steps(TREADS, FL, r, base=FL), "stair"); n = box(-4.761, 1.214, 1.499, 1.414); s_ = lambda x, y: top(x, y) + .90
-    add("walls of the stair", S.prism(n, FL - .4, -.5) + S.tin(n, s_, -.6, step=1.6) + S.tin(box(1.499, .014, 1.699, 1.414), s_, ROOF - .05, step=1.0), "wall", "20 cm wall on both plans; 90 cm over the yard as guard is mine")
+    add("walls of the stair", S.prism(n, FL - .4, -.5) + S.tin(n, s_, -.6, step=1.6) + S.tin(END, s_, FL, step=1.0) - S.prism(PUMP_DOOR, FL, FL + 2.0), "wall", "20 cm wall on both plans; 90 cm over the yard as guard is mine")
     add("low wall beside the stair", S.tin(LOW, lambda x, y: top(x, y) + .90, ROOF, step=1.6), "wall", "edge of the stair pit towards the car park; the sheets draw no guard")
     return r
 

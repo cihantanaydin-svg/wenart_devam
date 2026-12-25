@@ -213,15 +213,15 @@ def set_in(p, q, parts, glass, depth=0.03, pane=0.012):
     return S.union([up(f, -depth + s, depth - s) for f, s in parts]), up(glass, -pane, pane)
 
 
-def doors(items, F, h=2.10, frame=0.05, fields=((.097, .806), (.945, 1.868))):
-    """closed inner doors in drawn openings [(outline, width, ...)]: frame, leaf and raised fields"""
+def doors(items, F, h=2.10, frame=0.05, fields=((.097, .806), (.945, 1.868)), deep=0.01):
+    """closed inner doors in drawn openings [(outline, width, ...)]: frame, leaf and raised fields. deep: how far the fields stand out (from 0.02 on their outline is drawn at any distance)"""
     out = []
     for g, w, *_ in items:
         c = np.asarray(g.minimum_rotated_rectangle.exterior.coords)[:4]; e = [np.linalg.norm(c[(k + 1) % 4] - c[k]) for k in range(4)]; k = 0 if abs(e[0] - w) < .02 else 1
         a, b = c[k], c[k + 1]; n = c[(k + 2) % 4] - b; t = np.linalg.norm(n); n = n / t; u = (b - a) / w; m = (a + b) / 2 + n * t / 2; W = w / 2
         q = lambda s0, s1, d: Polygon([m + u * s + n * r for s, r in ((s0, -d), (s1, -d), (s1, d), (s0, d))])
         out += [S.prism(q(-W, -W + frame, t / 2 + .01), F, F + h), S.prism(q(W - frame, W, t / 2 + .01), F, F + h), S.prism(q(-W, W, t / 2 + .01), F + h - frame, F + h), S.prism(q(-W + frame, W - frame, .02), F + .005, F + h - frame)]
-        out += [S.prism(q(-W + .20, W - .20, .03), F + z0, F + z1) for z0, z1 in fields if W > .3]
+        out += [S.prism(q(-W + .20, W - .20, .02 + deep), F + z0, F + z1) for z0, z1 in fields if W > .3]
     return S.union(out)
 
 

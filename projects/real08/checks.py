@@ -13,7 +13,7 @@ Z = (0, 0, 1)
 
 SYMB = "dimensions, levels, texts, axes, section marks"
 COMMON = [(dict(layer="ICOL|YAZI|AKS|KESİT|Defpoints|OLCU|ÖLÇÜ"), SYMB), (dict(layer="TARAMA"), "hatches and tiles"), (dict(kind=["hatch", "text", "point"]), SYMB)]
-PLASTER = (dict(layer="SIVA"), "plaster line 2.5 cm outside wall and slab; the clay shows the faces of the structure")
+EARTH = (dict(handle="398EC8 39902D 399362 39949C 39961C 398EDA 39928A 398C4A 399499 398DFE 39949A 39949B 39961E 399618 399613 39951B 399621 399620 39902E 39961D 39961B 399617 399616 399612 399611 399514 39950F".split()), "edge of the 90 cm of compacted earth round the basement, drawn on the wall layer; no wall"); BED = (dict(handle=("2FBB86", "2FBB87", "2FC839", "2FC83A", "2FC566")), "concrete under the paving, section A-A draws it on where the site plan has a bed of plants"); PLASTER = (dict(layer="SIVA"), "plaster line 2.5 cm outside wall and slab; the clay shows the faces of the structure")
 FURN = (dict(layer="TEFRİŞ"), "furniture, kitchen and bathroom fittings, cars")
 PLAN = COMMON + [PLASTER, FURN, (dict(layer="ASANSÖR"), "lift cabin, its doors and rails"), (dict(layer="KAPI", kind=["arc"]), "door swing"), (dict(layer="İZ DÜŞÜM"), "projection of another storey, area line 20 cm inside the wall face"), (dict(layer="0"), "outline of another storey"), (dict(layer="BİTKİ"), "plants")]
 SHADE = (dict(layer="DUVAR|BALKON", test=lambda p: up(p) and L(p) < .85), "shading lines for the round balcony corners (every 5 to 25 cm); the bars there stand closer on the facade than on the plan")
@@ -83,14 +83,14 @@ def run(only=None, out=None):
         if want(k): cmp(f"typical floor plan {k[-1]}", k, st(ps, "5 "), C.View.plan(11.80), x, PLAN, also=[P(st(ps, "5 "), "stair", "railing"), P(st(ps, "5 "), "sill")])
     for k, ps, x in (("terraceA", T, one), ("terraceB", TB, (25.6, -2.4, 41.2, 19.7))):
         if want(k): cmp(f"roof terrace plan {k[-1]}", k, st(ps, "11 "), C.View.plan(29.70), x, PLAN, also=[P(st(ps, "10 "), "stair", "railing"), P(st(ps, "11 "), "chimney", "plate", "steps", "platform")])
-    if want("low"): cmp("basements of block C and car park", "low", [p for p in w.parts if p.group in ("block C", "car park", "site", "base A-B")], C.View.plan(-1.10), (26.5, -.5, 60, 48), PLAN, also=[P(base, "walls"), P([p for p in G if p.group == "block C"], "stair", "railing", s="0")])
+    if want("low"): cmp("basements of block C and car park", "low", [p for p in w.parts if p.group in ("block C", "car park", "site", "base A-B")], C.View.plan(-1.10), (26.5, -.5, 60, 48), PLAN + [EARTH], also=[P(base, "walls"), P([p for p in G if p.group == "block C"], "stair", "railing", s="0")])
     for k, u, x0, x1 in (("west", (1, 0, 0), -2.4, 41.0), ("east", (-1, 0, 0), -41.0, 2.4), ("north", (0, -1, 0), -20.7, 2.1), ("south", (0, 1, 0), -2.1, 20.7)):
         if want(k): cmp(f"{k} facade", k, AB, C.View(u, Z), (x0, -.02, x1, 31.6), FACADE, moved=moves(k))
     for k, cuts in (("aa", M.CUT_AA), ("bb", M.CUT_BB)):
         for i, (a, b, c) in enumerate(cuts):
             if want(k) or want(f"{k}{i}"):
-                v, box = (C.View((1, 0, 0), Z, near=-c), (a, -6.6, b, 31.6)) if k == "aa" else (C.View((0, -1, 0), Z, near=-c), (-b, -6.6, -a, 31.6)); cmp(f"section {k.upper()} part {i + 1}", k, AB if k == "bb" else [p for p in w.parts if p.group not in ("block C", "tower C")], v, box, COMMON + [PLASTER], tol=.036)
-    if want("site"): cmp("site plan", "site", w.parts, C.View.plan(99), (-18, -28, 74, 74), COMMON, joints=True, px=3200, known=[M._B["X"]["plot"], M._B["X"]["inner"], *M._B["X"]["bays"]] if "X" in M._B else [], also=[P(base, "floor slab", "walls", "glass", s="1|2"), P([p for p in w.parts if p.group == "block C"], "floor slab", "walls", s="1|2|3"), P([p for p in w.parts if p.group.startswith("tower")], "walls", s="11")])
+                v, box = (C.View((1, 0, 0), Z, near=-c), (a, -6.6, b, 31.6)) if k == "aa" else (C.View((0, -1, 0), Z, near=-c), (-b, -6.6, -a, 31.6)); cmp(f"section {k.upper()} part {i + 1}", k, AB if k == "bb" else [p for p in w.parts if p.group not in ("block C", "tower C")], v, box, COMMON + [PLASTER, BED], tol=.036)
+    if want("site"): cmp("site plan", "site", w.parts, C.View.plan(99), (-18, -28, 74, 74), COMMON, joints=True, px=3200, known=[w.notes["plot"], w.notes["inner"], *w.notes["bays"]], also=[P(base, "floor slab", "walls", "glass", s="1|2"), P([p for p in w.parts if p.group == "block C"], "floor slab", "walls", s="1|2|3"), P([p for p in w.parts if p.group.startswith("tower")], "walls", s="11")])
     if want("levels"): levels(sh, w)
     return R
 

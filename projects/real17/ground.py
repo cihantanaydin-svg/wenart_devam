@@ -81,8 +81,8 @@ def build(w, sh, X):
         t = np.clip((x + 8.9) / 3.9, 0, 1); return float((1 - t) * H(y) + t * K(x)) if y < -17 else float(H(y))
     w.add("roads and pavement", surface(road, zr, 1.0), storey="land", kind="ground")
     ntop = Lines([(*ring[0], BORDER[0]), (0.0, ring[0][1], WALL["A1"]), (12.686, ring[1][1], WALL["A6"]), (*ring[1], BORDER[1]), (99, ring[1][1], BORDER[1])]); side = lambda p: float(np.interp(p[1], [ring[2][1], ring[1][1]], [BORDER[2], BORDER[1]]))
-    w.add("neighbour plot 15", surface(n15, lambda p: ntop.z((p[0], ring[0][1] + (ring[1][1] - ring[0][1]) * 0), .05) if p[0] >= ring[0][0] else BORDER[0], 2.0), storey="land", kind="ground", inferred="level with the border; its building is not drawn")
-    w.add("neighbour plot 13", surface(n13, side, 2.0), storey="land", kind="ground", inferred="level with the border")
+    w.add("neighbour plot, one side", surface(n15, lambda p: ntop.z((p[0], ring[0][1] + (ring[1][1] - ring[0][1]) * 0), .05) if p[0] >= ring[0][0] else BORDER[0], 2.0), storey="land", kind="ground", inferred="level with the border; its building is not drawn")
+    w.add("neighbour plot, other side", surface(n13, side, 2.0), storey="land", kind="ground", inferred="level with the border")
     for n, m in wells:
         w.add(n, m, storey="garden", kind="wall", inferred="the plan draws a window below the ground; a light well is needed, no sheet shows it")
     for n, m, why in things:

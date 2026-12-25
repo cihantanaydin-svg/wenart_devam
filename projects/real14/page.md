@@ -2,7 +2,7 @@
 
 ## Still wrong or open
 1. **Roof of block A over the stair hall: please check.** The roof plan shows the stair hall slab (+24.00) open to the sky, with skylight, hatch, smoke flue and aerial. Both sections and all four facades draw the gable roof over it.
-   I built the roof over everything. So that nothing ends in the dark, I added a roof window beside the ridge, a hatch over the ladder and a smoke flue with a cap through the tiles. These three are my design. The aerial stands on the tiles.
+   I built the roof over everything. So that nothing ends in the dark, I added a roof window beside the ridge, a hatch of 40 x 80 over the ladder and a smoke flue with a cap through the tiles. These three are my design. The aerial stands on the tiles.
 2. **Top of the fire stair of block A is open to the sky.** Three hints say something else: the attic plan writes +24.50 at the landing, the roof plan draws a closed surface with a drain there, and rain would fall into the stair.
    But no facade shows anything above the parapet (+22.40), and a bedroom window looks out over it; a roof would take its light. I kept it open. It needs a drain or a glass roof.
 3. **Fire stair.** Block B writes +-0.00 behind the fire door, but the 16 drawn steps need +0.50 as a start. Door and hall lie level with the yard, three steps inside lead to the first flight; no sheet draws them.
@@ -22,6 +22,8 @@
 | ground line on the facades | +0.45 to +0.70, the same on A and B | land section |
 | shelter floor | -2.50 written; stair note 18 x 15.52 = 2.79 m; yard at the stair head +0.51 | -2.50 from the +-0.00 of B (= -2.35 on the plot): 18 steps of 15.9 cm |
 | roof of block B | land section draws the gable roof of A on both blocks; plans, sections and facades of B: flat terrace | flat |
+| fire stair of B above floor 6 | floor 6 plan draws one more flight up (steps 1 to 16); roof storey plan, roof plan and facades have a closed terrace over it | it ends at floor 6, a guard closes the edge of the landing |
+| east wall of the right room in the attic of A | section A-A draws an opening to the roof space; attic plan a solid wall | plan: solid |
 | fire stair on the site plan | 30 cm shorter on A, missing on B; all 1:50 plans draw it | 1:50 plans |
 | slope of the roof of A | written 35 %; drawn 29 % on six sheets, ridge +25.50 written | 29 % with the ridge at +25.50 |
 | eaves of A | roof plan: tiles up to the parapet; detail: a gutter of 23 cm before a low wall | detail |
@@ -35,6 +37,8 @@
 | east windows | facade 20 to 33 cm beside the plans | plans |
 | one ground floor window in the east | facade 1.30 wide, plan 1.18 | plan |
 | long balconies, south end | facades 20 cm shorter | plans |
+| seventh drain sign on the ground floor plan, west wall of the south wing | upper floors have no sign over it, but as many signs in all (14 and 14); there one stands in the WC that hangs over the ramp | the drain of that WC: under the ceiling to the wall, then down to the terrace |
+| hatch and iron ladder under the roof of A | roof plan 13 cm further south than the attic plan | attic plan: only there they stand clear of the smoke flue. The lid in the tiles above is mine and sits 20 cm further north, so that it can open beside the flue |
 | rain pipes | ground floor plan 5 to 36 cm beside the upper plans | both, with a bend under the first floor |
 | chimneys | drawn +22.90, written +22.70 | +22.70 |
 | chimneys at the south corners of the stair hall | facades 70 cm wide, roof plans 35 cm outside the wall | roof plans, one shaft up to +24.50 |
@@ -64,10 +68,10 @@ Furniture, heaters, cars, the hand cart or bin sign at the south wall, the septi
 | roof plan of A | 0.0 m | 24 m: walls under the roof |
 | shelter plan | 0.0 m | 50 m: earth line round the shelter |
 | site plan | 0.0 m | 167 m: 128 the small roofs of the blocks at 1:200, compared on their 1:50 plans; 31 the cart sign |
-| facades of A: south, west, north, east | 0.0 m | 146, 119, 184, 175 m |
-| facades of B: south, west, north, east | 0.0 m | 140, 87, 127, 128 m |
-| sections A-A of A and B | 0.0 m | 566, 545 m: 190 axes, 140 room doors beside their place, 54 dimensions |
-| sections B-B of A and B | 0.0 m | 445, 443 m: 155 axes, 141 dimensions |
+| facades of A: south, west, north, east | 0.0 m | 146, 118, 184, 164 m |
+| facades of B: south, west, north, east | 0.0 m | 140, 87, 127, 118 m |
+| sections A-A of A and B | 0.0 m | 571, 551 m: 190 axes, 140 room doors beside their place, 54 dimensions |
+| sections B-B of A and B | 0.0 m | 448, 448 m: 155 axes, 141 dimensions |
 
 On facades and sections everything lies on one layer, so the last column counts signs, axes and dimensions too. On the facades the biggest are signs of the sashes, the ground line and the older openings of the ground floor.
 
@@ -75,4 +79,4 @@ On facades and sections everything lies on one layer, so the last column counts 
 153 of 175 written levels fit within 4 cm. The marks that do not fit: +3.50 left on every copied floor plan, +24.50 of shafts, chimneys and fire stair on the attic and roof plan of A, ridge and slab marks read at a chimney. Corner levels of the plot: 4 of 4.
 Walk through the model: 11873 of 12399 m2 can be reached. Not reached: the roof space (8), the small west terrace (4), the water tank (manhole) and the roof tops. The tool still names two short edges at the inner stair of A;
 both are closed there (a guard of 3 cm, thinner than its grid, and the steps above). Every door leaf on the plans has its door in the clay, except the moved living room door; no open slot stands over a door.
-Eight strangers looked at two versions; their findings are built in or stand above with the reason. This third version has been looked at only by me.
+Ten strangers looked at three versions; the last two found no real fault any more. Their findings are built in or stand above with the reason. The last small changes have been looked at only by me.

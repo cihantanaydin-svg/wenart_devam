@@ -54,19 +54,23 @@ def middle(g, side):
 SASH = .559                                                  # width of the opening sash with its half posts: the same in every window
 
 
-def window(p, q, z0, z1, light=True, flip=False, ends=(.10, .10)):
+def window(p, q, z0, z1, light=True, flip=False, ends=(.10, .10), kind=""):
     """fixed pane and, on the right (rear facade: on the left), a sash with 2 x 3 panes and a top light; without top light in the basement. ends: how far the sill runs on beside the
-    opening (0 where a balcony door stands) -> (frame, glass, sill)"""
+    opening (0 where a balcony door stands). kind: "twin" a top light over the fixed pane too (kitchen of the ground floor in front); "pair" two plain panes (basement, entrance side);
+    "bare" no sill outside -> (frame, glass, sill). Sills on both faces of the wall, 5 cm out and 5 cm in (section B-B)"""
     w = float(np.linalg.norm(np.subtract(q, p)))
     if w < .7:                                               # 50 x 50: frame 5 cm, tilting sash 5 cm
         R = box(0, z0, w, z1); a = R.buffer(-.05, join_style=2); g = a.buffer(-.05, join_style=2); parts, gl = [(R - a, 0.0), (a - g, .012)], g
+    elif kind == "pair":
+        R = box(0, z0, w, z1); a = box(.043, z0 + .036, w / 2 + .016, z1 - .05) | box(w / 2 + .066, z0 + .036, w - .05, z1 - .05); g = a.buffer(-.015, join_style=2); parts, gl = [(R - a, 0.0), (a - g, -.012)], g
     else:
         cols = [("f", w - SASH), ("s" if light else "o", SASH)]; parts, gl = P.casement(w, z0, z1, cols[::-1] if flip else cols, sash=.05, light=.275)
         s0 = 0 if flip else w - SASH; a, b = s0 + (.10 if flip else .075), s0 + SASH - (.075 if flip else .10)
         if light:
             t = z1 - .375; bars = unary_union([box((a + b) / 2 - .01, z0 + .1, (a + b) / 2 + .01, t)] + [box(a, z0 + .1 + (t - z0 - .1) * k / 3 - .01, b, z0 + .1 + (t - z0 - .1) * k / 3 + .01) for k in (1, 2)]); parts.append((bars, 0.0)); gl = gl - bars
+        if kind == "twin": bar = box(.05, z1 - .375, w - SASH - .025, z1 - .275); parts.append((bar, 0.0)); gl = gl - bar
     fr, g = P.set_in(p, q, parts, gl, depth=.0375); u = np.subtract(q, p) / w
-    return fr, g, S.upright(box(-ends[0], z0 - .056, w + ends[1], z0 - .026), u, .0, .125, o=p)
+    sill = box(-ends[0], z0 - .056, w + ends[1], z0 - .026); return fr, g, S.upright(sill, u, -.125, -.075, o=p) + (S.upright(sill, u, .075, .125, o=p) if kind != "bare" else S.EMPTY)
 
 
 def balcony_door(p, q, F):
@@ -77,11 +81,11 @@ def balcony_door(p, q, F):
 
 
 def flat_door(g, F, out):
-    """entrance door of a flat, 100/210 (section A-A): four raised fields, the upper two under an arch. out: which way the stair hall lies (+1 up, -1 down the sheet)"""
+    """entrance door of a flat, 100/210 (section A-A): four fields, the upper two under an arch, each with a groove of 2 cm round it. out: which way the stair hall lies (+1 up, -1 down the sheet)"""
     x0, y0, x1, y1 = g.bounds; w = x1 - x0; p, q = ((x1, (y0 + y1) / 2), (x0, (y0 + y1) / 2)) if out > 0 else ((x0, (y0 + y1) / 2), (x1, (y0 + y1) / 2)); R = box(0, F, w, F + 2.20); a = box(.05, F + .01, w - .05, F + 2.15)
     arch = lambda d: Polygon([(.15 + d, F + 1.10 + d), (w - .15 - d, F + 1.10 + d)] + [(w / 2 + (w / 2 - .15 - d) * np.cos(t), F + 1.85 + (.19 - d * .6) * np.sin(t)) for t in np.linspace(0, np.pi, 17)]); low = lambda d: box(.15 + d, F + .15 + d, w - .15 - d, F + 1.0 - d)
     split = box(w / 2 - .0155, F, w / 2 + .0155, F + 3); inner = (arch(.07) | low(.07)) - split; ring = (arch(0) | low(0)) - inner
-    m = S.union([S.upright(o, np.subtract(q, p) / w, -d, d, o=p) for o, d in ((R - a, (y1 - y0) / 2 + .01), (a, .025), (ring, .034), (inner, .050))]); return m
+    m = S.union([S.upright(o, np.subtract(q, p) / w, -d, d, o=p) for o, d in ((R - a, (y1 - y0) / 2 + .01), (a - ring - inner, .030), (ring, .0095), (inner, .030))]); return m
 
 
 def house_door(g, F):
@@ -95,7 +99,7 @@ def leaves(items, F, h=2.10):
     """plain inner doors 80/210 and 90/210 with two fields"""
     out = []
     for g in items:
-        c = np.asarray(g.minimum_rotated_rectangle.exterior.coords)[:4]; w = max(np.linalg.norm(c[1] - c[0]), np.linalg.norm(c[2] - c[1])); out.append(P.doors([(g, w)], F, h))
+        c = np.asarray(g.minimum_rotated_rectangle.exterior.coords)[:4]; w = max(np.linalg.norm(c[1] - c[0]), np.linalg.norm(c[2] - c[1])); out.append(P.doors([(g, w)], F, h, deep=.02))
     return S.union(out)
 
 
@@ -167,14 +171,14 @@ def floor_slab(add, F, outline, void):
 
 
 # ---- storeys
-def add_openings(add, F, items):
+def add_openings(add, F, items, W):
     """[((p, q), sill, head, kind)] -> solids of frames, doors, glass and sills"""
     fr, gl, si, do, dg = [], [], [], [], []
     for (p, q), z0, z1, k in items:
         if k == "door": f, g = balcony_door(p, q, F); do.append(f); dg.append(g); continue
         D = [np.asarray(e) for d in items if d[3] == "door" for e in d[0]]; ends = [0 if any(np.linalg.norm(e - np.asarray(c)) < .05 for e in D) else .10 for c in (p, q)]
-        f, g, s = window(p, q, z0, z1, light=k in ("light", "rear"), flip=k == "rear", ends=ends); fr.append(f); gl.append(g); si += [s] if k != "bare" else []
-    add("window frames", S.union(fr), F, "frame"); add("glass", S.union(gl), F, "glass"); add("window sills", S.union(si), F, "frame")
+        f, g, s = window(p, q, z0, z1, light=k in ("light", "rear", "twin"), flip=k == "rear", ends=ends, kind=k); fr.append(f); gl.append(g); si.append(s)
+    add("window frames", S.union(fr), F, "frame"); add("glass", S.union(gl), F, "glass"); add("window sills", S.union(si) - S.prism(prec(W), F, F + 3), F, "frame")
     if do: add("balcony doors", S.union(do), F, "door"); add("panes of the balcony doors", S.union(dg), F, "glass")
 
 
@@ -208,7 +212,7 @@ def build(w, sh):
     cuts[ATTIC] = floor_slab(add, ATTIC, BODY, unary_union([SHAFT, INNER, MIRROR(INNER)]))
     for F in (F1, F2, F3):
         it, ho, inn, flats = upper(add, F, X[F]); add("walls and columns", P.openings(X[F].W, F, UP[F] - SLAB if F != F3 else 12.40, ho, grid=1e-4) - cuts[UP[F]] - (S.prism(BODY.buffer(.002, join_style=2), ATTIC - SLAB, 13) if F == F3 else S.EMPTY), F, "wall")
-        add_openings(add, F, it); add("inner doors", leaves(inn, F), F, "door"); add("entrance doors of the flats", S.union([flat_door(g, F, 1 if g.centroid.y < 6 else -1) for g in flats]), F, "door")
+        add_openings(add, F, it, X[F].W); add("inner doors", leaves(inn, F), F, "door"); add("entrance doors of the flats", S.union([flat_door(g, F, 1 if g.centroid.y < 6 else -1) for g in flats]), F, "door")
         balustrades(add, F, [box(-2, -2, 0, 15), box(9, -2, 11, 15), *KITCHEN], X[F].W)
     ground_floor(add, X[GROUND], cuts[F1]); first_basement(add, X[BASE], cuts[GROUND]); second_basement(add, X[LOW], cuts[BASE])
     for F in PLAN:
@@ -226,12 +230,12 @@ def ground_floor(add, X, cut):
         if g is house: continue
         if side is None: inn.append(g); continue
         if .6 < W < .85: it.append((middle(g, side), F, z1, "door")); ho.append((g, F, z1)); continue
-        s = z0 if W > .6 else F + 1.745; it.append((middle(g, side), s, z1, "light")); ho.append((g, s, z1))
-    it, ho = once(it, ho); add_openings(add, F, it); flats = [g for g in inn if g.bounds[0] > 3.4 and g.bounds[2] < 4.4 and g.bounds[1] > 4.8 and g.bounds[3] < 7.7]; inn = [g for g in inn if g not in flats]
+        s = z0 if W > .6 else F + 1.745; it.append((middle(g, side), s, z1, "light" if side != "front" or x0 < 4.9 else "twin" if x0 < 6.5 else "plain")); ho.append((g, s, z1))
+    it, ho = once(it, ho); add_openings(add, F, it, X.W); flats = [g for g in inn if g.bounds[0] > 3.4 and g.bounds[2] < 4.4 and g.bounds[1] > 4.8 and g.bounds[3] < 7.7]; inn = [g for g in inn if g not in flats]
     a, b = house_door(house, F); add("house door", a, F, "door"); add("panes of the house door", b, F, "glass"); add("inner doors", leaves(inn, F), F, "door"); add("entrance doors of the flats", S.union([flat_door(g, F, 1 if g.centroid.y < 6 else -1) for g in flats]), F, "door")
     holes = ho + [(house, F, F + HEAD)] + [(g, F, F + 2.10) for g in inn] + [(g, F, F + 2.20) for g in flats]; add("walls and columns", P.openings(X.W, F, F1 - SLAB, holes, grid=1e-4) - cut, F, "wall"); balustrades(add, F, None, X.W)
     # ---- steps to the house door: five risers of 20 cm along the wall, a railing with upright bars (left facade)
-    T = [box(-1, 4.50 + .25 * k, 0, 4.75 + .25 * k) for k in range(4)]; add("steps to the house door", P.flight(T, 0.0, .20, waist=.10, above=SLAB, base=-.25) + S.prism(box(-1, 4.45, 0, 4.75), -.60, 0.0), F, "stair")
+    T = [box(-1, 4.50 + .25 * k, 0, 4.75 + .25 * k) for k in range(4)]; add("steps to the house door", P.flight(T, 0.0, .20, waist=.10, above=SLAB, base=-.25) + S.prism(box(-1, 4.45, 0, 4.75), -.60, -.10), F, "stair")
     x = -.975; hand = [(x, 4.52, .20 + .87), (x, 5.50, F + .87), (x, 7.10, F + .87)]; feet = [(x, 4.53, .20), (x, 4.72, .20), (x, 4.97, .40), (x, 5.22, .60), (x, 5.47, .80)] + [(x, 5.52 + .2275 * k, F) for k in range(7)] + [(x, 7.10, F)]; add("railing of the steps", railing(hand, feet, thick=.03, wide=.05), F, "guard")
 
 
@@ -250,8 +254,8 @@ def first_basement(add, X, cut):
         x0, y0, x1, y1 = g.bounds; W = max(x1 - x0, y1 - y0); side = "A" if x1 < .2 else "F" if x0 > 8.8 else "front" if y1 < .2 else "rear" if y0 > 12.3 else None
         if side is None: inn.append(g); continue
         s = {"A": 0.0, "front": -.10 if x0 < 3 else -.50 if x0 < 6.5 else -.70, "F": -.0 if W < .6 else -.70 if y0 < 5 else -.60, "rear": -.31 if x0 < 3 else 0.0}[side]
-        it.append((middle(g, side), s, z1, "bare" if side == "front" and x0 > 3 else "plain")); ho.append((g, s, z1))
-    it, ho = once(it, ho); add_openings(add, F, it); flats = [g for g in inn if g.bounds[0] > 3.4 and g.bounds[2] < 4.4 and g.bounds[1] > 4.8 and g.bounds[3] < 7.7]; inn = [g for g in inn if g not in flats]
+        it.append((middle(g, side), s, z1, "bare" if side == "front" and x0 > 3 else "pair" if side == "A" else "plain")); ho.append((g, s, z1))
+    it, ho = once(it, ho); add_openings(add, F, it, X.W); flats = [g for g in inn if g.bounds[0] > 3.4 and g.bounds[2] < 4.4 and g.bounds[1] > 4.8 and g.bounds[3] < 7.7]; inn = [g for g in inn if g not in flats]
     add("inner doors", leaves(inn, F), F, "door"); add("entrance doors of the flats", S.union([flat_door(g, F, 1 if g.centroid.y < 6 else -1) for g in flats]), F, "door")
     add("walls and columns", P.openings(X.W, F, GROUND - SLAB, ho + [(g, F, F + 2.10) for g in inn] + [(g, F, F + 2.20) for g in flats], grid=1e-4) - cut, F, "wall")
 
@@ -263,8 +267,8 @@ def second_basement(add, X, cut):
     F = LOW; W = X.W - RAMP_SIDE; G = [g for g in X.gaps if g.bounds[2] < 6]; add("walls and columns", P.openings(W, F, BASE - SLAB, [(g, F, F + 2.10) for g in G]) - cut, F, "wall"); add("doors", leaves(G, F), F, "door")
     add("floor slab", S.prism(prec(GARAGE - box(9, 9.4, 12, FLAT)), F - SLAB, F), F, "slab"); tanks = [box(7.085, 6.41, 8.815, 7.465), box(7.085, 5.035, 8.815, 6.075) - box(8.35, 6.0, 9, 6.4)]
     tanks = [t - box(8.38, 6.05, 9, 6.45) for t in tanks]; add("water tanks", S.union([S.prism(ring(t, .02), F, F + 2.0) + S.prism(t, F, F + .02) for t in tanks]), F, "furniture", "two tanks of 4 tons; height is mine")
-    strips = [box(a, 0, a + 1, 12.5) for a in (0, 2.715, 8.0)] + [box(6.43, 0, 7.43, 12.5), box(0, 0, 9, 1), box(0, 3.95, 9, 5.85), box(0, 7.0, 9, 8.9), box(0, 11.5, 9, 12.5), Polygon([(0, 19.1), (12, 18.7), (12, 17.7), (0, 18.1)]), box(0, 12, 1, 19), box(11, 9.4, 12, 18.6)]
-    add("foundation strips", S.prism(prec(unary_union(strips) & GARAGE), F - 1.0, F - SLAB), F, "slab", "width and depth from both sections, how they run from the walls above; no foundation plan in the set")
+    strips = [box(a, 0, b, 12.5) for a, b in ((0, 1), (2.715, 3.715), (6.43, 7.43), (8.025, 9))] + [box(0, 0, 9, 1), box(0, 3.64, 9, 5.28), box(0, 7.30, 9, 9.02), Polygon([(0, 11.90), (9, 11.503), (9, 12.503), (0, 12.90)]), Polygon([(0, 19.1), (12, 18.7), (12, 17.7), (0, 18.1)]), box(0, 12, 1, 19), box(11, 9.4, 12, 18.6)]
+    add("foundation strips", S.prism(prec(unary_union(strips) & GARAGE), F - 1.0, F - SLAB), F, "slab", "width and depth from both sections, how they run from the walls above; no foundation plan in the set. The strip under the wall of the ramp side is drawn from x = 8.00, 2 cm past the cut of section B-B, which shows earth there: built from 8.025")
 
 
 FLAT = 10.25                                                 # where the ramp of 15 % meets the garage floor

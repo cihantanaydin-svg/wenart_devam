@@ -15,7 +15,8 @@ COMMON = [(dict(layer="OLCU|ÖLÇÜ|Defpoints|OLCULENDIRME|M-OLCU|KOTLAR|YAZI|AK
 FURN = (dict(layer="tefriş.*|TEFRIS|M-TEFRIS|bacas|DOĞRAMA|araba|ağaç|YESIL"), "furniture, kitchen and bathroom fittings, cars, plants")
 PLASTER = (dict(layer="SıVA|SIVA"), "plaster line 2 cm outside the wall")
 SWING = (dict(layer="kapı"), "door leaf drawn open and its swing; built closed in the same opening")
-PLAN = COMMON + [FURN, PLASTER, SWING, (dict(layer="0", kind=["poly", "circle"]), "sign of a floor drain")]
+OUTLINE = (dict(layer="SıVA|SIVA", kind=["poly", "circle"]), PLASTER[1])      # on the plans plaster is always an outline; single lines on its layer are hatch and iron ladder
+PLAN = COMMON + [FURN, OUTLINE, SWING, (dict(layer="0", kind=["poly", "circle"]), "sign of a floor drain")]
 SECT = COMMON + [PLASTER]
 AREA = (dict(layer="balkon"), "area lines of the permit 20 and 40 cm inside the outer edge (MOTIF, GUNESKIRAN: not counted as floor area); section A-A and the facades show one wall of 10 cm on the outer line")
 HEATER = (dict(layer="duvar", block="90|ae"), "electric water heaters and boilers (furniture)")
@@ -25,6 +26,7 @@ CIRC = (dict(layer="duvar|merdiven|0", kind="circle"), "start sign of a stair")
 RAILIN = (dict(layer="merdiven", test=lambda p: L(p) < 5.3 and 9.9 < p[:, 1].min() and p[:, 1].max() < 10.3), "inner line of the stair guard: its core")
 def one(why, *h): return (dict(handle=h), why)
 NEVER = "a door with its swing stands here; the wall lines were never cut"
+NEV2 = one(NEVER, "C8A81", "165F82", "165F7D")
 PUMP = one("a door into the pump room stands here, mine", "16621D")
 ONES = [(dict(layer="duvar", test=lambda p: len(p) == 5 and abs(L(p) - 1.5) < .02), "flue inside a chimney, under its cap"), one("chimney of the common terrace: 33 cm further south on the attic plan; built over its flue, as on both roof plans", "C470D"), one("living room door of floor 6: the plan draws it behind the upper steps of the inner stair, section A-A free beside them; built as in the section", "132CED", "132CF1"),
         PUMP, one("edge of the slab +24.00 where a chimney goes through it", "FD206", "FD188"), one("end of the gable wall in the gutter", "18548A", "C96A6"),
@@ -37,7 +39,7 @@ ONES = [(dict(layer="duvar", test=lambda p: len(p) == 5 and abs(L(p) - 1.5) < .0
         one("column and opening at the head of the fire stair, whose walls end at +22.40, below the cut", "189E30", "18541D", "185431", "185430", "1853FD", "18542F"),
         one("shaft of the lift under the platform of its machine", "FD3AB", "FD3AD"), one("column 5 cm out of the wall, taken flush", "FD313", "FD317"), (dict(layer="baca"), "flues inside the chimney, under its cap"),
         one("handrail 9 cm wide on the guard between the two runs of the inner stair; the guard is built 15 cm wide as drawn", "C4700", "C948A"), one("outer line of the roof storey, 2 cm inside the band of the parapet", "10263C"),
-        one(NEVER, "C8A81", "165F82", "165F7D")]
+        NEV2, one("left edge of the hatch, drawn 28 cm further south than its two ends", "C4740"), one("door leaf drawn open and its swing", "16A908", "16A909", "181F0A", "181F0B"), one("end of the kitchen counter", "16A858", "16A859", "181E5A", "181E5B")]
 EAST_ROW = (dict(layer="pencere", test=lambda p: p[:, 0].min() > 18 and 11.2 < p[:, 1].min() and p[:, 1].max() < 13.4), "solar collectors of the eastern row: set 60 cm further in, on the plan they hang over the gutter")
 GR = [AREA, HEATER, COUNTER, WALK, CIRC, RAILIN, *ONES]
 FLUE = (dict(layer="baca"), "flues inside the chimney, under its cap")
@@ -45,7 +47,8 @@ TOPS = [one("wall under the roof; its drawn end looks out at the edge of the roo
 SITE = [(dict(layer="ROL_CEPHE"), "lines of the roof tiles"), PLASTER, FURN, FLUE, (dict(layer="TARAMA|0", test=lambda p: p[:, 0].max() < -20 or p[:, 0].min() > 34.5), "land section and sections beside the plan"), (dict(layer="pencere|balkon|merdiven|duvar", test=lambda p: L(p) < .25), "short lines"), (dict(layer="arsa"), "septic tanks (FOSEPTIK) below the ground; the clay shows their covers"), (dict(layer="duvar", test=lambda p: p[:, 1].max() < 1.4 and 11 < p[:, 0].mean() < 13), "sign of a hand cart or bin at the south wall"), (dict(layer="duvar", test=lambda p: 50.8 < p[:, 1].mean() < 52.8 and 4 < p[:, 0].min() and p[:, 0].max() < 10.8), "walking line and break line of the shelter stair"), (dict(layer="duvar", test=lambda p: p[:, 0].min() > 20.8 and 49.5 < p[:, 1].mean() < 52.5), "inner line of the light well under its grating"),
         (dict(layer="duvar|balkon|pencere|merdiven|0|kolon", test=lambda p: any(np.all((np.abs(q - [10.15, 8.95]) < [12.6, 11.2])) for f in M.PLACE.values() for q in [f.into(p)])), "roofs of the blocks at 1:200, an older state in places; compared line by line on their own roof plans 1:50")]
 SHEL = [(dict(layer="duvar", handle=("C8AA0", "C8AC4", "1661C9", "1661E7", "166349", "1661CF")), "edge of the compacted earth round the shelter"), (dict(layer="0", test=slant), "break line and arrow of the stair"), (dict(layer="0", kind="line"), "walking line, door leaves, partition in the double WC")]
-OWN = dict(shelter=SHEL + ONES[-1:] + [PUMP], A_ground=GR, B_ground=GR, A_floor1=GR, B_floor3=GR, A_floor6=GR, A_roof=[(dict(layer="ROL_CEPHE"), "lines of the roof tiles"), EAST_ROW] + GR, A_top=TOPS + GR, B_roof=GR, B_top=TOPS + GR)
+IRON = one("hatch and iron ladder: 13 cm further south than on the attic plan, where they stand clear of the smoke flue", *"C9542 C9543 C9544 C9545 C9546 C9547 C9549 C954A C954B C954C".split())
+OWN = dict(shelter=[(dict(layer="SıVA|SIVA"), "dimension lines, door leaves and their swings: this sheet has them on the plaster layer; looked at one by one")] + SHEL + [NEV2, PUMP], A_ground=GR, B_ground=GR, A_floor1=GR, B_floor3=GR, A_floor6=GR, A_roof=[(dict(layer="ROL_CEPHE"), "lines of the roof tiles"), EAST_ROW] + GR, A_top=[IRON] + TOPS + GR, B_roof=GR, B_top=TOPS + GR)
 EXTRA = [("*railing*", "railing"), ("*guard*", "guard"), ("*stair*", "stair"), ("site/*", "ground: site plan"), ("*glass*", "glass"), ("*frames", "frames"), ("*door*", "door frames and fields")]
 EXTRA += [("*chimneys", "place and size from the roof plans, one cap 5 cm out as on the facades; the facades draw only some of them"), ("*air shafts", "place and size from the roof plans; top as on section A-A"), ("*balcony walls", "inner face of the 10 cm wall (section A-A); south end as on the plans"), ("*lift head", "platform +22.50 of section B-B"), ("*ladder*", "rungs"), ("*hatch", "yellow sign with the ladder on the roof plan"), ("*smoke flue", "10 cm partition of the attic plan")]
 ON_FACADE = [("*walls and columns", "corners, openings and strips where the plans draw them; this facade keeps older places"), ("*window sills", "with their window, at its place on the plan"), ("*parapet", "corners of the parapet: outline of the roof plan"), ("*gable roof", "ends of the roof and the two terraces cut into it: roof plan"), ("*attic/walls", "walls of the attic seen over the parapet: attic plan"), ("*slab", "front edge of the floors: corners of the plan, lower end of the strips as in section B-B")]
@@ -112,8 +115,8 @@ def run(only=None, out=None):
     if want("floor1"): floor("typical floor plan", "A_floor1", "A", "1", 5.0)
     if want("floorB"): floor("typical floor plan block B", "B_floor3", "B", "3", 11.0)
     if want("floor6"): floor("floor 6 plan block A", "A_floor6", "A", "6", 20.0)
-    if want("attic"): floor("attic plan block A", "A_roof", "A", "7", 22.7, big, P(st(G["A"], "6"), "stair"), P(st(G["A"], "7"), "chimneys", "^parapet", "walls of the fire", z=22.3))
-    if want("roofB"): floor("roof storey plan block B", "B_roof", "B", "7", 22.7, big, P(st(G["B"], "6"), "stair"), P(st(G["B"], "7"), "chimneys", "^parapet", z=22.3))
+    if want("attic"): floor("attic plan block A", "A_roof", "A", "7", 22.7, big, P(st(G["A"], "6"), "stair"), P(st(G["A"], "7"), "slab over", "ladder"), P(st(G["A"], "7"), "chimneys", "^parapet", "walls of the fire", z=22.3))
+    if want("roofB"): floor("roof storey plan block B", "B_roof", "B", "7", 22.7, big, P(st(G["B"], "6"), "stair"), P(st(G["B"], "7"), "slab over", "ladder"), P(st(G["B"], "7"), "chimneys", "^parapet", z=22.3))
     if want("topA"): cmp("roof plan block A", "A_top", st(G["A"], "7"), C.View.plan(99), big, PLAN, also=[P(st(G["A"], "7"), "slab over", "ladder"), P(st(G["A"], "7"), "walls$", "gable$"), P(st(G["A"], "7"), "skylight", "guard"), P(st(G["A"], "7"), "chimneys", "air shafts", "^parapet", "walls of the fire", z=22.3)])
     if want("topB"): cmp("roof plan block B", "B_top", st(G["B"], "7"), C.View.plan(99), big, PLAN, also=[P(st(G["B"], "7"), "slab over", "ladder", "rim"), P(st(G["B"], "7"), "walls"), P(st(G["B"], "7"), "skylight"), P(st(G["B"], "7"), "chimneys", "air shafts", "^parapet", z=22.3)])
     for b in "AB":
@@ -123,15 +126,10 @@ def run(only=None, out=None):
         if want("bb" + b): cmp(f"section BB block {b}", f"{b}_bb", G[b], C.View((0, -1, 0), Z, near=-M.CUT_BB), (-20.2, -1.9, 2.3, 26.2), OWN_S["bb"] + SECT, tol=.036, moved=[((-11.8, .5, -8.6, 23.2), even, STEPS), ((-13.5, -1.3, -13.2, 21.6), lambda q: q + [-.302, 0], LIFTS), ((-11.7, -1.3, -11.4, 21.6), lambda q: q + [-.205, 0], LIFTS)])
     from projects.real14 import ground as G, shelter as H; site = [p for p in w.parts if p.group in ("site", "shelter")]
     if want("shelter"):
-        f = H.PLACE; loc = [C.S and __import__("dataclasses").replace(p, solid=p.solid.transform(back(f))) for p in w.parts if p.group == "shelter"]; cmp("shelter plan", "shelter", loc, C.View.plan(-1.05), (-9.7, -11.2, 13.2, 3.2), PLAN, also=[P(loc, "stair", "light well", "grating", "glass", "frames")])
+        f = H.PLACE; loc = w.home(f, "shelter"); cmp("shelter plan", "shelter", loc, C.View.plan(-1.05), (-9.7, -11.2, 13.2, 3.2), PLAN, also=[P(loc, "stair", "light well", "grating", "glass", "frames")])
     if want("site"): cmp("site plan", "site", w.parts, C.View.plan(99), (-24, -21, 37, 98), SITE + COMMON, joints=True, px=3000, known=[H.PLACE.geom(H.OUT), G.INNER, G.OUTER, G.CAR, G.DRIVE], also=[P(w.parts, "^stair$", "covers"), P([p for p in w.parts if p.storey == "7 attic"], "slab over", "skylight", "walls", "hatch"), P([p for p in w.parts if p.storey == "7 attic"], "^parapet")])
     if want("levels"): levels(sh, w, G)
     return R
-
-
-def back(f):
-    """the inverse of a frame as a matrix for solids"""
-    T = np.zeros((3, 4)); T[:2, :2] = f.R.T; T[2, 2] = 1; T[:2, 3] = -f.R.T @ f.o; T[2, 3] = -f.dz; return T
 
 
 def levels(sh, w, G):

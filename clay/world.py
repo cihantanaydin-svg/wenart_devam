@@ -23,6 +23,7 @@ class Part:
 class World:
     def __init__(self):
         self.parts: list[Part] = []
+        self.notes = {}     # outlines the checks need besides the solids (plot, painted lines); they are kept with the model
 
     def add(self, name, solid, group="site", storey="ground", kind="", inferred=""):
         if solid is None or solid.is_empty():
@@ -36,6 +37,10 @@ class World:
         """a building modelled once, placed at its position, rotation, mirroring and level"""
         for p in other.parts:
             self.parts.append(replace(p, solid=frame.solid(p.solid), group=group))
+
+    def home(self, frame, group):
+        """the parts of a placed building in its own frame again, to compare them with its own sheets. Works on the finished model from a file too, where the building before placing is gone"""
+        return [replace(p, solid=frame.back(p.solid)) for p in self.parts if p.group == group]
 
     def pick(self, group="*", storey="*", name="*", kind="*", skip=()):
         return [p for p in self.parts if fnmatch.fnmatch(p.group, group) and fnmatch.fnmatch(p.storey, storey)
@@ -74,15 +79,15 @@ def keep(world, path):
     """write a finished model to a file, so that the picture processes need not build it again"""
     import pickle
     with open(path + ".new", "wb") as f:
-        pickle.dump([(p.name, p.group, p.storey, *mesh(p.solid), p.kind, p.inferred) for p in world.parts], f, protocol=5)
+        pickle.dump(([(p.name, p.group, p.storey, *mesh(p.solid), p.kind, p.inferred) for p in world.parts], world.notes), f, protocol=5)
     os.replace(path + ".new", path)
 
 
 def kept(path):
     import pickle
     from manifold3d import Manifold, Mesh64
-    w = World()
-    for n, g, s, V, F, k, i in pickle.load(open(path, "rb")):
+    w = World(); parts, w.notes = pickle.load(open(path, "rb"))
+    for n, g, s, V, F, k, i in parts:
         w.parts.append(Part(n, g, s, Manifold(Mesh64(vert_properties=V, tri_verts=F.astype(np.uint64))), k, i))
     return w
 

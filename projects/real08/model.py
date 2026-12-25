@@ -47,5 +47,5 @@ def build():
     from projects.real08 import base, tower, block_c, ground
     if "w" not in _B:
         d, sh = load(); w = World(); BX = base.build(w, sh); T, TX = tower.build(sh); X = block_c.build(w, sh, TX, BX)
-        w.place(T, Frame(), "tower A"); w.place(T, Frame((38.55, 0), mirror=True), "tower B"); w.place(T, block_c.PLACE, "tower C"); ground.build(w, sh, X); _B.update(w=w, X=X, TX=TX, BX=BX)
+        w.place(T, Frame(), "tower A"); w.place(T, Frame((38.55, 0), mirror=True), "tower B"); w.place(T, block_c.PLACE, "tower C"); ground.build(w, sh, X); w.notes = {k: X[k] for k in ("plot", "inner", "bays")}; _B.update(w=w, X=X, TX=TX, BX=BX)
     return _B["w"]

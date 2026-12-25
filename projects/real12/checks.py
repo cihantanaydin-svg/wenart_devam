@@ -53,16 +53,16 @@ FIN = (dict(layer="kaplama.*"), "floor finish 3 and 5 cm over the slab, coping p
 RAILS = (dict(layer="kesit_.*metal-mal.*|kesit_.*gor-2.*|merdi.*|metal-mal.*"), "handrail and posts: they run on past the last step, ends 5 to 15 cm beside the model")
 GRID = (dict(layer="gor-4.*", test=lambda p: L(p) > .5 and (up(p) or flat(p))), "square hatch that means glass; bars from the south facade; columns behind the walls of the technical floor")
 LOWST = "stair -4.00 to 0.00 with its landing, doors and glass drawn 80 to 98 cm further north and with 24 risers; both plans place it further south, 25 risers"
-OWN["aa"] = [(dict(handle={"887DC"}), "top of the basement roof under the lawn: concrete against earth, both cut, no edge between them"), FIN, LEVEL, (dict(test=inb(30.8, -4.3, 40.7, .02), layer="kolon.*|cam.*|dograma.*|kesit.*|duv.*|merdi.*"), LOWST), (dict(test=inb(38.5, -.05, 43, 2.75), layer="cam.*|duv.*|dograma.*|gor.*"), "glass wall with a double door at the stair of the ground floor: the ground floor plan shows an open hall"), PROF, RAILS, (dict(layer="gor-1.*|gor-2.*|gor-3.*"), "edges seen behind"), GRID]
+OWN["aa"] = [FIN, LEVEL, (dict(test=inb(30.8, -4.3, 40.7, .02), layer="kolon.*|cam.*|dograma.*|kesit.*|duv.*|merdi.*"), LOWST), (dict(test=inb(38.5, -.05, 43, 2.75), layer="cam.*|duv.*|dograma.*|gor.*"), "glass wall with a double door at the stair of the ground floor: the ground floor plan shows an open hall"), PROF, RAILS, (dict(layer="gor-1.*|gor-2.*|gor-3.*"), "edges seen behind"), GRID]
 one = lambda why, *h: (dict(handle=set(h), test=lambda p: True), why)
-BB = [one("roof of the basement beside the towers level at -0.90 and 15 cm thick; both facades and the ground floor plan let the garden fall 3 %: -1.02 here, section A-A: 32 cm", "8818A", "8824D", "8824F", "8824A", "88197"),
+BB = [one("roof of the basement beside the towers level at -0.90 and 15 cm thick; both facades and the ground floor plan let the garden fall 3 %: -1.02 here, section A-A: 32 cm", "8818A", "8824D", "8824F", "8824A", "88197", "88199", "8818C"),
       one("landing between +-0.00 and +3.00 after 8 risers; the ground floor plan numbers 9 and 10", "DE3A5", "DEFF2"),
       one("toilets in the middle of the first basement (BAY WC, ENGELLI WC, BAYAN WC); the plan has parking places there", "88291", "88292", "88297", "88298"),
       one("wall with a double door across the car park, first basement; not on the plan", "882C6", "882C7"),
       one("inner faces of the lift head walls 5 cm beside the roof plan", "88CE3", "88D05", "88CFD", "88CE9"),
       one("beam 25 x 60 under the stair landing, drawn as a box inside the outer wall; wall and beam are one piece", "DF3C0", "DF142", "DEFF0", "DF077", "DEFC9", "DEF52", "D0CB5"),
       one("landing between the towers where the ramp comes up through it; the section leaves the ramp out", "88251"),
-      one("outer face of basement and lift pit: concrete against earth, both cut, no edge between them", "88368", "88199", "8836E", "88364", "88185", "88366"),
+      one("outer face of a lift pit, at a place where the shift between section and plans jumps", "8836E"),
       one("inner face of the outer wall beside the slab -4.00: 15 cm thick here, 32 cm in section A-A", "88198"),
       one("wall face where a floor or the steel deck runs into it: one piece", "881F4", "88229", "E3DDA"),
       one("less than 25 cm of a long line, at a place where the shift between section and plans jumps", "88187", "88192", "88194", "8824E", "88312", "88340", "88374", "88376", "88379", "8837A", "8837E", "8837F", "8841A", "88CF5", "88CF6", "88CF9", "DE42D"),

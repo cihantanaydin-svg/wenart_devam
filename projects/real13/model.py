@@ -42,9 +42,9 @@ CUT_AA, CUT_BB = -1.227, 5.339                # section lines (roof plan, layer 
 @once
 def build():
     """the whole site"""
-    from projects.real13 import building
+    from projects.real13 import building, openings
     if "w" not in _B:
-        d, sh = load(); w = World(); b, X = building.build(sh, True); w.place(b, Frame(), "building"); _B["w"] = w
+        d, sh = load(); w = World(); b, X = building.build(sh, True); w.place(b, Frame(), "building"); w.notes["moves"] = list(openings.MOVES); _B["w"] = w
         try:
             from projects.real13 import ground; ground.build(w, sh, X)
         except ImportError:

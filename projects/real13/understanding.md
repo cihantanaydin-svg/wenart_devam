@@ -1,6 +1,6 @@
 # real13: what is on the plot
 
-One building between two roads: the 25 m road (east, +-0.00) and the 10 m road (south, about -1.6). Neighbours north (plot 6) and west (plot 8).
+One building between two roads: the 25 m road (east, +-0.00) and the 10 m road (south, about -1.6). Neighbours north and west.
 Origin: axes 1 / A, x to the 25 m road, y = 0 on the entrance side, z = written levels. File in centimetres; the two site plans at a quarter of the scale.
 
 | Storey | Floor | What |

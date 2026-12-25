@@ -18,7 +18,7 @@ def views():
     q = [(x, y, z) for x, y in ((-1, -1.5), (10, -1.5), (-1, 14.4), (10, 14.4)) for z in (0, 2.4)]; ql = [(x, y, z) for x, y in ((0, -5), (12, -5), (0, 19), (12, 19)) for z in (0, 2.4)]
     for n, (k, z, p) in {30: ("second_basement", -4.35, ql), 31: ("first_basement", -1.75, q), 32: ("ground_floor", 1.0, q), 33: ("floor_1", 3.75, q), 34: ("floor_3", 9.25, q), 35: ("attic", 12.0, q)}.items(): v[f"{n}_{k}"] = (k, *shots.fit([(x, y, a + z) for x, y, a in p], 262, 58, 38, ratio=1.0), 38, dict(ratio=1.0, fill=.35))
     for n, (k, c, w, r) in {40: ("second_basement", (6, 7), 26, 1.0), 41: ("first_basement", (4.5, 6.3), 18, .95), 42: ("ground_floor", (4.5, 5.8), 18, .95), 43: ("floor_1", (4.5, 6.4), 19, .95), 44: ("floor_3", (4.5, 6.4), 19, .95), 45: ("attic", (4.5, 6.4), 19, .95), 46: ("roof", (4.5, 6.4), 21, .95)}.items(): v[f"{n}_{k}_straight"] = (k, (*c, 80), (*c, 0), ("ortho", w), dict(ratio=r, fill=.35))
-    for n, (k, d) in {50: ("front", (0, -1)), 51: ("right", (1, 0)), 52: ("rear", (0, 1)), 53: ("left", (-1, 0))}.items(): v[f"{n}_{k}_facade_straight"] = ("house front" if k == "front" else "house", (4.5 + 70 * d[0], 6.3 + 70 * d[1], 7.0), (4.5, 6.3, 7.0), ("ortho", 20), dict(ratio=1.0, sun=(d[0] * .7 - d[1] * .45 + .1, d[1] * .7 + d[0] * .45, .7)))
+    for n, (k, d) in {50: ("front", (0, -1)), 51: ("right", (1, 0)), 52: ("rear", (0, 1)), 53: ("left", (-1, 0))}.items(): v[f"{n}_{k}_facade_straight"] = (f"house {k}" if k in ("front", "rear") else "house", (4.5 + 70 * d[0], 6.3 + 70 * d[1], 7.0), (4.5, 6.3, 7.0), ("ortho", 20), dict(ratio=1.0, sun=(d[0] * .7 - d[1] * .45 + .1, d[1] * .7 + d[0] * .45, .7)))
     v["54_section_AA_straight"] = ("aa", (5, -70, 4.8), (5, 6, 4.8), ("ortho", 22.5), cut(1.0)); v["55_section_BB_straight"] = ("bb", (-70, 7.2, 4.8), (6, 7.2, 4.8), ("ortho", 24.5), cut(1.0))
     return v
 
@@ -34,9 +34,9 @@ def world(kind):
     if kind == "aa": return shots.cut(w, (0, M.CUT_AA, 0), (0, -1, 0))
     if kind == "bb": return shots.cut(w, (M.CUT_BB, 0, 0), (-1, 0, 0))
     house = shots.sub(w, [p for p in w.parts if p.group == "block"])
-    if kind == "house": return shots.sub(w, [p for p in w.parts if not far(p) and p.storey != "garden" and p.name not in ("air shafts of the shelter",)])
-    if kind == "house front":                                  # the garden rises towards the border and would hide the basement windows: the ground is cut 40 cm in front of the wall
-        c = shots.cut(shots.sub(w, [p for p in w.parts if p.group == "site" and not far(p) and p.storey != "garden"]), (0, -.4, 0), (0, -1, 0)); c.parts += house.parts; return c
+    if kind == "house": return shots.sub(w, [p for p in w.parts if not far(p) and (p.storey != "garden" or p.name == "guard over the ramp") and p.name not in ("air shafts of the shelter",)])
+    if kind in ("house front", "house rear"):                                  # the garden rises towards the border and would hide the basement windows: the ground is cut close to the wall
+        c = shots.cut(shots.sub(w, [p for p in w.parts if p.group == "site" and not far(p) and (p.storey != "garden" or p.name == "guard over the ramp")]), *(((0, -.4, 0), (0, -1, 0)) if kind == "house front" else ((0, 13.45, 0), (0, 1, 0)))); c.parts += house.parts; return c
     if kind == "stair": return shots.cut(shots.cut(house, (3.32, 0, 0), (-1, 0, 0)), (0, 7.49, 0), (0, 1, 0))
     if kind == "side": return shots.cut(shots.cut(house, (3.6, 0, 0), (-1, 0, 0)), (0, 0, 11.5), (0, 0, -1))
     if kind in ("dormers", "side dormer"):

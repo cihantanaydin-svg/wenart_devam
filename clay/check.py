@@ -30,9 +30,9 @@ class View:
 
 def edges(parts, view, step=0.03, angle=12.0, delta=0.004, eps=0.006, joints=True):
     """visible edges of the model in a view -> (points (n,2), part index per point, segment id per point, segments)
-    joints=False: where two parts lie in one plane their joint is no edge"""
+    joints=False: where two parts lie in one plane their joint is no edge (but a face of concrete against cut earth is one)"""
     import trimesh
-    V, F, owner, n = [], [], [], 0
+    V, F, count, n = [], [], np.zeros(len(parts), int), 0          # count: triangles of each part
     E = []
     for k, p in enumerate(parts):
         m = p.solid
@@ -45,7 +45,7 @@ def edges(parts, view, step=0.03, angle=12.0, delta=0.004, eps=0.006, joints=Tru
         a = t.face_adjacency_angles; i = a > np.radians(angle if p.kind != "plant" else 60)
         nz = t.face_normals[t.face_adjacency][:, :, 2]; i |= (a > np.radians(0.2)) & (np.abs(nz).max(1) > 1e-6) & (nz.min(1) <= 1e-6) & (nz.max(1) >= -1e-6) & (nz[:, 0] * nz[:, 1] <= 1e-9)      # horizon of a curved surface
         E += [(v0, v1, k) for v0, v1 in zip(t.vertices[t.face_adjacency_edges[i, 0]], t.vertices[t.face_adjacency_edges[i, 1]])]
-        V.append(t.vertices); F.append(t.faces + n); n += len(t.vertices)
+        V.append(t.vertices); F.append(t.faces + n); n += len(t.vertices); count[k] = len(t.faces)
     if not E:
         return np.zeros((0, 2)), np.zeros(0, int), np.zeros(0, int), []
     me = Rays(np.vstack(V), np.vstack(F))
@@ -69,6 +69,8 @@ def edges(parts, view, step=0.03, angle=12.0, delta=0.004, eps=0.006, joints=Tru
     if not joints:
         (f1, z1), (f2, z2) = side; ok = (f1 >= 0) & (f2 >= 0); n = np.zeros(len(P), bool)
         n[ok] = (np.abs(np.einsum("ij,ij->i", me.normals[f1[ok]], me.normals[f2[ok]])) > .9999) & (np.abs(z1[ok] - z2[ok]) < 1.5e-3 + 2 * delta * np.linalg.norm(me.normals[f1[ok], :2], axis=1) / np.maximum(np.abs(me.normals[f1[ok], 2]), 1e-6))
+        if view.near is not None:                      # in a cut the face of a wall, slab or footing against the earth is a drawn line, although both lie in the cut plane
+            kind = np.repeat([p.kind in SOIL for p in parts], count); n[ok] &= ~((kind[f1[ok]] != kind[f2[ok]]) & (np.abs(z1[ok] - view.near) < .002) & (np.abs(z2[ok] - view.near) < .002))
         vis &= ~n
     return P[vis, :2], own[vis], seg[vis], [(a[:2], b[:2], k) for a, b, k in E]
 
@@ -136,10 +138,11 @@ def reason(e, sheet, rules):
     return None
 
 
+SOIL = ("ground", "paving")         # masses that go down into the earth: a line inside them may be a wall that is missing
 HARD = r"(?i).*(duv|kolon|perde|beton|k[iİı]r[iİı][sşŞ]|wall|column|concrete|A-BA\b|b\.a\b).*"         # layers that hold the structure itself
 
 
-def compare(name, sheet, parts, view, box, rules=(), extra=(), known=(), kinds=None, tol=0.03, out=None, px=2400, bit=0.12, say=True, joints=True, also=(), moved=(), hard=HARD, loose=("ground",)):
+def compare(name, sheet, parts, view, box, rules=(), extra=(), known=(), kinds=None, tol=0.03, out=None, px=2400, bit=0.12, say=True, joints=True, also=(), moved=(), hard=HARD, loose=SOIL):
     """both directions for one sheet, judged point by point along every line.
     rules: written reasons for drawn lines that are no part of the model; known: outlines the model uses although no edge shows them
     (openings, painted lines); extra: reasons for model parts that the sheet does not draw [(name pattern, text)].
@@ -389,8 +392,15 @@ def swings(sheet, parts, level, layer=".*", at=1.0, r=(.4, 1.4), kinds=("door", 
         if np.linalg.norm(b - a) / w < 2 ** .5 - .12: s = np.sign(np.linalg.det([a - c, b - c])); ends += [c + s * np.array([-(a - c)[1], (a - c)[0]]), c - s * np.array([-(b - c)[1], (b - c)[0]])]
         near = D.buffer(-.12).intersection(Polygon([c, *q]).buffer(.15))                            # a leaf built half open fills neither side: one piece from the hinge outwards will do as well
         if any(D.intersection(l).length > .7 * l.length for l in (LineString([c, v]) for v in ends)) or any(n.distance(Point(c)) < .3 * w and max(np.linalg.norm(np.array(v) - c) for v in n.exterior.coords) > .7 * w for n in getattr(near, "geoms", [near]) if n.geom_type == "Polygon" and not n.is_empty): continue
-        out.append((e.handle, tuple(np.round(c, 2).tolist()), round(float(w), 2)))
-    return out
+        out.append((e.handle, tuple(np.round(c, 2).tolist()), round(float(w), 2), c, (m - c) / w))
+
+    def leaf(c, w):          # a straight line from the hinge, as long as the arc is wide
+        for e in sheet.ents(kind=["line", "poly"], box=(*(c - w), *(c + w))):
+            q = sheet.pts(e); l = np.linalg.norm(np.diff(q, axis=0), axis=1); near = np.minimum(np.linalg.norm(q[:-1] - c, axis=1), np.linalg.norm(q[1:] - c, axis=1)) < .07
+            if (near & (l > .8 * w) & (l < 1.15 * w)).any(): return True
+        return False
+    corner = lambda t: any(o is not t and np.linalg.norm(o[3] - t[3]) < .02 and .02 < abs(o[2] - t[2]) < .3 and o[4] @ t[4] > .98 for o in out) and not leaf(t[3], t[2])          # two arcs round one centre and no leaf: the rounded corner of a wall or parapet
+    return [t[:3] for t in out if not corner(t)]
 
 
 def marks_plan(sheet, parts, symbols, reach=1.0, tol=.04, pattern=MARK, near=(0, .15, .3, .5), lid=None):

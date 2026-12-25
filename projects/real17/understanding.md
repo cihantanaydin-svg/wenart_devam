@@ -1,7 +1,7 @@
 # real17: what the drawings say
 
 **One corner building** (main street in front, side street beside it): basement with two stores, two shops, three equal floors with two flats
-each, attic rooms of flats 5 and 6 under a tiled roof with cut-in terraces, dormers, a lift tower. It stands wall to wall with plot 15 (6 cm joint).
+each, attic rooms of flats 5 and 6 under a tiled roof with cut-in terraces, dormers, a lift tower. It stands wall to wall with one neighbour (6 cm joint).
 
 **File.** Everything in centimetres at one scale. Plans repeat every 2539.21 units: basement, ground, 1st+2nd, 3rd, attic, roof. All sixteen columns stand
 on each other to the millimetre. Sections A-A (looks to the neighbour) and B-B (looks to the front street), three facades (front, the side street, back); the fourth

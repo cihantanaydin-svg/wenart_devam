@@ -25,12 +25,13 @@ work on drawings never seen before. The user reads short, simple English and wan
 
 **Run.** New project: `/clay <p>` (`.claude/commands/clay.md`: the steps in order). Finished project: `python3 -m projects.<p>.run` does everything (20 to 40 min): checks, sheet pictures, overlays, clay, .blend, .glb (`clay/run.py`). Single
 steps: `projects.<p>.checks [name]`, `projects.<p>.pictures [name | all:01,16] [width] [samples]`, `projects.<p>.run files`. The results
-land in the work folder (`OUT` in `model.py`). Done: real04, real07, real17, real13, real08, real12, real14. While working: `python3 -m clay.desk` (survey, test pictures, single spots, checks, delivery). `./setup.sh` installs the tools once per machine
+land in the work folder (`OUT` in `model.py`). Done: real04, real07, real17, real13, real08, and the honest test real12, real14, real18. While working: `python3 -m clay.desk` (survey, test pictures, single spots, checks, delivery). `./setup.sh` installs the tools once per machine
 (Python packages, LibreDWG with one fix). Set `CLAY_DRAWINGS` to the folder that holds `real04/deneme1.dwg` and so on.
 
 **Client drawings, overlays, renders, .blend and .glb never go into git: this repository is public.** The same for what the title block says: no street, town, plot number or name in code, page or commit message.
 
-**Order.** The five test projects are done. Next the honest test, each by a fresh session with no hints: real12, real14 (both built, reviewed), real18. A gap is fixed in the method or the kit, never only in the project.
+**Order.** All eight projects are built. The honest test (real12, real14, real18, fresh sessions, no hints) gave: the buildings, their places and storeys were right at the first go, but every builder left 5 to 13 real faults in the parts that only strangers saw (missing doors,
+holes at stairs, floating chimneys, beams). Two rounds of strangers cleared them, so step 6 is never skipped. A gap is fixed in the method or the kit, never only in the project. After a change in `clay/`: `projects.<p>.run checks` for all projects.
 
 **Traps hit so far**
 *Reading*
@@ -51,5 +52,6 @@ land in the work folder (`OUT` in `model.py`). Done: real04, real07, real17, rea
 - A written reason can hide a fault. So can a guess about a small leftover: 0.5 m of "kerb" was the end of a roof 24 cm too low. Excuse single lines by handle, never a layer or a box (both hid real faults), and look at every excused spot in the clay.
 - `CLAY_SPOTS=1` prints the place of every open line. A rule for a kind of line ("slanted = window sign") needs a length limit, or it swallows a roof slope.
 - A line check does not see earth inside a light well, a slab missing over a room, a slot at a window: only eyes and `buried` do. Two outlines that miss each other by a hair leave a wall 2 to 10 mm thick, as high as the real one: `check.fins` finds it, `solid.clean` removes it.
+- Checks and pictures take the finished model from a file: ask only `World` for things (`w.home(frame, group)` = a placed building in its own frame, `w.notes` = plot and painted lines), never a variable that `build()` leaves behind.
 - Light at half size, edge lines by rays at double size (`clay/rays.py`; the embree default slips between triangles). Three pictures at once is the limit of 15 GB.
 - Model space may hold exploded copies of the sheets, all level numbers gone; the originals lie in blocks that are drawn nowhere (`survey` lists them, `dwg.load(.., block=)` reads one). Draw lines from one, numbers from the other. The plotted copy of a sheet can show things the original does not have (a ladder): lay them over each other.

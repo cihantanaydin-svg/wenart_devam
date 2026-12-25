@@ -31,7 +31,7 @@ Facades and sections: the ground on the A side is dug away from +1.31 / +1.40 to
 | stair in section A-A | first flight cut; the cut line on all plans runs through the second flight | plans (section = mirrored) |
 | dormers | plan: in the room wall; front and rear facade: 78 cm in front of it; four different heights | all four alike, sill 13.56 and ridge 14.36 as on the front facade; the face stands where the sill meets the roof; front and rear ridge end on the hip with a small slope (tip as on the plan) |
 | garage behind the house | plan 6.20 m, area table 19.10 / 18.70; section B-B 3.16 m | plan |
-| ground behind the house | section B-B level 0.00; rear facade and site plan fall from 0.00 to -0.69 | rear facade |
+| ground behind the house | section B-B level 0.00; rear facade falls from 0.00 to -0.69; site plan 10.00 and 6.45 at the rear corners | rear facade at the house, straight on to the corners |
 | level mark on the first basement plan | +1.00 | -1.75 (sections, facades) |
 | ramp | site plan at the end of the house (y = 11.1), basement plan a line at y = 4.0, section A-A -3.61 at y = 5.6 | level from side to side, 15 % from the border (6.02): -3.65 at y = 5.6 |
 | street and border | corners of the plot 8.96 and 6.02, road axis 8.47 to 6.07, 5 m further out | border straight between its corners, straight cross fall to the axis; the street dips towards the mouth of the ramp |

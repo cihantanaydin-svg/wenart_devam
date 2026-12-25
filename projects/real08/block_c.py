@@ -43,16 +43,16 @@ def low(w, sh):
     p, z = P.climb([(57.43, 40.05), (57.43, 38.55), (57.86, 38.55), (57.86, 41.30)], te, LOW, r, z1=YARD); a("railing of the escape stair", S.balustrade(p, z, RAIL, ends=0, wide=.04), "guard")
     hole = box(57.883, 37.193, 58.933, 41.39); rim = [(57.95, 37.07), (59.06, 37.07), (59.06, 41.30)]; a("guard at the escape stair", S.balustrade(rim, YARD, ends=.05), "guard", "3 m drop beside the yard")
     # ---- car park
-    a = lambda n, m, k, y="": add(n, m, P0, C0, k, y); wl = [box(53.40, y0, 53.95, y0 + 2.20) for y0 in (26.55, 17.05, 7.05)]; gate = box(41.90, 22.40, 42.15, 24.90); ld = box(50.533, 35.15, 51.533, 35.40)
-    ww = [box(53.15, y0 + .60, 53.40, y0 + 1.60) for y0 in (26.55, 17.05, 7.05)]; H = [(g, -1.25, -.58) for g in ww] + [(gate, LOW, -.75), (ld, LOW, LOW + 2.10)]; pocket = box(41.95, 20.40, 42.10, 22.41); inn = park.buffer(-.25, join_style=2)
+    a = lambda n, m, k, y="": add(n, m, P0, C0, k, y); po = [box(53.40, q[:, 1].min(), q[0, 0], q[:, 1].max()) for q in map(s.pts, ("3994F6", "39951A", "399541"))]; wl = [box(53.40, g.bounds[1] + .20, g.bounds[2] - .20, g.bounds[3] - .20) for g in po]; gate = box(41.90, 22.40, 42.15, 24.90); ld = box(50.533, 35.15, 51.533, 35.40)
+    ww = [box(53.15, g.bounds[3] - 1.80, 53.40, g.bounds[3] - .80) for g in po]; H = [(g, -1.25, -.58) for g in ww] + [(gate, LOW, -.75), (ld, LOW, LOW + 2.10)]; pocket = box(41.95, 20.40, 42.10, 22.41); inn = park.buffer(-.25, join_style=2)
     Wp2 = join(Wp, park - inn) - unary_union([*ww, gate, ld]); a("raft", S.prism(park, LOW - SLAB, LOW) + S.prism(park - park.buffer(-.20, join_style=2), LOW - 1.32, LOW - SLAB), "slab"); a("walls and columns", P.openings(Wp2, LOW, -SLAB, H), "wall")
-    a("roof slab", S.prism(park, -SLAB, 0), "slab"); a("light wells", S.union([S.prism(box(53.40, g.bounds[1] - .20, 54.17, g.bounds[3] + .20), -1.75, 0) - S.prism(g, -1.48, 1) for g in wl]), "wall"); f_, g_, gr = [], [], []
+    a("roof slab", S.prism(park, -SLAB, 0), "slab"); a("light wells", S.union([S.prism(o, -1.75, 0) - S.prism(g, -1.48, 1) for o, g in zip(po, wl)]), "wall"); f_, g_, gr = [], [], []
     for g in ww: f, t = P.casement(1.0, -1.25, -.58, [("o", 1), ("o", 1)], sash=.02); f, t = P.set_in((53.28, g.bounds[1]), (53.28, g.bounds[3]), f, t); f_.append(f); g_.append(t)
-    for g in wl: gr += [S.prism(box(53.40, y, 53.95, y + .025), -.06, -.005) for y in np.arange(g.bounds[1] + .06, g.bounds[3] - .03, .10)]
+    for g in wl: gr += [S.prism(box(53.40, y, g.bounds[2], y + .025), -.06, -.005) for y in np.arange(g.bounds[1] + .06, g.bounds[3] - .03, .10)]
     a("light well windows", S.union(f_), "frame"); a("light well glass", S.union(g_), "glass"); a("gratings of the light wells", S.union(gr), "equipment", "section A-A draws a thin cover level with the ground")
     a("sliding gate", S.prism(box(41.985, 22.40, 42.015, 23.70), LOW + .02, -.75) + S.prism(box(42.03, 23.60, 42.06, 24.90), LOW + .02, -.75) + S.union([S.prism(box(41.97, y, 42.07, y + .06), LOW + .02, -.75) for y in (22.40, 23.62, 24.84)]), "door", "two iron leaves; the height 2.50 is not written"); a("door to block C", P.doors(it([ld]), LOW), "door")
     ducts = [box(47.93, 34.90, 48.43, 35.15), box(47.93, .15, 48.43, .40)]; a("two ducts at the end walls", S.prism(unary_union(ducts), LOW, -SLAB), "wall", "two small boxes on the plan without a text")
-    X.update(own=own, out=out, wells=wells, link=link, park=park, pwells=[box(53.40, g.bounds[1] - .20, 54.17, g.bounds[3] + .20) for g in wl], hole=hole)
+    X.update(own=own, out=out, wells=wells, link=link, park=park, pwells=po, hole=hole)
 
 
 X = {}
