@@ -63,7 +63,7 @@ if __name__ == "__main__":
 
 # ------------------------------------------------------------------ furniture
 FLAT = ("rug", "mat", "doormat", "cable", "joint", "lever", "handle", "wall lamp")                                   # one stands on them
-ON = ("cushion", "still life", "cup", "centre", "work", "lamp light", "throw", "plant", "tablelamp")       # things that lie on other things
+ON = ("bath mixer", "cushion", "still life", "cup", "centre", "work", "lamp light", "throw", "plant", "tablelamp")       # things that lie on other things
 SOFT = ("curtains", "blind")
 
 
@@ -93,15 +93,16 @@ def clashes(F, say=print):
         if r is None: continue
         wide = r.reach.buffer(.02) if n not in SOFT else r.reach.buffer(.06); out = a.difference(wide).area
         if n not in ("skirting", "switch", "socket", "blind", "curtains", "picture", "mirror") and out > .004 and z1 - z0 > .02: bad.append((r.key, n, f"{out * 1e4:.0f} cm2 inside a wall", tuple(np.round(c.coords[0], 2).tolist())))
-        if n in FLAT + ON + SOFT + ("skirting", "switch", "socket", "picture", "mirror", "pendant", "pendant_table", "pendant_bed", "spot"): continue
+        if n in FLAT + ON + SOFT + ("skirting", "switch", "socket", "picture", "mirror", "pendant", "pendant_table", "pendant_bed", "pendant_hall", "hooks", "spot"): continue
         if z0 > r.z0 + .03 and n not in ("vanity", "wc", "basin", "towel rail", "stool") and z0 < r.z0 + 1.2 and not any(m != n and abs(q1 - z0) < .03 and b.intersects(a) for m, b, q0, q1 in L): bad.append((r.key, n, f"floats {100 * (z0 - r.z0):.0f} cm over the floor", tuple(np.round(c.coords[0], 2).tolist())))
-        for q in F.gap[r.key]:
+        for q in F.gap[r.key] if n not in ("door trim", "wall panel") else ():
             if not q.glass and .5 < q.w < 1.5:
                 way = LineString([q.mid - q.n * .05, q.mid + q.n * .75]).buffer(.36, cap_style=2)
                 if a.intersection(way).area > .02: bad.append((r.key, n, "stands in a door", tuple(np.round(c.coords[0], 2).tolist())))
         for m, b, q0, q1 in L[i + 1:]:
-            if m in FLAT + ON + SOFT + ("skirting", "switch", "socket", "picture", "mirror", "spot", "pendant", "pendant_table", "pendant_bed") or min(z1, q1) - max(z0, q0) < .02: continue
+            if m in FLAT + ON + SOFT + ("skirting", "switch", "socket", "picture", "mirror", "spot", "pendant", "pendant_table", "pendant_bed", "pendant_hall", "hooks") or min(z1, q1) - max(z0, q0) < .02: continue
             k = a.intersection(b).area; pair = {n, m}
+            if n == m == "wall panel" or pair == {"wall panel", "door trim"} or "door" in pair: continue          # two walls meet in a corner
             if pair & {"chair", "deskchair"} and pair & {"table", "table_small", "desk"}: k -= .16             # a chair pushed under its table
             if n == m == "counter": k -= .06                      # in a corner the plinth of one runs in to that of the other
             if k > .008: bad.append((r.key, f"{n} + {m}", f"{k * 1e4:.0f} cm2 in one another", tuple(np.round(a.intersection(b).centroid.coords[0], 2).tolist())))

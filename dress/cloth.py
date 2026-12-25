@@ -3,8 +3,16 @@ Fine grids (8 to 15 mm) settle in seconds, that is where seams pucker and wool f
 from __future__ import annotations
 import hashlib, math, os
 import numpy as np
+from . import assets as A
 
 VERSION = 1                                                     # another number here: every stored cloth is computed again
+
+
+def _keep(path, write):
+    """stores a result in one step: several programs may want the same one at a time"""
+    os.makedirs(os.path.dirname(path), exist_ok=True); t = f"{path}.{os.getpid()}"
+    with open(t, "wb") as f: write(f)
+    os.replace(t, path)
 
 
 class Solid:
@@ -18,9 +26,12 @@ class Solid:
             if o.type != "MESH" or not len(o.data.polygons): continue
             e = o.evaluated_get(dg); m = e.to_mesh(); m.calc_loop_triangles(); v = np.empty(len(m.vertices) * 3, np.float32); m.vertices.foreach_get("co", v); M = np.array(o.matrix_world); v = v.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3]; t = np.empty(len(m.loop_triangles) * 3, np.int32); m.loop_triangles.foreach_get("vertices", t); t = t.reshape(-1, 3); e.to_mesh_clear()
             if np.linalg.det(M[:3, :3]) < 0: t = t[:, ::-1]
-            key.update(np.round(v, 3).astype(np.float32).tobytes()); E = np.sort(np.vstack([t[:, :2], t[:, 1:], t[:, ::2]]), axis=1); _, c = np.unique(E, axis=0, return_counts=True); sets.append((BVHTree.FromPolygons(v.tolist(), t.tolist()), bool((c == 2).all()), v.min(0), v.max(0))); V.append(v); T.append(t + n); n += len(v)
-        self.key = key.hexdigest(); V = np.vstack(V); self.c = cell; self.lo = lo = V.min(0) - near - 2 * cell; hi = V.max(0) + near + 2 * cell; N = np.ceil((hi - lo) / cell).astype(int) + 1; full = np.zeros(N, bool); z = lo[2] + cell * np.arange(N[2])
-        for tree, closed, a, b in sets:                         # which grid points lie inside: a ray down every column
+            key.update(np.round(v, 3).astype(np.float32).tobytes()); E = np.sort(np.vstack([t[:, :2], t[:, 1:], t[:, ::2]]), axis=1); _, c = np.unique(E, axis=0, return_counts=True); sets.append(((v, t), bool((c == 2).all()), v.min(0), v.max(0))); V.append(v); T.append(t + n); n += len(v)
+        self.key = key.hexdigest(); self.c = cell; path = f"{A.STORE}/cloth/solid_{self.key[:20]}.npz"
+        if os.path.exists(path): q = np.load(path); self.d, self.lo = q["d"].astype(np.float32), q["lo"]; self.n = np.array(self.d.shape); return
+        V = np.vstack(V); self.lo = lo = V.min(0) - near - 2 * cell; hi = V.max(0) + near + 2 * cell; N = np.ceil((hi - lo) / cell).astype(int) + 1; full = np.zeros(N, bool); z = lo[2] + cell * np.arange(N[2])
+        for (v, t), closed, a, b in sets:                       # which grid points lie inside: a ray down every column
+            tree = BVHTree.FromPolygons(v.tolist(), t.tolist())
             for i in range(max(0, int((a[0] - lo[0]) / cell)), min(N[0], int((b[0] - lo[0]) / cell) + 2)):
                 for j in range(max(0, int((a[1] - lo[1]) / cell)), min(N[1], int((b[1] - lo[1]) / cell) + 2)):
                     p = [float(lo[0] + cell * i) + 1e-5, float(lo[1] + cell * j) + 1e-5, float(b[2]) + .01]; deep, top = 0, None
@@ -33,16 +44,21 @@ class Solid:
                         if was > 0 >= deep and top is not None: full[i, j] |= (z < top) & (z > h.z)
                         p[2] = h.z - 1e-5
         d = np.where(full, -(nd.distance_transform_edt(full) - .5), nd.distance_transform_edt(~full) - .5) * cell; tree = BVHTree.FromPolygons(V.tolist(), np.vstack(T).tolist()); I = np.argwhere((np.abs(d) < 2.6 * cell)); sign = np.where(full[tuple(I.T)], -1.0, 1.0)
-        d[tuple(I.T)] = sign * np.array([(tree.find_nearest(p)[3] or 0.0) for p in (lo + cell * I).tolist()]); self.d = d.astype(np.float32); self.n = np.array(N)
+        d[tuple(I.T)] = sign * np.array([(tree.find_nearest(p)[3] or 0.0) for p in (lo + cell * I).tolist()]); self.d = d.astype(np.float32); self.n = np.array(N); _keep(path, lambda f: np.savez_compressed(f, d=self.d.astype(np.float16), lo=lo))
+
+    def _mix(self, P, D):
+        """the values of a grid at points between its nodes"""
+        q = (P - self.lo) / self.c; i = np.minimum(np.maximum(q, 0).astype(np.int32), self.n - 2); f = np.minimum(np.maximum(q - i, 0), 1).astype(np.float32); s1 = int(self.n[2]); s0 = int(self.n[1]) * s1; k = i[:, 0] * s0 + i[:, 1] * s1 + i[:, 2]; x, y, z = (f.T if D.ndim == 1 else f.T[..., None])
+        c00 = D[k] * (1 - z) + D[k + 1] * z; c01 = D[k + s1] * (1 - z) + D[k + s1 + 1] * z; c10 = D[k + s0] * (1 - z) + D[k + s0 + 1] * z; c11 = D[k + s0 + s1] * (1 - z) + D[k + s0 + s1 + 1] * z; return (c00 * (1 - y) + c01 * y) * (1 - x) + (c10 * (1 - y) + c11 * y) * x, q
 
     def at(self, P):
         """distance to the surface at points (n, 3)"""
-        q = (P - self.lo) / self.c; i = np.clip(np.floor(q).astype(np.int32), 0, self.n - 2); f = np.clip(q - i, 0, 1).astype(np.float32); s1 = int(self.n[2]); s0 = int(self.n[1]) * s1; k = i[:, 0] * s0 + i[:, 1] * s1 + i[:, 2]; D = self.d.ravel(); x, y, z = f.T
-        c00 = D[k] * (1 - z) + D[k + 1] * z; c01 = D[k + s1] * (1 - z) + D[k + s1 + 1] * z; c10 = D[k + s0] * (1 - z) + D[k + s0 + 1] * z; c11 = D[k + s0 + s1] * (1 - z) + D[k + s0 + s1 + 1] * z; d = (c00 * (1 - y) + c01 * y) * (1 - x) + (c10 * (1 - y) + c11 * y) * x; o = q - np.clip(q, 0, self.n - 1); return d + np.sqrt((o * o).sum(1)) * self.c
+        d, q = self._mix(P, self.d.ravel()); o = q - np.minimum(np.maximum(q, 0), self.n - 1); return d + np.sqrt((o * o).sum(1)) * self.c
 
     def out(self, P):
         """the way out of the solid at these points"""
-        e = .7 * self.c; g = np.stack([self.at(P + v) - self.at(P - v) for v in (np.eye(3, dtype=np.float32) * e)], axis=1); return g / np.maximum(np.linalg.norm(g, axis=1), 1e-6)[:, None]
+        if not hasattr(self, "g"): self.g = np.stack(np.gradient(self.d), -1).reshape(-1, 3)
+        g = self._mix(P, self.g)[0]; return g / np.maximum(np.sqrt((g * g).sum(1)), 1e-6)[:, None]
 
 
 def _pull(A, B, l, k, squeeze=1.0, stick=False):
@@ -104,7 +120,7 @@ def settle(X, D, solid=None, secs=1.0, sub=1200, g=9.8, stretch=1.0, squeeze=1.0
                 if m.any(): i = near[m]; Q = Q[m]; d = d[m]; u = solid.out(Q); Q = Q - u * d[:, None]; w = Q - P.reshape(-1, 3)[i]; w -= u * (w * u).sum(1)[:, None]; r = np.sqrt((w * w).sum(1)) + 1e-9; F[i] = Q - w * np.minimum(1.0, mu * -d / r + .02)[:, None]
         if pin is not None: X[:, pin] = fixed
         V = (X - P) * np.float32(sub)
-    if path: os.makedirs(store, exist_ok=True); np.save(path, X)
+    if path: _keep(path, lambda f: np.save(f, X))
     return X
 
 
@@ -130,18 +146,18 @@ def lean(P, solid, back=(0, 1), sink=.008, most=.45):
     """moves a stiff thing (sheets of points) down until it stands and back until it leans on something -> its new place"""
     P = np.array(P, np.float32); F = P.reshape(-1, 3); b = np.array([*back, 0], np.float32); gone = 0.0
     for _ in range(80):                                         # what starts inside something comes forward first
-        s = float(solid.at(F).min()) + sink
+        s = float(solid.at(F[::3]).min()) + sink
         if s >= 0: break
         F -= b * min(max(-s, .004), .04)
     for _ in range(6):
         for way, lim in ((np.array([0, 0, -1], np.float32), 9.0), (b, most)):
             q = 0.0
             for _ in range(60):
-                s = float(solid.at(F).min()) + sink
+                s = float(solid.at(F[::3]).min()) + sink
                 if s < 5e-4 or (way is b and gone + q + s > lim): break
                 F += way * s; q += s
             gone += q if way is b else 0
-        s = float(solid.at(F).min()) + sink
+        s = float(solid.at(F[::3]).min()) + sink
         if s > -5e-4: F -= b * .002; gone -= .002                # a hair off the back, then down again
     return P
 

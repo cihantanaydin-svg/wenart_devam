@@ -8,7 +8,7 @@ import numpy as np
 def finish(im, k=1.0, seed=1):
     import cv2
     a = np.asarray(im.convert("RGB")).astype(np.float32) / 255; h, w = a.shape[:2]; lin = a ** 2.2; l = lin @ np.array([.2126, .7152, .0722], np.float32)
-    hot = lin * np.clip((l - .62) / .38, 0, 1)[..., None]; glow = sum(cv2.GaussianBlur(hot, (0, 0), w * s) * g for s, g in ((.003, .45), (.012, .33), (.045, .22))); lin = lin + glow * .085 * k          # halation round windows and lamps
+    hot = lin * np.clip((l - .84) / .16, 0, 1)[..., None]; glow = sum(cv2.GaussianBlur(hot, (0, 0), w * s) * g for s, g in ((.003, .45), (.012, .33), (.045, .22))); lin = lin + glow * .085 * k          # halation round windows and lamps
     y, x = np.mgrid[0:h, 0:w].astype(np.float32); r = np.hypot((x - w / 2) / w, (y - h / 2) / w) / .574; lin *= (1 - .11 * k * r ** 2.4)[..., None]; a = np.clip(lin, 0, 1) ** (1 / 2.2)
     g = np.random.default_rng(seed); n = cv2.GaussianBlur(g.normal(0, 1, (h, w)).astype(np.float32), (0, 0), .75 * w / 2560 + .15); n /= n.std(); c = g.normal(0, 1, (h // 2 + 1, w // 2 + 1, 3)).astype(np.float32); c = cv2.resize(cv2.GaussianBlur(c, (0, 0), .8), (w, h)); c /= c.std(); m = a.mean(2); amp = .0062 * k * (1.25 - .75 * m); a = a + (n * amp)[..., None] + c * (amp * .35)[..., None]
     from PIL import Image

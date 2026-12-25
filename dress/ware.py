@@ -14,16 +14,17 @@ def dee(w, l, n=48, back=.35):
     return np.vstack([a, np.c_[np.full(7, -w / 2), -l * back * (1 - s)], [[-w / 2 + e, -e / 3], [w / 2 - e, -e / 3]], np.c_[np.full(7, w / 2), -l * back * s]])
 
 
-def wc(g, s, plate="chrome"):
+def wc(g, s, plate="chrome", sides=(1, -1)):
     """wall-hung bowl with a slim soft-close seat, flush plate, paper roll with its loose end, brush"""
     w, l = .36, .53; o = dee(w, l); c = lambda k, dy=0.0: np.c_[o[:, 0] * k, o[:, 1] * (k * .5 + .5) + dy]
     R = [ring(c(.42), .115), ring(c(.52), .12), ring(c(.70), .16), ring(c(.86), .22), ring(c(.96), .29), ring(c(1.0), .345), ring(c(1.0), .388), ring(c(.99), .393)]; g.loft(R, CER)
     for z0, z1, k in ((.3955, .409, .995), (.411, .430, 1.0)): q = dee(w * k, l * k * .985); g.loft([ring(q, z0, .985), ring(q, z0 + .003), ring(q, z1 - .006), ring(q, z1 - .002, .985), ring(q, z1, .955)], dict(kind="ceramic", gloss=.86))
     [g.lathe([(.011, -.05), (.011, .05)], CER, at=(x, -.03, .415), n=20) for x in (-.09, .09)]
     g.block((-.123, -.010, .96), (.123, 0, 1.124), s[plate], .003); [g.block((x - .052, -.0135, .985), (x + .052, -.009, 1.10), s[plate], .002) for x in (-.057, .057)]
-    x = .36; g.tube([(x, 0, .72), (x, -.05, .72)], .008, s["tap"]); g.tube([(x, -.05, .72), (x - .14, -.05, .72)], .006, s["tap"]); g.lathe([(.022, -.012), (.022, .0)], s["tap"], at=(x, -.001, .72)).rotation_euler = (math.pi / 2, 0, 0)
-    pap = dict(kind="cloth", tex="hessian_230", dye="#fbfaf7", sheen=.1, relief=.25); r = g.lathe([(.020, -.05), (.054, -.05), (.055, -.048), (.055, .048), (.054, .05), (.020, .05)], pap, n=48); r.rotation_euler = (0, math.pi / 2, 0); r.location = (x - .075, -.05, .72 - .036); t = np.linspace(0, 1, 14); X = np.array([[(x - .125 + .10 * u, -.05 - .055 - .003 * math.sin(3 * v), .684 - .10 * v + .002 * math.sin(9 * u) * v) for u in np.linspace(0, 1, 8)] for v in t]); g.sheet(X, np.dstack([X[..., 0], X[..., 2]]), pap)
-    q = -.33; g.lathe([(.045, 0), (.046, .004), (.046, .20), (.044, .205), (.018, .207)], s["tap"], at=(q, -.09, 0)); g.tube([(q, -.09, .2), (q, -.09, .38)], .006, s["tap"])
+    if sides:                                                  # paper on the first free side
+        x = .36 * sides[0]; e_ = sides[0]; g.tube([(x, 0, .72), (x, -.05, .72)], .008, s["tap"]); g.tube([(x, -.05, .72), (x - .14 * e_, -.05, .72)], .006, s["tap"]); g.lathe([(.022, -.012), (.022, .0)], s["tap"], at=(x, -.001, .72)).rotation_euler = (math.pi / 2, 0, 0)
+        pap = dict(kind="cloth", tex="hessian_230", dye="#fbfaf7", sheen=.1, relief=.25); r = g.lathe([(.020, -.05), (.054, -.05), (.055, -.048), (.055, .048), (.054, .05), (.020, .05)], pap, n=48); r.rotation_euler = (0, math.pi / 2, 0); x -= .15 * (e_ < 0) - .30 * (e_ < 0); r.location = (x - .075, -.05, .72 - .036); t = np.linspace(0, 1, 14); X = np.array([[(x - .125 + .10 * u, -.05 - .055 - .003 * math.sin(3 * v), .684 - .10 * v + .002 * math.sin(9 * u) * v) for u in np.linspace(0, 1, 8)] for v in t]); g.sheet(X, np.dstack([X[..., 0], X[..., 2]]), pap)
+    if len(sides) > 1: q = -.33 * sides[0]; g.lathe([(.045, 0), (.046, .004), (.046, .20), (.044, .205), (.018, .207)], s["tap"], at=(q, -.09, 0)); g.tube([(q, -.09, .2), (q, -.09, .38)], .006, s["tap"])
 
 
 def basin(g, at, w=.44, d=.36, h=.115, mat=None, p=3.2, wall=.007):
@@ -124,7 +125,7 @@ def rolls(g, at, w, s, n=3, r=.05, l=.32, mat="towel"):
         for y in Y: e = b * (1 + .025 * np.sin(2 * a + p[0] + 5 * y) + .02 * np.sin(3 * a + 9 * y + p[1])); c, d = e * np.cos(a + p[2]), e * np.sin(a + p[2]); d = np.where(d < 0, d * .93, d); f = .004 * np.sin(a * .5 + p[3]) * (1 if y > 0 else -1); X.append(np.c_[x + c, at[1] + y + f * (abs(y) > l / 2 - .03), at[2] + r * .93 + d]); D.append(np.c_[A, np.full(len(a), y)])
         X, D = np.array(X), np.array(D); o = g.sheet(X, D, s[mat]); m = o.modifiers.new("t", "SOLIDIFY"); m.thickness = th * .92; m.offset = 0; m = o.modifiers.new("b", "BEVEL"); m.width = th * .25; m.segments = 2; m.limit_method = "ANGLE"
         if terry:
-            for e in (0, -1): c = X[e] - [x, 0, at[2] + r * .93]; k = 1 + np.array([-.42, .42])[:, None, None] * th / np.maximum(np.linalg.norm(c[:, ::2], axis=1), .004)[None, :, None]; E = np.where([True, False, True], c[None] * k, c[None]) + [x, 0, at[2] + r * .93]; loops(g, E, np.zeros((2, len(a), 2)), s[mat], lambda uv: np.zeros(len(uv), bool), .0005, i + 7, side=-1 if e else 1)
+            for e in (0, -1): c = X[e] - [x, 0, at[2] + r * .93]; k = 1 + np.array([-.42, .42])[:, None, None] * th / np.maximum(np.linalg.norm(c[:, ::2], axis=1), .004)[None, :, None]; E = np.where([True, False, True], c[None] * k, c[None]) + [x, 0, at[2] + r * .93]; loops(g, E, np.zeros((2, len(a), 2)), s[mat], lambda uv: np.zeros(len(uv), bool), .0005, i + 7, side=1 if e else -1)
             q = X[:, -56:]
             loops(g, q, D[:, -56:], s[mat], lambda uv: np.zeros(len(uv), bool), th * .45, i, side=-1)
 
@@ -193,11 +194,11 @@ def fronts(g, x0, x1, z0, z1, y, s, n=1, how="slab", mat="front", pull="bar", ro
             elif pull == "knob": x = b - .032 if i % 2 == 0 else a + .032; g.lathe([(.006, 0), (.006, .012), (.013, .016), (.014, .022), (.0005, .027)], s["metal"], at=(x if row == 1 else (a + b) / 2, y - .02, (d - .06 if z0 < .5 else c + .06) if row == 1 else (c + d) / 2), n=24).rotation_euler = (math.pi / 2, 0, 0)
 
 
-def sconce(g, s, how="tube", kelvin=2800, on=True, watt=5):
+def sconce(g, s, how="tube", kelvin=2800, on=True, watt=None):
     """a wall lamp: a short tube that lights up and down, or a glass globe on an arm. Back at y = 0, its middle at z = 0"""
     from .things import LUX, opal
     import bpy
-    m = s.get("sconce", s["metal"])
+    m = s.get("sconce", s["metal"]); watt = watt or (9 if how == "globe" else 5)          # a globe is mostly the only light at a mirror
     if how == "globe": g.lathe([(.045, 0), (.045, .012), (.02, .016)], m, n=36).rotation_euler = (math.pi / 2, 0, 0); g.tube([(0, -.01, 0), (0, -.09, 0), (0, -.095, .02)], .008, m, soft=1); r = .06; g.lathe([(max(r * math.sin(a), .001), .02 + r - r * math.cos(a)) for a in np.linspace(.3, math.pi - .001, 30)], opal(watt, 4 * math.pi * r * r, kelvin), at=(0, -.095, 0)).visible_shadow = False; L = ((0, -.095, .08),)
     elif how == "shade":                                       # an arm with a small fabric shade
         g.lathe([(.045, 0), (.045, .006), (.034, .012), (.012, .018)], m, n=36).rotation_euler = (math.pi / 2, 0, 0); g.tube([(0, -.015, 0), (0, -.06, -.035), (0, -.115, -.02), (0, -.12, .03)], .006, m, soft=3); g.lathe([(.014, 0), (.016, .004), (.010, .008), (.010, .05)], m, at=(0, -.12, .03), n=24); g.lathe([(.075, .045), (.048, .175)], s.get("lampshade", s.get("paper", s["linen"])), at=(0, -.12, 0), n=48).visible_shadow = False; g.lathe([(.0005, .075), (.012, .085), (.017, .105), (.010, .13), (.0005, .135)], dict(kind="glow", kelvin=kelvin, strength=1.5), at=(0, -.12, 0), n=20); L = ((0, -.12, .11),); how = "globe"

@@ -187,13 +187,6 @@ def hedge(line, z, wide=.8, high=1.4, seed=0, mat=None, leaf_=.040, many=2400, s
     return out
 
 
-def sprig(seed, mat=None, n=9):
-    g = np.random.default_rng(seed + 50); V, F, uv, pc = [], [], [], []
-    for _ in range(n):
-        c = g.normal(0, .022, 3); u = g.normal(0, 1, 3); u /= np.linalg.norm(u); w = np.cross(u, g.normal(0, 1, 3)); w /= np.linalg.norm(w); l, b = g.uniform(.022, .034), g.uniform(.008, .012); q_ = np.cross(u, w) * b * .35; k = len(V); V += [c, c + u * l * .32 + w * b * .85 + q_, c + u * l * .68 + w * b * .7 + q_, c + u * l, c + u * l * .68 - w * b * .7 + q_, c + u * l * .32 - w * b * .85 + q_]; F += [(k, k + 1, k + 2, k + 3), (k, k + 3, k + 4, k + 5)]; uv += [(.5, 0), (1, .3), (1, .7), (.5, 1), (.5, 0), (.5, 1), (0, .7), (0, .3)]; pc += [g.random(2)] * 8
-    o = _raw(f"sprig {seed}", V, F, [mat or stuff.make(dict(kind="leaf", foot="#2f3f1b", tip="#54702e", dry=.1))], uv=uv); o.data.uv_layers.new(name="piece").data.foreach_set("uv", np.asarray(pc, np.float32).ravel()); me = o.data; bpy.data.objects.remove(o); return me
-
-
 # ------------------------------------------------------------------ the land around
 def field(n, k):
     """open land: grass, dry grass and darker spots that run into each other, no even green"""
@@ -336,8 +329,9 @@ def holes(part):
     return [Polygon(r) for q in polys(g) for r in q.interiors]
 
 
-def quarter(plot, taken, seed=1, eye=None, first=24.0, z=0.0):
-    """the neighbourhood: a screen of shrubs and small trees where the next plots begin, two rows of quiet houses with trees between them, tree belts and low hills at the horizon. taken: ground that stays free (roads, the plot); eye: ground that must stay free for cameras (an outline)"""
+def quarter(plot, taken, seed=1, eye=None, first=24.0, z=0.0, ground=None):
+    """the neighbourhood: a screen of shrubs and small trees where the next plots begin, two rows of quiet houses with trees between them, tree belts and low hills at the horizon. taken: ground that stays free (roads, the plot); eye: ground that must stay free for cameras (an outline); ground: f(x, y) -> level of the land where it is not z"""
+    zed = (lambda p: z) if ground is None else lambda p: float(ground(p[0], p[1]))
     taken = taken if eye is None else taken | eye; g = np.random.default_rng(seed); L = collection("land"); used = []; trees = []; front = []; W = ("#c9bda8", "#d6cbb8", "#b9a890", "#cdc3b4", "#bfae9a"); R = ("#8d5a45", "#9a6a52", "#7a5a4a", "#6b6460"); n = 0
     for ring, gap in ((first + 10, 38.0), (first + 44, 46.0)):
         line = plot.buffer(ring, join_style=1).exterior; s = g.uniform(0, 8)
@@ -356,15 +350,16 @@ def quarter(plot, taken, seed=1, eye=None, first=24.0, z=0.0):
     B = []                                                      # shrubs at the foot of it all: no bare line where land begins
     for _ in range(420):
         p = np.asarray(plot.buffer(g.uniform(first - 1, first + 30), join_style=1).exterior.interpolate(g.random(), normalized=True).coords[0]); r_ = g.uniform(.7, 1.7)
-        if free.distance(Point(p)) > r_ + .3: B.append((*p, r_, g.uniform(1.0, 2.4), z))
+        if free.distance(Point(p)) > r_ + .3: B.append((*p, r_, g.uniform(1.0, 2.4), zed(p)))
     ring = plot.buffer(4.6, join_style=1).exterior; t = 0.0      # the green screen on the next plot: whoever looks over the garden wall sees leaves, not an empty field
     while t < ring.length:
         p = np.asarray(ring.interpolate(t).coords[0]) + g.normal(0, .35, 2); r_ = g.uniform(1.0, 1.6); t += r_ * g.uniform(1.0, 1.7)
-        if free.distance(Point(p)) > r_ + .5: B.append((*p, r_, r_ * g.uniform(1.3, 2.0), z))
+        if free.distance(Point(p)) > r_ + .5: B.append((*p, r_, r_ * g.uniform(1.3, 2.0), zed(p)))
         if g.random() < .16: q = np.asarray(plot.buffer(g.uniform(7.5, 11), join_style=1).exterior.interpolate(g.random(), normalized=True).coords[0]); free.distance(Point(q)) > 2.5 and trees.append((int(g.choice([0, 1, 3])), q, g.uniform(4.5, 6.5)))
-    bushes(B, "far bushes", seed=9, leaf_size=1.9, dense=1.25, loose=1.0, spec=dict(kind="leaf", **WILD)); hills()
+    bushes(B, "far bushes", seed=9, leaf_size=1.9, dense=1.25, loose=1.0, spec=dict(kind="leaf", **WILD))
+    if not any(t.type == "TEX_ENVIRONMENT" and t.image and "puresky" not in t.image.name for w in bpy.data.worlds if w.node_tree for t in w.node_tree.nodes): hills()          # a photographed landscape brings its own
     for k, (id, h0) in enumerate(kinds):
-        c, _ = plant(id, "1k"); copies(c, [(*p, z - .05, g.uniform(0, 6.28), h / h0) for q, p, h in trees if q == k], L, f"far {id}")
+        c, _ = plant(id, "1k"); copies(c, [(*p, zed(p) - .05, g.uniform(0, 6.28), h / h0) for q, p, h in trees if q == k], L, f"far {id}")
     return used
 
 
@@ -405,11 +400,11 @@ def border(area, line, z=0.0, seed=4, wide=.95, spec=None):
 
 
 def hills(r=1500, high=150, seed=3):
-    """low hills far away, pale with distance"""
-    g = np.random.default_rng(seed); n = 260; a = np.linspace(0, 2 * math.pi, n, endpoint=False); ph = g.uniform(0, 6.28, 8); V, F = [], []
+    """low wooded hills far away, blue with distance, a line of treetops against the sky"""
+    g = np.random.default_rng(seed); n = 1500; a = np.linspace(0, 2 * math.pi, n, endpoint=False); ph = g.uniform(0, 6.28, 8); V, F = [], []
     for j, (q, k) in enumerate(((1.0, 0), (1.16, .55), (1.4, 1.0), (1.9, 1.25))):
-        h = high * k * (.45 + .22 * np.sin(3 * a + ph[0]) + .16 * np.sin(7 * a + ph[1]) + .10 * np.sin(13 * a + ph[2] + j) + .05 * np.sin(29 * a + ph[3])); V += list(np.c_[r * q * np.cos(a), r * q * np.sin(a), np.maximum(h, 0) - 1.5])
-    F = [(j * n + i, j * n + (i + 1) % n, j * n + n + (i + 1) % n, j * n + n + i) for j in range(3) for i in range(n)]; F = [f[::-1] for f in F]; return _raw("hills", V, F, [stuff.make(dict(kind="field", green="#64766c", dry="#7b8779", dark="#52645f"))], smooth=True, col=collection("land"))
+        h = high * k * (.45 + .22 * np.sin(3 * a + ph[0]) + .16 * np.sin(7 * a + ph[1]) + .10 * np.sin(13 * a + ph[2] + j) + .05 * np.sin(29 * a + ph[3])) + (g.uniform(-3, 3, n) + 4 * np.sin(97 * a + ph[4]) * np.sin(61 * a + ph[5])) * k; V += list(np.c_[r * q * np.cos(a), r * q * np.sin(a), np.maximum(h, 0) - 1.5])
+    F = [(j * n + i, j * n + (i + 1) % n, j * n + n + (i + 1) % n, j * n + n + i) for j in range(3) for i in range(n)]; F = [f[::-1] for f in F]; return _raw("hills", V, F, [stuff.make(dict(kind="field", green="#4c5b50", dry="#626b57", dark="#3e4c46"))], smooth=True, col=collection("land"))
 
 
 def sight(views):
@@ -442,7 +437,7 @@ def pool_sun():
     dry, inside = group("not the pools", shells, "EXCLUDE"), group("only the pools", shells, "INCLUDE"); walls = bpy.data.collections.get("throws shadow in pools") or bpy.data.collections.new("throws shadow in pools")
     if b.name not in walls.children: walls.children.link(b)
     for o in suns:
-        d = o.matrix_world.to_quaternion() @ mathutils.Vector((0, 0, 1)); i = math.acos(max(-1, min(1, d.z))); r = math.asin(math.sin(i) / 1.33); h = mathutils.Vector((d.x, d.y, 0)); h = h.normalized() * math.sin(r) if h.length > 1e-6 else h; l = o.data.copy(); l.angle = math.radians(3.5); l.energy = o.data.energy * .95 * math.cos(i) / math.cos(r); q = bpy.data.objects.new("sun in the water", l); sc.collection.objects.link(q); q.rotation_euler = mathutils.Vector((h.x, h.y, math.cos(r))).to_track_quat("Z", "Y").to_euler()
+        d = o.matrix_world.to_quaternion() @ mathutils.Vector((0, 0, 1)); i = math.acos(max(-1, min(1, d.z))); r = math.asin(math.sin(i) / 1.33); h = mathutils.Vector((d.x, d.y, 0)); h = h.normalized() * math.sin(r) if h.length > 1e-6 else h; l = o.data.copy(); l.angle = math.radians(1.1); l.energy = o.data.energy * .95 * math.cos(i) / math.cos(r); q = bpy.data.objects.new("sun in the water", l); sc.collection.objects.link(q); q.rotation_euler = mathutils.Vector((h.x, h.y, math.cos(r))).to_track_quat("Z", "Y").to_euler()
         for k in ("only",): q[k] = o.get(k, "")
         q["full"] = l.energy; o.light_linking.receiver_collection = dry; q.light_linking.receiver_collection = inside; q.light_linking.blocker_collection = walls
     return shells
@@ -473,5 +468,5 @@ def around(g, views):
     for i, q in enumerate(g.get("palms", [])): copies(palm(i % 3), [(q[0], q[1], z(q, 3), r.uniform(0, 6.28), r.uniform(.94, 1.08))], col, f"palm {i}")
     plot, road = g["plot"], g.get("road"); h = g.get("z", 0.0)
     if road is not None and g.get("pavement", True): pavement(plot, road, g.get("drives", []))
-    ground_plane(h - .02, hole=g.get("hole") or plot.buffer(13.9, join_style=2, mitre_limit=2)); quarter(plot, unary_union([plot.buffer(2.2)] + ([road] if road is not None else [])), eye=sight(out), first=g.get("first", 14), z=h)
+    ground_plane(h - .02, hole=g.get("hole") or plot.buffer(13.9, join_style=2, mitre_limit=2)); quarter(plot, unary_union([plot.buffer(2.2)] + ([road] if road is not None else [])), eye=sight(out), first=g.get("first", 14), z=h, ground=None if not g.get("levels") else lambda x, y: at(x, y) if g.get("hole") is not None and g["hole"].contains(Point(x, y)) else h)
     pool_sun()

@@ -48,7 +48,7 @@ def gaps(room, parts, near=.42):
         g = next((g for g in G if g[0] @ q[0] > .99 and abs(g[1] - q[1]) < .08 and q[2] < g[3] + .16), None)
         if g: g[3] = max(g[3], q[3]); g[2] = min(g[2], q[2]); g[4] = min(g[4], q[4]); g[5] = max(g[5], q[5])
         else: G.append(list(q))
-    out = []
+    out = []; G = [g for g in G if not any(h is not g and h[0] @ g[0] > .99 and .02 < h[1] - g[1] < .5 and min(g[3], h[3]) - max(g[2], h[2]) > .6 * (g[3] - g[2]) and h[5] - h[4] > g[5] - g[4] for h in G)]          # the pane of a railing before a window is no second window
     for n, o, t0, t1, z0, z1, u in G:
         if t1 - t0 < .3: continue                             # the glass strip of a post
         inside = room.area.buffer(-.008); d = next((k for k in np.arange(0, .6, .01) if any(inside.contains(Point(n * (o + k) + u * t)) for t in (t0 - .16, t1 + .16))), .1); p, q = n * (o + d - .008) + u * (t0 - .05), n * (o + d - .008) + u * (t1 + .05); out.append(Gap(p, q, n, float(z0) - .05, float(z1) + .05, True, float(d - .008)))
@@ -157,10 +157,15 @@ class Furnish:
             cut = [(0.0, 0.0), (L, L)]
             for q in self.gap[r.key]:
                 if abs(q.n @ n) > .9 and abs((q.mid - a) @ n) < .35: t = (q.a - a) @ u, (q.b - a) @ u; cut.append((min(t) - c.get("off", .10), max(t) + c.get("off", .10)))
+            for i in its:                                       # built-in things stand on the bare wall
+                if i.kind in ("closet", "tall", "run", "shelf"):
+                    k = _foot(i).intersection(LineString([a + n * .10, b + n * .10]).buffer(.02))
+                    if not k.is_empty: t = [(np.asarray(p) - a) @ u for p in k.exterior.coords] if k.geom_type == "Polygon" else [(np.asarray(p) - a) @ u for q in k.geoms for p in q.exterior.coords]; cut.append((min(t) - .02, max(t) + .02))
             t = 0.0; free = []
             for c0, c1 in sorted(cut):
                 if c0 - t > .34: free.append((t, c0))
                 t = max(t, c1)
+            free = [q for t0, t1 in free for q in self.runs(a, u, n, t0, t1, r.z0 + .16, r.z0 + min(top, 2.0)) if q[1] - q[0] > .34]
             for t0, t1 in free:
                 g = Group("wall panel"); w = t1 - t0
                 if how == "frames":
@@ -181,6 +186,16 @@ class Furnish:
                     q = np.array(self.off(i, 0, i.d / 2)); fw = np.array([math.sin(math.radians(i.face)), -math.cos(math.radians(i.face))]); far = (q - a) @ n
                     if fw @ n > .95 and far < d + .004 and t0 - .1 < (q - a) @ u < t1 + .1: i.x += n[0] * (d + .004 - far); i.y += n[1] * (d + .004 - far)
 
+    def runs(self, a, u, n, t0, t1, z0, z1, step=.06):
+        """the stretches between t0 and t1 along a wall that really are one flat wall from z0 to z1"""
+        out = []; last = None
+        for t in np.arange(t0 + .02, t1 - .019, step):
+            s = self.flat(a + u * t, n, (z0 + z1) / 2, .03, z1 - z0); d = None if s is None or s[1] @ n < .999 else round(float((s[0] - a) @ n), 3)
+            if d is not None and last is not None and abs(d - last) < .003: out[-1][1] = t
+            elif d is not None: out.append([t, t])
+            last = d
+        return [(t0 if p - t0 < .05 else p, t1 if t1 - q < step + .03 else q) for p, q in out]
+
     def casing(self, r):
         """a flat or moulded trim round every inner door opening, where the wall beside it is wide enough"""
         c = self.D.get("casing")
@@ -190,6 +205,7 @@ class Furnish:
             if q.glass or q.w > 1.3 or r.z1 - q.z1 < w + .05: continue
             e = min(_edges(r.area), key=lambda e: LineString(e[:2]).distance(Point(q.mid)) + (abs(e[2] @ q.n) < .9) * 9); L = np.linalg.norm(e[1] - e[0]); u = (e[1] - e[0]) / L; t0, t1 = sorted(((q.a - e[0]) @ u, (q.b - e[0]) @ u)); z = self.head(q, r) - r.z0
             if t0 < w + .01 or t1 > L - w - .01 or not z: continue
+            if any(self.flat(e[0] + u * t, e[2], r.z0 + h, a, b) is None for t, h, a, b in ((t0 - w / 2, z / 2 + .05, w * .8, z - .2), (t1 + w / 2, z / 2 + .05, w * .8, z - .2), ((t0 + t1) / 2, z + w / 2, t1 - t0, w * .7))): continue
             g = Group("door trim"); [g.block(a, b, m, .003) for a, b in (((t0 - w, -t, 0), (t0, 0, z)), ((t1, -t, 0), (t1 + w, 0, z)), ((t0 - w, -t, z), (t1 + w, 0, z + w)))]
             if c.get("cap"): g.block((t0 - w - .015, -t - .012, z + w), (t1 + w + .015, 0, z + w + .024), m, .004)
             self.wall(g, e, 0, r.z0)
@@ -224,6 +240,7 @@ class Furnish:
         def __exit__(self, *_): self.g.root.location, self.g.root.rotation_euler = self.l, self.a; bpy_view()
 
     # ---- the whole
+    lamps = True
     count = 0          # which one of its kind a room is: pieces given as a list change from room to room
 
     def run(self, rooms=None, lamps=False):
@@ -305,7 +322,15 @@ class Furnish:
             self.hang(r, self.free_walls(r, 1.2), 1, seed=self.seed + 2)
         x0, y0, x1, y1 = r.area.bounds; n, m = max(1, round((x1 - x0) / 2.2)), max(1, round((y1 - y0) / 2.2)); self.spots(r, [(x, y) for x in np.linspace(x0, x1, 2 * n + 1)[1::2] for y in np.linspace(y0, y1, 2 * m + 1)[1::2] if r.area.buffer(-.3).contains(Point(x, y))], 3600)
 
-    room_shop = room_office
+    def room_shop(self, r, its):
+        """a shop as one sees it from the street: drawn counters and shelves, or else shelves along the free walls; even light, no curtains"""
+        for k, i in enumerate(its): self.shelf(r, i, k) if i.kind == "shelf" else self.reception(r, i) if i.kind == "reception" else self.desk(r, i, office=True) if i.kind in ("desk", "worktop") else None
+        full = [_foot(i).buffer(.7) for i in its]
+        if not any(i.kind == "shelf" for i in its):
+            for n, (e, t0, t1) in enumerate(self.free_walls(r, 1.6)):
+                u = (e[1] - e[0]) / np.linalg.norm(e[1] - e[0]); c = e[0] + u * (t0 + t1) / 2 + e[2] * .21; it = Item("shelf", r.key, *map(float, c), min(t1 - t0 - .2, 4.2), .34, math.degrees(math.atan2(e[2][0], -e[2][1])), r.z0)
+                if r.area.contains(_foot(it)) and all(LineString([q.a, q.b]).distance(Point(c)) > 1.5 for q in self.gap[r.key] if q.glass) and not any(_foot(it).intersects(q) for q in full): self.shelf(r, it, n); full.append(_foot(it).buffer(.7))
+        x0, y0, x1, y1 = r.area.bounds; self.spots(r, [(x, y) for x in np.arange(x0 + 1, x1, 1.9) for y in np.arange(y0 + 1, y1, 1.6) if r.area.buffer(-.4).contains(Point(x, y))], 3500)
 
     def shelf(self, r, i, seed=0, high=2.1):
         """an open bookcase, two thirds full: books in groups, some lying, a few objects, some air"""
@@ -324,6 +349,7 @@ class Furnish:
         """rooms nobody looks into still have curtains and a lamp: no house has black holes for windows"""
         for k, r in self.rooms.items():
             if k in skip or self.s["kinds"][k] in ("garage", "store", "hall"): continue
+            if self.s["kinds"][k] == "shop": self.room_shop(r, [i for i in self.items if i.room == k]); continue
             for j, q in enumerate(self.gap[k]):
                 if q.glass and q.z1 - q.z0 > .8: self.dress_window(r, q, 70 + j)
             c = shapely.maximum_inscribed_circle(r.area).coords[0]
@@ -335,11 +361,11 @@ class Furnish:
         from .tags import _tri, cut_at
         kind = self.s["kinds"][r.key]; sk = self.D.get("skirting", {}); h, t = sk.get("high", .08), sk.get("thick", .014)
         if kind in ("bath", "garage", "store") or not h: return
-        z = r.z0 + .04; body = cut_at([p for p in self.parts if p.kind in ("wall", "column", "beam", "stair")], z); leaf = [q for q in polys(cut_at([p for p in self.parts if p.kind == "door"], z)) if q.distance(r.area) < .4]; stop = cut_at([p for p in self.parts if p.kind in ("door", "frame", "glass", "guard")], z)
+        z = r.z0 + .04; body = unary_union([q for q in polys(cut_at([p for p in self.parts if p.kind in ("wall", "column", "beam", "stair")], z)) if q.area > .012]); leaf = [q for q in polys(cut_at([p for p in self.parts if p.kind == "door"], z)) if q.distance(r.area) < .4]; stop = cut_at([p for p in self.parts if p.kind in ("door", "frame", "glass", "guard")], z)
         for a, b, n, d, z0, z1 in getattr(self, "skins", []):
             if z0 < z < z1: body = body | Polygon([a - n * .01, b - n * .01, b + n * d, a + n * d])
         for q in self.gap[r.key]:                               # none beyond a pane, none in the opening of a door that has a leaf
-            if q.glass: u = (q.b - q.a) / q.w; stop = stop | Polygon([q.a - u * .4 - q.n * q.deep, q.b + u * .4 - q.n * q.deep, q.b + u * .4 - q.n * (q.deep + .5), q.a - u * .4 - q.n * (q.deep + .5)])
+            if q.glass or not any(k.area.buffer(.02).contains(Point(q.mid - q.n * .5)) for k in self.rooms.values() if k.z0 == r.z0): u = (q.b - q.a) / q.w; d = max(q.deep, .02); stop = stop | Polygon([q.a - u * .4 - q.n * d, q.b + u * .4 - q.n * d, q.b + u * .4 - q.n * (d + .5), q.a - u * .4 - q.n * (d + .5)])
             elif any(k.distance(Point(q.mid)) < q.w * .75 for k in leaf): u = (q.b - q.a) / q.w; stop = stop | Polygon([q.a - u * .012 - q.n * .003, q.b + u * .012 - q.n * .003, q.b + u * .012 - q.n * .45, q.a - u * .012 - q.n * .45])
         air = r.area.buffer(.30, join_style=2) - unary_union([q.area for q in self.rooms.values() if q is not r and q.z0 == r.z0]) - body - stop; air = unary_union([q for q in polys(air) if q.intersects(r.area.buffer(-.02))]); done = self.skirt = getattr(self, "skirt", {}); had = done.get(r.z0, Polygon()); m = self.S[sk.get("mat", "trim")]; body = body.simplify(.0008)
         for t, h in sk.get("steps", [[t, h]]):
@@ -462,11 +488,11 @@ class Furnish:
             if len(sofas) > 1: p, q = (self.off(a, e * (a.w / 2 + .33), .05) for e in (1, -1)); k = 1 if math.dist(p, (sofas[1].x, sofas[1].y)) < math.dist(q, (sofas[1].x, sofas[1].y)) else -1
             x, y = self.off(a, k * (a.w / 2 + .33), .08)
             if r.area.buffer(-.2).contains(Point(x, y)): g = self.piece("side", a, x=x, y=y, face=a.face); self.hold(r, x, y, .3); h = Group("cup"); z = g.size[2]; T.books(h, (.0, .02, 0), 1, seed=5, tones=self.D.get("books", ("#d8cfc0",)), big=.8); T.bowl(h, (.02, .02, .03), .04, .075, self.S["pot2"], t=.003); self.put(h, x, y, r.z0 + z, a.face + 20)
-            x, y = self.off(a, k * (a.w / 2 + .42), a.d / 2 - .02 if r.area.buffer(-.25).contains(Point(self.off(a, k * (a.w / 2 + .42), a.d / 2 - .02))) else .30)
-            if "floorlamp" in self.P: self.piece("floorlamp", a, x=x, y=y, face=a.face + k * 40); self.hold(r, x, y, .25); self.cable(r, x, y)
-        if "pendant" in self.P: o = ct or (sofas or chairs)[0]; self.lamp_over(o.x, o.y, r)
+            side = Point(x, y); x, y = next((p for p in (self.off(a, k * (a.w / 2 + dx), dy) for dx, dy in ((.42, a.d / 2 - .02), (.42, .30), (.78, .10), (.30, a.d / 2 + .20))) if r.area.buffer(-.22).contains(Point(p)) and side.distance(Point(p)) > .37 and _foot(a).distance(Point(p)) > .14), (None, None))
+            if "floorlamp" in self.P and x is not None: self.piece("floorlamp", a, x=x, y=y, face=a.face + k * 40); self.hold(r, x, y, .25); self.cable(r, x, y)
+        if "pendant" in self.P: o = ct or (sofas + chairs + [None])[0]; self.lamp_over(*((o.x, o.y) if o else shapely.maximum_inscribed_circle(r.area).coords[0]), r)
         for k, (x, y) in enumerate(self.corners(r, .38, self.D.get("plants", 2))): self.pot(r, x, y, "plant2" if k == 0 and "plant2" in self.P else "plant", seed=k + 1); self.hold(r, x, y, .35)
-        self.hang(r, self.free_walls(r, 1.0), 2, seed=self.seed)
+        self.eat(r, its); self.hang(r, self.free_walls(r, 1.0), 2, seed=self.seed)
         for k, q in enumerate(self.gap[r.key]):
             if q.glass: self.dress_window(r, q, k)
 
@@ -475,13 +501,14 @@ class Furnish:
         K = self.D["cushions"]; w, d, _ = g.size; rng = np.random.default_rng(self.seed + k); h = Group("cushion")
         with self.home(g) as on: S = cloth.Solid(on)
         z, x1, y1 = self.seat(S, w, d)
-        for side, c, inn in ((1, 0, 0), (1, 1, .27)) if k % 2 == 0 else ((-1, 3, 0), (-1, 2, .05)):          # a pair at one end, on the next sofa another pair at the other end
-            q = K[c % len(K)]; s = q.get("size", [.48, .48]); full = q.get("full", .16); turn = -side * (.08 + rng.uniform(0, .12)); o = T.cushion(h, s[0], s[1], full, self.S[q["mat"]], at=(side * (x1 - s[0] / 2 * math.cos(turn) - full / 2 * abs(math.sin(turn)) - .02 - inn), y1 - full - .16 - inn * .4, z + .05), tilt=.24 + inn * .4, turn=turn, seed=c + 2 * k, chop=.3, on=S); S = cloth.Solids(*getattr(S, "s", [S]), cloth.Solid([o]))
+        side = 1 - 2 * (k % 2); size = lambda c: K[c % len(K)].get("size", [.48, .48]); pair = sorted((0, 1) if k % 2 == 0 else (3, 2), key=lambda c: -np.prod(size(c)))          # a pair at one end, the smaller one before the larger; on the next sofa another pair at the other end
+        for c, inn in ((pair[0], 0), (pair[1], .05 if size(pair[1])[1] < .8 * size(pair[0])[1] else .27)):
+            q = K[c % len(K)]; s = size(c); full = q.get("full", min(.16, .39 * s[1])); turn = -side * (.08 + rng.uniform(0, .12)); o = T.cushion(h, s[0], s[1], full, self.S[q["mat"]], at=(side * (x1 - s[0] / 2 * math.cos(turn) - full / 2 * abs(math.sin(turn)) - .02 - inn), y1 - full - .16 - inn * .4, z + .05), tilt=.24 + inn * .4, turn=turn, seed=c + 2 * k, chop=.3, on=S); S = cloth.Solids(*getattr(S, "s", [S]), cloth.Solid([o]))
         self.put(h, it.x, it.y, it.z, it.face)
 
     def seat(self, S, w, d):
         """measured on the model itself: height of the seat, half the room between the arms, y of the back's front"""
-        first = lambda P, other: next((p for p, q in zip(P, S.at(np.array(P, np.float32))) if q < 0), other); z = first([(0, -.06, v) for v in np.arange(1.0, .2, -.01)], (0, 0, .44))[2]; x = min(abs(first([(e * v, -.02, z + .12) for v in np.arange(.2, w / 2, .01)], (w / 2 - .03, 0, 0))[0]) for e in (-1, 1)); return z, x, first([(0, v, z + .22) for v in np.arange(-.05, d / 2, .01)], (0, d / 2 - .1, 0))[1]
+        first = lambda P, other: next((p for p, q in zip(P, S.at(np.array(P, np.float32))) if q < 0), other); z = first([(0, -.06, v) for v in np.arange(1.0, .2, -.01)], (0, 0, .44))[2]; x = min(abs(first([(e * v, y, z + u) for v in np.arange(.2, w / 2, .01)], (w / 2 - .03, 0, 0))[0]) for e in (-1, 1) for u in (.09, .18, .27) for y in (-.10, .04)); return z, x, first([(0, v, z + .22) for v in np.arange(-.05, d / 2, .01)], (0, d / 2 - .1, 0))[1]
 
     def throw(self, it, g):
         """a wool throw in loose folds over back, seat and front near one end of the sofa"""
@@ -520,6 +547,16 @@ class Furnish:
             d = [self.ray((*self.off(i, 0, y), i.z + z), (*(u * e), 0), 3) for y in (-i.d / 2 + .02, 0, i.d / 2 - .04) for z in (top - .30, top - .02, top + .08)]; d = [k[0] for k in d if k and k[2] in ("wall", "column", "beam")]; free = min(d) - i.w / 2 if d else 9; side.append(free - .0008 if -.05 < free < .12 else 0.0)
         return i.w + sum(side), (side[1] - side[0]) / 2, any(side)
 
+    def mixer(self, r, i, z=.76):
+        """the mixer of a corner bath: on one of its two walls, at the place nearest to the middle of that side which one sees from the door (never hidden behind a pier), whole on the wall"""
+        a = math.radians(i.face); u, n = np.array([math.cos(a), math.sin(a)]), np.array([math.sin(a), -math.cos(a)]); eyes = [p + q.n * .06 for q in self.gap[r.key] if not q.glass for p in (q.mid, q.a * .85 + q.b * .15, q.a * .15 + q.b * .85)]; best = None
+        def seen(e, p): v = p - e; L = float(np.linalg.norm(v)); k = self.ray((*e, i.z + 1.5), (*(v / L), (z - 1.5) / L), L); return k is None or k[2] in ("door", "glass")
+        for m, half, side, o in ((n, i.w / 2, u, i.d / 2), (u, i.d / 2, n, i.w / 2)):          # its back wall, then the one at its left
+            for k in np.arange(-.45 * half, .46 * half, .05):
+                p = np.array([i.x, i.y]) - m * o + side * k; s = self.flat(p, m, i.z + z, .46, .16)
+                if s: v = sum(seen(e, s[0] + s[1] * .10 + side * q) for e in eyes for q in (-.2, .2)), -abs(round(float(k), 2)); best = (v, s) if best is None or v > best[0] else best
+        if best: g = Group("bath mixer"); W.filler(g, -.035, 0, 0, self.S); self.stick(g, best[1], i.z + z)
+
     def joints(self, r):
         """silicone where tiles meet in a corner and at the floor, a slim metal edge where they turn outwards"""
         m = self.S.get("joint", dict(kind="lacquer", colour="#d6d1c6", gloss=.35)); e = _edges(r.area.simplify(.004)); q = np.asarray(r.area.simplify(.004).exterior.coords)[:-1]; ccw = r.area.exterior.is_ccw
@@ -536,7 +573,7 @@ class Furnish:
     def bath_extras(self, r, its):
         """what makes a bathroom lived in: warm towels, a mat, a stool by the bath, something green"""
         s = self.S; W_ = _at_wall(self, r, .56, .16, .12, 1.45)
-        if W_: e, t = W_[len(W_) // 2]; g = Group("towel rail"); W.ladder(g, .5, 1.45, s); W.towel(g, (0, -.055, 1.20), s=s, w=.41, drop=.56, seed=2); W.towel(g, (0, -.055, .66), s=s, w=.36, drop=.40, back=.3, mat="towel2" if "towel2" in s else "towel", seed=5); self.wall(g, e, t, r.z0); u = (e[1] - e[0]) / np.linalg.norm(e[1] - e[0]); self.hold(r, *(e[0] + u * t + e[2] * .1), .3)
+        if W_: e, t = W_[len(W_) // 2]; g = Group("towel rail"); W.ladder(g, .5, 1.45, s); W.towel(g, (0, -.055, 1.20), s=s, w=.37, drop=.56, seed=2); W.towel(g, (0, -.055, .66), s=s, w=.33, drop=.40, back=.3, mat="towel2" if "towel2" in s else "towel", seed=5); self.wall(g, e, t, r.z0); u = (e[1] - e[0]) / np.linalg.norm(e[1] - e[0]); self.hold(r, *(e[0] + u * t + e[2] * .1), .3)
         wet = next((i for i in its if i.kind.startswith("tub")), None) or next((i for i in its if i.kind == "shower"), None)
         if wet:
             for a, k in ((0, 1), (90, -1), (-90, -1)):         # the mat lies in front of the bath, where there is room
@@ -559,13 +596,17 @@ class Furnish:
         for k, (dx, dy, a) in enumerate(P): x, y = self.off(it, dx, dy); self.piece(chair, x=x, y=y, z=it.z, face=it.face + a + 180 + rng.uniform(-6, 6), w=None, seed=k)
         return g
 
-    def room_dining(self, r, its):
+    def eat(self, r, its):
+        """every dining table of a room: rug, chairs, lamps over it, something in its middle"""
         for i in its:
             if i.kind != "dining": continue
             seats = i.opt.get("seats", 6); R = self.D.get("rug_dining")
             if R: g = Group("rug"); f = _foot(i).bounds; T.rug(g, f[2] - f[0] + 1.5, f[3] - f[1] + 1.4, self.S, R.get("how", "tuft"), seed=4, mark=MARKS.get(R.get("mark")), high=.007, art=R.get("art")); self.put(g, i.x, i.y, r.z0, 0)
             t = self.table_set(r, i, "table", "chair", seats); z = r.z0 + t.size[2]; g = Group("centre"); T.vase(g, (-.12, 0, 0), T.VASES[self.D.get("vase", "round")], self.S["pot"], 1.1); T.stems(g, (-.12, 0, .2), .62, 11, seed=9, kind=self.D.get("stems", "leaf")); T.bowl(g, (.36, .03, 0), .15, .075, self.S["pot2"]); fruit(g, (.36, .03, .018), self.D.get("fruit", "#c9a24a")); [T.candle(g, (.02 + .11 * k, -.05 + .05 * k, 0), .20 - .05 * k, holder=self.S["metal"]) for k in range(2)]; self.put(g, i.x, i.y, z, i.face)
             m = self.P.get("pendant_table", self.P.get("pendant", {})).get("count", 2); [self.lamp_over(*self.off(i, (k - (m - 1) / 2) * i.w * .46, 0), r, "pendant_table" if "pendant_table" in self.P else "pendant") for k in range(m)]
+
+    def room_dining(self, r, its):
+        self.eat(r, its)
         for k, q in enumerate(self.gap[r.key]):
             if q.glass: self.dress_window(r, q, 20 + k)
         if "sideboard" in self.P:                               # the longest free wall takes a sideboard with a picture over it
@@ -617,12 +658,13 @@ class Furnish:
 
     def run_(self, r, i, K):
         """a counter with its cabinets. opt: sink, hob, dish = place along it from its left end; upper: list of (from, to) with wall cabinets; joint: length at an end that runs into another counter: (left, right).
-        Where two counters meet in a corner the joiner closes it: a filler of 45 mm on each side of the corner, flush with both fronts, the plinth runs through, no end panel. Worktop, tiles and upstand reach the real wall behind the drawn line, round every column"""
-        g = Group("counter"); s = self.S; o = i.opt; w, d = i.w, i.d; X = w / 2; top = .90; t = K.get("top", .03); y0 = d / 2; how = K.get("fronts", self.D.get("fronts", "slab")); pull = K.get("pull", "bar"); (jl, jr), (el, er) = self.meets(r, i); fill = .045; f = -d / 2 + .045; mat = K.get("mat", "kitchen" if "kitchen" in s else "front"); s = dict(s, kitchen=s[mat])
-        k_ = s["kitchen"]; g.block((-X, f, .10), (X, y0, top - .26), k_, 0); g.block((-X, f, top - .26), (X, f + .018, top - t), k_, 0); [g.block((x, f - .021, 0), (x + .018, y0, top - t), k_, .001, grain=2) for x, j in ((-X - .001, jl or el), (X - .017, jr or er)) if not j]; g.block((-X - (.095 if el else 0), f + .05, 0), (X + (.095 if er else 0), f + .055, .10), k_, 0, grain=0)          # the box is open under the worktop, there hangs the sink
-        [g.block((min(p, q), f - .020, .10), (max(p, q), f, top - t - .012), k_, .0008, grain=2) for p, q, j in ((-X + jl - .0255, -X + jl + fill - .0015, jl or el), (X - jr + .0255, X - jr - fill + .0015, jr or er)) if j]
+        Where two counters meet in a corner the joiner closes it: a filler of 45 mm on each side of the corner, flush with both fronts, the plinth runs through, no end panel. Worktop, tiles and upstand reach the real wall behind the drawn line, round every column. grip: the shadow gap under the worktop, a finger wide where the fronts have no pulls"""
+        g = Group("counter"); s = self.S; o = i.opt; w, d = i.w, i.d; X = w / 2; top = .90; t = K.get("top", .03); y0 = d / 2; how = K.get("fronts", self.D.get("fronts", "slab")); pull = K.get("pull", "bar"); (jl, jr), (el, er) = self.meets(r, i); fill = .045; f = -d / 2 + .045; air = K.get("grip", .024 if pull == "none" else .012); mat = K.get("mat", "kitchen" if "kitchen" in s else "front"); s = dict(s, kitchen=s[mat])
+        k_ = s["kitchen"]; g.block((-X, f, top - .26), (X, f + .018, top - t), k_, 0); [g.block((x, f - .021, 0), (x + .018, y0, top - t), k_, .001, grain=2) for x, j in ((-X - .001, jl or el), (X - .017, jr or er)) if not j]; g.block((-X - (.095 if el else 0), f + .05, 0), (X + (.095 if er else 0), f + .055, .10), k_, 0, grain=0)          # the box is open under the worktop, there hangs the sink
+        [g.block((min(p, q), f - .020, .10), (max(p, q), f, top - t - air), k_, .0008, grain=2) for p, q, j in ((-X + jl - .0255, -X + jl + fill - .0015, jl or el), (X - jr + .0255, X - jr - fill + .0015, jr or er)) if j]
         m = s["stone"] if "worktop" not in s else s["worktop"]; wall = self.behind(i, r.z0 + top - .012); xl, xr = -X - (.0042 if el else 0), X + (.0042 if er else 0)          # stone against stone in the corner: a hairline joint
         plate = box(xl, -d / 2 + .005, xr, y0 + .16) - wall.buffer(.0006, join_style=2); plate = max(polys(plate.buffer(-.01, join_style=2).buffer(.01, join_style=2) if plate.area else plate), key=lambda q: q.area) if not wall.is_empty else box(xl, -d / 2 + .005, xr, y0); hole = None; back = lambda x, y=y0: next((k for k in np.arange(0, .16, .002) if not plate.contains(Point(x, y0 - .001 + k))), 0.0) + y0 - .001 if not wall.is_empty else y0          # back(x): where the wall really is
+        g.plate(plate & box(-X, f, X, y0), .10, top - .26, k_, 0)
         if "sink" in o:
             c = -X + o["sink"]; hole = (c - .27, c + .27, -d / 2 + .10, d / 2 - .13); x0, x1, b0, b1 = hole; mx, my = (x0 + x1) / 2, (b0 + b1) / 2; q = outline(x1 - x0, b1 - b0, .022, 6); plate = plate - Polygon(q + (mx, my)); q = q * (1 + .006 / np.ptp(q, axis=0)); steel = dict(kind="metal", colour="#c4c6c6", gloss=.62) if not K.get("dark_sink") else dict(kind="lacquer", colour="#3a3b3a", gloss=.3)
             g.loft([ring(q, z, k, mx, my) for z, k in ((top - t, 1.0), (top - .195, .997), (top - .207, .988), (top - .213, .965), (top - .2145, .93), (top - .217, .16))], steel, caps=(False, True), smooth=50); g.lathe([(.0005, .0), (.030, .0), (.0385, .0022), (.040, .0016), (.040, -.002)], steel, at=(mx, my, top - .2165), n=48); W.tap(g, (mx, b1 + .055, top), s, K.get("tap", "arc"), K.get("tap_high", .32), b1 + .055 - my); W.bottles(g, (x1 + .08, b1 + .03, top), s, 5, ("pump",))
@@ -632,8 +674,8 @@ class Furnish:
             if q - p < .12: continue
             mid = (p + q) / 2 + X; hob = "hob" in o and abs(mid - o["hob"]) < .29; dish = "dish" in o and abs(mid - o["dish"]) < .29
             if hob and K.get("oven_under", True): oven(g, p, q, .13, top - t - .02, f, s)
-            elif dish: W.fronts(g, p, q, .10, top - t - .012, f, s, n=1, how=how, mat="kitchen", pull=pull)
-            else: n = max(1, round((q - p) / .60)); W.fronts(g, p, q, .10, top - t - .012, f, s, n=n, how=how, mat="kitchen", pull=pull, row=1 if (hole and p < (hole[0] + hole[1]) / 2 < q) else 3 if n == 1 else 1)
+            elif dish: W.fronts(g, p, q, .10, top - t - air, f, s, n=1, how=how, mat="kitchen", pull=pull)
+            else: n = max(1, round((q - p) / .60)); W.fronts(g, p, q, .10, top - t - air, f, s, n=n, how=how, mat="kitchen", pull=pull, row=1 if (hole and p < (hole[0] + hole[1]) / 2 < q) else 3 if n == 1 else 1)
         if "hob" in o: c = -X + o["hob"]; g.block((c - .295, -d / 2 + .06, top), (c + .295, d / 2 - .06, top + .005), dict(kind="lacquer", colour="#08090a", gloss=.95), .002); [g.lathe([(u, 0), (u + .0012, .0003), (u + .0024, 0)], dict(kind="lacquer", colour="#8d8f90", gloss=.3), at=(c + x, y, top + .0051), n=64, caps=False) for x, y, u in ((-.145, .10, .09), (.145, .10, .075), (-.145, -.12, .075), (.145, -.12, .105))]; pan(g, (c - .145, .10, top + .006), s)
         bs = K.get("splash", "splash" if "splash" in s else "stone"); up = o.get("upper", []); bh = K.get("splash_high", .55)
         for p, q in up or ([(0, w)] if o.get("back") else []):   # whole tiles from the worktop up, equal pieces at both ends
@@ -720,13 +762,15 @@ class Furnish:
             wide = R.get("wide", .80); v = np.array([-q.n[1], q.n[0]]); a = q.mid + q.n * (.55 if q.w > 1.3 else q.w * .5 + .1)
             for L in np.arange(R.get("long", 2.6), 1.3, -.1):
                 f = LineString([a, a + q.n * L]).buffer(wide / 2 + .10, cap_style=2)
-                if r.area.contains(f) and self.level(r, f): g = Group("rug"); s = self.S; T.rug(g, wide, L, dict(s, rug=dict(s["rug"], colour=R.get("colour", s["rug"]["colour"]))), R.get("how", "flat"), seed=6, art=R.get("art")); m = a + q.n * L / 2; self.put(g, *m, r.z0, math.degrees(math.atan2(q.n[0], -q.n[1]))); break
+                if r.area.contains(f) and self.level(r, f): g = Group("rug"); s = self.S; T.rug(g, wide, L, dict(s, rug=dict(s["rug"], colour=R.get("colour", s["rug"]["colour"]), mark=R.get("ink", s["rug"].get("mark", "#8a8378")))), R.get("how", "flat"), seed=6, mark=MARKS.get(R.get("mark", "ends")), art=R.get("art")); m = a + q.n * L / 2; self.put(g, *m, r.z0, math.degrees(math.atan2(q.n[0], -q.n[1]))); break
         for what in ("console", "bench") if "console" in self.P else ("bench",):
             for e, t0, t1 in W_:
                 if any(e is k for k in used): continue
                 g = Group(what); u = (e[1] - e[0]) / np.linalg.norm(e[1] - e[0]); a = math.degrees(math.atan2(e[2][0], -e[2][1])); wide = min(t1 - t0 - .2, self.P["console"].get("w", 1.2) if what == "console" else self.D.get("bench", 1.1))
                 if wide < .75: continue
-                if what == "console": p = self.P["console"]; T.model(g, p["id"], w=wide, dyes=p.get("dye"))
+                if what == "console": p = self.P["console"]; T.model(g, p["id"], w=wide, dyes=p.get("dye")) if "id" in p else self.console(g, wide)
+                if what == "console" and g.size[1] > .56: [_drop(o) for o in g.obs]; g = Group(what); self.console(g, wide)          # that model is a table, not a console: one of our own
+                if what == "console": pass
                 elif "bench" in self.P: p = self.P["bench"]; T.model(g, p["id"], w=wide, dyes=p.get("dye"))
                 else: self.bench(g, wide)
                 w, d, h = g.size; high = 2.15 if what == "console" else 1.95; ok = None
@@ -739,6 +783,7 @@ class Furnish:
                 else: k = Group("hooks"); self.hooks(k, w); self.stick(k, ok, r.z0 + 1.62)
                 break
         self.hang(r, [k for k in self.free_walls(r, .9) if not any(np.allclose(k[0][0], e[0]) and np.allclose(k[0][1], e[1]) for e in used)], 1, seed=self.seed + 3, near=c)
+        doors = unary_union([Point(q.mid + q.n * .3).buffer(.75) for q in self.gap[r.key] if not q.glass]); a_ = r.area - doors; c = shapely.maximum_inscribed_circle(max(getattr(a_, "geoms", [a_]), key=lambda k: k.area)).coords[0] if a_.area > .4 else c          # not in the swing of a door
         if r.z1 - r.z0 > 2.6: self.lamp_over(*c, r, "pendant_hall" if "pendant_hall" in self.P else "pendant")
 
     def level(self, r, f, least=.9):
@@ -749,6 +794,12 @@ class Furnish:
         """can a thing of w x d stand here against its wall: floor under it, nothing of the building or the furniture in it, and `least` metres of way in front"""
         u = np.array([-n[1], n[0]]); foot = lambda far: Polygon([c + u * a + n * b for a, b in ((-w / 2, -d / 2 + .02), (w / 2, -d / 2 + .02), (w / 2, d / 2 + far), (-w / 2, d / 2 + far))]); f, g = foot(0), foot(least); solid = [_foot(i) for i in self.items if i.room == r.key and i.kind != "coffee"] + self.busy.get(r.key, []) + [LineString([q.a, q.b]).buffer(.12) for q in self.gap[r.key] if not q.glass]
         return r.area.buffer(.02).contains(g) and self.level(r, g) and not any(k.intersects(f) for k in solid) and not any(self.ray((*(c + n * (d / 2 + .05) + u * k), r.z0 + z), (*n, 0), least - .05) for k in (-w / 2, 0, w / 2) for z in (.3, 1.0, 1.7))
+
+    def console(self, g, w, d=.34, h=.82):
+        """a slim console: a board with a shallow drawer under it, on two frames of flat bar"""
+        m, k = self.S["wood"], self.S["metal"]; X = w / 2; g.block((-X, -d / 2, h - .024), (X, d / 2, h), m, .003); g.block((-X + .06, -d / 2 + .022, h - .125), (X - .06, d / 2 - .01, h - .0245), m, .001); [g.block((a + .0015, -d / 2 + .004, h - .125), (b - .0015, -d / 2 + .0215, h - .030), m, .0012, grain=0) for a, b in ((-X + .06, 0), (0, X - .06))]
+        for x in (-X + .045, X - .057): [g.block((x, y, 0), (x + .012, y + .025, h - .024), k, .0015) for y in (-d / 2 + .012, d / 2 - .037)]; g.block((x, -d / 2 + .037, .0), (x + .012, d / 2 - .037, .012), k, .001)
+        g.size = (w, d, h)
 
     def bench(self, g, w, d=.32, h=.45):
         """a slim bench: a plank on two board legs, a rail between them, a folded blanket and a basket"""
@@ -827,6 +878,10 @@ class Furnish:
         o = T.pad(g, (-.23, .46, .076), (.23, .68, .145), pads, .034, .010); o.data.transform(up)          # the head cushion lies on the upper third and hangs on a strap over the back
         [g.block((x_ - .012, .66, .070), (x_ + .012, .762, .0745), pads, 0).data.transform(up) for x_ in (-.15, .15)]; self.put(g, x, y, z, face)
 
+    def free_beside(self, r, i, k, w=.40):
+        """is there wall and air for a paper roll or a brush beside the pan (k = 1: its right side)"""
+        f = Point(self.off(i, k * w, i.d / 2 - .10)).buffer(.07); return r.area.buffer(-.02).contains(f) and not any(q is not i and _foot(q).intersects(f) for q in self.items if q.room == r.key)
+
     def room_bath(self, r, its):
         for i in its:
             g = Group(i.kind); b = self.D["bath"]; s = self.S; how = b.get("tap", "deck"); y0 = i.d / 2
@@ -842,10 +897,10 @@ class Furnish:
                 if kinds: W.bottles(g, (min(max(i.opt.get("still", i.w * .30), free[0] + .033), free[1] - .105 * (len(kinds) - 1) - (.064 if kinds[-1] == "low" else .033)), -i.d * .42, b.get("top", .80)), s, seed=self.seed, kinds=kinds)
             elif i.kind == "basin":
                 W.basin(g, (0, -.21, .74), .48, .38, .13); g.tapmat = s["tap"]; g.block((-.26, -.42, .70), (.26, 0, .74), s["stone"], .003); W.fronts(g, -.25, .25, .36, .70, -.40, s, n=1, how=self.D.get("fronts", "slab"), pull="none"); g.block((-.25, -.40, .36), (.25, 0, .70), s["wood"], 0); W.tap(g, (.0, -.045, .74), s, "deck" if how == "wall" else how, .27, .14); m = b.get("mirror", {}); W.mirror(g, .55, .7 if m.get("shape") != "round" else .55, s, m.get("shape", "round"), m.get("frame", "wood"), at=(0, 0, 1.52))
-            elif i.kind == "wc": W.wc(g, s, b.get("plate", "tap"))
+            elif i.kind == "wc": W.wc(g, s, b.get("plate", "tap"), sides=[k for k in (1, -1) if self.free_beside(r, i, k)])
             elif i.kind == "shower": W.shower(g, i.w, i.d, s, glass=i.opt.get("glass", ("front",)), door=i.opt.get("door", 0), head=b.get("head", "round"))
-            elif i.kind == "tub_corner": W.tub(g, corner_tub(i.w, i.d), s, h=.55); W.filler(g, -.10, i.d / 2 + i.opt.get("wall", .02), .74, s); self.put(g, i.x, i.y, i.z, i.face); continue
-            elif i.kind == "tub": W.tub(g, outline(i.w, i.d, .5 * min(i.w, i.d) * b.get("round", .75), 14), s, h=.56); W.filler(g, 0, i.d / 2 + .01, .76, s); self.put(g, i.x, i.y, i.z, i.face); continue
+            elif i.kind == "tub_corner": W.tub(g, corner_tub(i.w, i.d), s, h=.55); self.put(g, i.x, i.y, i.z, i.face); self.mixer(r, i); continue
+            elif i.kind == "tub": W.tub(g, outline(i.w, i.d, .5 * min(i.w, i.d) * b.get("round", .75), 14), s, h=.56); a = math.radians(i.face); k = self.ray((i.x, i.y, i.z + .78), (-math.sin(a), math.cos(a), 0), i.d / 2 + .12); W.filler(g, 0, k[0], .76, s) if k and k[2] in ("wall", "column", "beam") else W.tap(g, (0, i.d / 2 + .075, 0), s, "ell", .92, .24); self.put(g, i.x, i.y, i.z, i.face); continue          # a wall behind it carries the mixer; a bath that stands free gets one from the floor
             elif i.kind == "rail": W.ladder(g, .5, 1.45, s); W.towel(g, (0, -.055, 1.02), s=s, w=.40, seed=2)
             x, y = self.off(i, 0, y0); self.put(g, x, y, i.z, i.face)
         self.bath_extras(r, its); self.joints(r)
@@ -958,7 +1013,7 @@ def _foot(i):
     return affinity.rotate(box(i.x - i.w / 2, i.y - i.d / 2, i.x + i.w / 2, i.y + i.d / 2), i.face, origin=(i.x, i.y))
 
 
-MARKS = {None: None, "stripe": lambda u, v: (np.abs((v * 9) % 1 - .5) < .035) & (np.abs(u) < .47), "grid": lambda u, v: (np.abs((v * 8) % 1 - .5) < .03) | (np.abs((u * 6) % 1 - .5) < .03), "border": lambda u, v: (np.abs(np.abs(u) - .455) < .008) | (np.abs(np.abs(v) - .44) < .011), "diamond": lambda u, v: (np.abs(((u * 5 + v * 7) % 1) - .5) < .035) | (np.abs(((u * 5 - v * 7) % 1) - .5) < .035)}
+MARKS = {None: None, "stripe": lambda u, v: (np.abs((v * 9) % 1 - .5) < .035) & (np.abs(u) < .47), "ends": lambda u, v: np.any([np.abs(np.abs(v) - a) < b for a, b in ((.462, .0016), (.448, .0050), (.434, .0016))], axis=0), "kelim": lambda u, v: np.any([np.abs((np.abs(v) * 7.5) % 1 - a) < b for a, b in ((.38, .012), (.50, .055), (.62, .012))], axis=0), "grid": lambda u, v: (np.abs((v * 8) % 1 - .5) < .03) | (np.abs((u * 6) % 1 - .5) < .03), "border": lambda u, v: (np.abs(np.abs(u) - .455) < .008) | (np.abs(np.abs(v) - .44) < .011), "diamond": lambda u, v: (np.abs(((u * 5 + v * 7) % 1) - .5) < .035) | (np.abs(((u * 5 - v * 7) % 1) - .5) < .035)}
 
 
 # ------------------------------------------------------------------ beds
@@ -975,7 +1030,7 @@ def bed(g, w, l, S, conf, seed=0, sleepers=2):
     else:
         for a, b in (((-X - .025, -Y - .025, .17), (X + .025, -Y, .33)), ((-X - .025, -Y, .17), (-X, Y - t, .33)), ((X, -Y, .17), (X + .025, Y - t, .33))): g.block(a, b, m, .004)
         g.block((-X, -Y, .25), (X, Y - t, .30), m, .002); [g.block((x - .025, y - .025, 0), (x + .025, y + .025, .18), m, .006) for x in (-X + .02, X - .02) for y in (-Y + .04, Y - .1)]
-        if how == "rattan": g.block((-X - .03, Y - t, .17), (-X + .03, Y, hb), m, .008); g.block((X - .03, Y - t, .17), (X + .03, Y, hb), m, .008); g.block((-X, Y - t, hb - .06), (X, Y, hb), m, .008); g.block((-X, Y - .02, .4), (X, Y - .012, hb - .05), dict(kind="photo", tex="hessian_230", dye="#d9b98a", relief=2.5, scale=2.2), 0)
+        if how == "rattan": g.block((-X - .03, Y - t, .17), (-X + .03, Y, hb), m, .008); g.block((X - .03, Y - t, .17), (X + .03, Y, hb), m, .008); g.block((-X + .029, Y - t + .003, hb - .065), (X - .029, Y - .003, hb - .005), m, .006); g.block((-X + .02, Y - .02, .4), (X - .02, Y - .012, hb - .05), dict(kind="photo", tex="hessian_230", dye="#d9b98a", relief=2.5, scale=2.2), 0)
         else: n = conf.get("boards", 3); h = (hb - .17) / n; [g.block((-X - .025, Y - t, .17 + i * h), (X + .025, Y, .17 + (i + 1) * h - .004), m, .004) for i in range(n)]
     T.pad(g, (-X + .004, -Y + (.05 if how == "iron" else .004), .325 if how == "soft" else .30), (X - .004, Y - t - .004, top), S["sheet"], .045, .006); hard = Group("hard", g.col); hard.block((-X - .05, Y - t, .1), (X + .05, Y + .03, max(hb, 1.1)), S["sheet"], 0); base = cloth.Solids(cloth.Solid(g.obs + hard.obs)); _drop(hard.obs[0])          # the mattress fills its frame
     P = conf.get("pillows", [["sheet", .70, .50], ["linen", .66, .48]]); k = sleepers; back = Y - t; front = back - .4; throw = S[conf.get("throw_mat", "wool")]

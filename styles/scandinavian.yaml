@@ -66,7 +66,7 @@ stuff:
   rug:     {kind: yarn, colour: "#ebe4d6", mark: "#8f877a"}
   towel:   {kind: cloth, tex: terry_cloth, dye: "#d8cbb4", relief: 1.8}
   linen:   {kind: cloth, tex: rough_linen, dye: "#d9cfbd", relief: 1.2, crease: .3}
-  wool:    {kind: cloth, tex: hessian_230, dye: "#93a08f", relief: 1.4}
+  wool:    {kind: cloth, tex: hessian_230, scale: .55, dye: "#93a08f", relief: 1.2}
   knit:    {kind: cloth, tex: waffle_pique_cotton, dye: "#efe7d8", relief: 1.8}
   accent:  {kind: cloth, tex: hessian_380, dye: "#b0845a", relief: 1.2}
   sheet:   {kind: cloth, tex: cotton_jersey, dye: "#f1ece2", relief: .5, crease: .35}
@@ -113,7 +113,7 @@ decor:
   fruit:    "#e0b93a"
   cushions: [{mat: linen, size: [.50, .50]}, {mat: wool, size: [.45, .45]}, {mat: accent, size: [.50, .34]}, {mat: knit, size: [.48, .48]}]
   curtains: {side: .30, over: .16, sheer: true, stack: .24}
-  runner:   {how: flat, colour: "#b3a48b", wide: .80, long: 2.7}
+  runner:   {how: flat, colour: "#d9cfbb", ink: "#77736a", mark: kelim, wide: .80, long: 2.7}
   books:    ["#d8cfc0", "#7d8b83", "#b9a58c", "#efe9dd", "#7f8785"]
   art:      shapes
   stems:    leaf

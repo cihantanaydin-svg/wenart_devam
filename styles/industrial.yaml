@@ -38,6 +38,7 @@ finishes:
   in/door:        {kind: lacquer, colour: "#2a2b2c", gloss: .35}
   "*/wall":       {kind: photo, tex: plastered_wall_04, to: "#b9b4aa", much: .55, gloss: .08, relief: .8}
   "living/wall":  {kind: photo, tex: whitewashed_brick, sat: .8, val: 1.1, gloss: .08, relief: 1.0, deep: .008}
+  "living/reveal": "living/wall"
   "bed/wall":     {kind: paint, colour: "#aaa69d", relief: 2.0, wave: 1.5}
   "*/ceiling":    {kind: paint, colour: "#d9d5cc", relief: 1.5, wave: 1.5, gloss: .04}
   "*/reveal":     "*/wall"

@@ -141,7 +141,7 @@ class Lock:
             top = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])[:, 2] > 0 if p.kind == "water" else None
             for j, (a, b) in enumerate(zip(sp, sd)):
                 k = (a, b) if self.flat else "out/unseen" if top is not None and not top[j] else "out/fitting" if fix is not None and fix[j] else role(p, a, b, self.s.get("rules", ()), self.s["kinds"], self.s.get("cover", {}), None if zone is None else zone(T[j].mean(0), p.group))
-                if k not in slots: slots[k] = len(mats); mats.append(stuff.make(self.colour(a, b) if self.flat else finish(self.style, k)))
+                if k not in slots: slots[k] = len(mats); mats.append(stuff.make(self.colour(a, b) if self.flat else finish(self.style, k))); mats[-1]["light"] = int(k in ("out/wall", "out/trim") or not k.startswith("out/") and k.rsplit("/", 1)[1] in ("wall", "ceiling", "reveal"))          # surfaces the light meter reads
                 idx.append(slots[k])
             nrm = soft_normals(T) if p.kind in ("roof", "wall", "guard", "garden", "door", "pipe") and not self.flat else None
             o = mesh_object(p.full, T, uv, idx, mats, rnd, nrm, collection("building")); o["part"] = i; o["full"] = p.full; made.append(o)

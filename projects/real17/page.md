@@ -52,3 +52,8 @@ sheets of other buildings: their levels and sizes do not fit this house.
 | site plan | 0.0 m |
 
 3 cm tolerance, both directions. **All 63 written room areas agree** within 3 %, **all 94 written levels** within 4 cm. The 16 columns stand on each other to the millimetre.
+
+## Found while rendering
+Only noted here; the clay was not changed.
+- **Balcony doors at the front.** The front facade draws them with the lines of a window (frame and empty pane), the plan with the block of a door. The clay has closed wooden leaves, so the kitchens get no daylight. Glass leaves would fit the facade better.
+- **Film of earth on two low walls.** Behind parking places 2 and 4 the part `yard` keeps a sheet 0.05 mm thick in front of the low wall. In one colour nobody sees it; with real materials the wall looked like bare earth. In the pictures these faces get the finish of the wall; `ground.py` should cut the yard 1 mm wider there.
