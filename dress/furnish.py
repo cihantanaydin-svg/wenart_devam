@@ -290,7 +290,7 @@ class Furnish:
 
     def hang(self, r, walls, n=1, up=0.0, seed=0, near=None):
         """pictures in the middle of a free wall (or as near to a place as they can), their middle at eye height: only where all of them lie on one flat wall with 10 cm of it all round and nothing slopes over them; two, one, or one smaller, else none"""
-        A = self.D.get("pictures", {}); size = A.get("size", [.70, 1.0]); kinds = A.get("kinds", ["shapes", "leaf", "horizon", "line"]); done = 0
+        A = self.D.get("pictures", {}); size = A.get("size", [.70, 1.0]); kinds = A.get("kinds", ["shapes", "leaf", "horizon", "line"]); done = 0; seed = list(self.rooms).index(r.key) + seed % 3          # rooms side by side show other motifs
         for e, t0, t1 in walls:
             if done >= n: break
             u = (e[1] - e[0]) / np.linalg.norm(e[1] - e[0]); got = None
@@ -451,7 +451,14 @@ class Furnish:
         c = self.D.get("curtains", {}); kind = self.s["kinds"][r.key]
         if c.get("none"): return
         u = (q.b - q.a) / q.w; side = c.get("side", .28); inside = r.area.buffer(.004); reach = lambda p, v: next((k - .02 for k in np.arange(.04, side + .04, .02) if not inside.contains(Point(p + v * k + q.n * .06))), side); lo, hi = -max(0, reach(q.a, -u)), q.w + max(0, reach(q.b, u)); top = min(q.z1 + c.get("over", .14), r.z1 - .06)
-        g = Group("curtains"); T.curtains(g, hi - lo, top - r.z0, self.S, seed=seed, sheer=c.get("sheer", True) and q.z0 > r.z0 + .3, rail=c.get("rail", "metal"), stack=c.get("stack", .30)); far = [0.0]; high = [0.0]
+        for i in self.items:                                   # a desk or bed beside the window: the drape ends before it
+            if i.room == r.key and i.kind in ("desk", "dresser", "night", "bed1", "bed2", "closet", "shelf", "worktop"):
+                k = _foot(i).intersection(LineString([q.a + u * lo, q.b + u * (hi - q.w)]).buffer(.24, cap_style=2))
+                if k.is_empty or k.geom_type != "Polygon": continue
+                t = [(np.asarray(p) - q.a) @ u for p in k.exterior.coords]
+                if min(t) > q.w / 2: hi = max(q.w * .9, min(hi, min(t) - .03))
+                elif max(t) < q.w / 2: lo = min(q.w * .1, max(lo, max(t) + .03))
+        g = Group("curtains"); T.curtains(g, hi - lo, top - r.z0, self.S, seed=seed, sheer=c.get("sheer", True) and q.z0 > r.z0 + .3, rail=c.get("rail", "metal"), stack=c.get("stack", .30), part=c.get("part", .34)); far = [0.0]; high = [0.0]
         for x in np.arange(lo, hi + .01, .06):
             for z in np.r_[np.linspace(r.z0 + .15, q.z1, 7), np.arange(q.z1 + .04, top + .06, .03)]:
                 if z < q.z1 and 0 < x < q.w: continue
@@ -504,7 +511,7 @@ class Furnish:
             x, y = self.off(a, k * (a.w / 2 + .33), .08)
             if r.area.buffer(-.2).contains(Point(x, y)): g = self.piece("side", a, x=x, y=y, face=a.face); self.hold(r, x, y, .3); h = Group("cup"); z = g.size[2]; T.books(h, (.0, .02, 0), 1, seed=5, tones=self.D.get("books", ("#d8cfc0",)), big=.8); T.bowl(h, (.02, .02, .03), .04, .075, self.S["pot2"], t=.003); self.put(h, x, y, r.z0 + z, a.face + 20)
             side = Point(x, y); x, y = next((p for p in (self.off(a, k * (a.w / 2 + dx), dy) for dx, dy in ((.42, a.d / 2 - .02), (.42, .30), (.78, .10), (.30, a.d / 2 + .20))) if r.area.buffer(-.22).contains(Point(p)) and side.distance(Point(p)) > .50 and _foot(a).distance(Point(p)) > .14), (None, None))
-            if "floorlamp" in self.P and x is not None: self.piece("floorlamp", a, x=x, y=y, face=a.face + k * 40); self.hold(r, x, y, .25); self.cable(r, x, y)
+            if "floorlamp" in self.P and x is not None: self.piece("floorlamp", a, x=x, y=y, face=a.face + k * 40); self.hold(r, x, y, .50); self.cable(r, x, y)
         if "pendant" in self.P: o = ct or (sofas + chairs + [None])[0]; self.lamp_over(*((o.x, o.y) if o else shapely.maximum_inscribed_circle(r.area).coords[0]), r)
         for k, (x, y) in enumerate(self.corners(r, .38, self.D.get("plants", 2))): self.pot(r, x, y, "plant2" if k == 0 and "plant2" in self.P else "plant", seed=k + 1); self.hold(r, x, y, .35)
         self.eat(r, its); [self.closet(r, i) for i in its if i.kind == "closet"]; [self.shelf(r, i, k) for k, i in enumerate(its) if i.kind == "shelf"]; self.hang(r, self.free_walls(r, 1.0), 2, seed=self.seed)
@@ -628,7 +635,7 @@ class Furnish:
             if i.kind != "dining": continue
             seats = i.opt.get("seats", 6); R = self.D.get("rug_dining")
             if R: g = Group("rug"); f = _foot(i).bounds; T.rug(g, f[2] - f[0] + 1.5, f[3] - f[1] + 1.4, self.S, R.get("how", "tuft"), seed=4, mark=MARKS.get(R.get("mark")), high=.007, art=R.get("art")); self.put(g, i.x, i.y, r.z0, 0)
-            t = self.table_set(r, i, "table", "chair", seats); z = r.z0 + t.size[2]; g = Group("centre"); T.vase(g, (-.12, 0, 0), T.VASES[self.D.get("vase", "round")], self.S["pot"], 1.1); T.stems(g, (-.12, 0, .2), .62, 11, seed=9, kind=self.D.get("stems", "leaf")); T.bowl(g, (.36, .03, 0), .15, .075, self.S["pot2"]); fruit(g, (.36, .03, .018), self.D.get("fruit", "#c9a24a")); [T.candle(g, (.02 + .11 * k, -.05 + .05 * k, 0), .20 - .05 * k, holder=self.S["metal"]) for k in range(2)]; self.put(g, i.x, i.y, z, i.face)
+            t = self.table_set(r, i, "table", "chair", seats); z = r.z0 + t.size[2]; g = Group("centre"); T.vase(g, (-.12, 0, 0), T.VASES[self.D.get("vase", "round")], self.S["pot"], 1.1); T.stems(g, (-.12, 0, .2), .40, 9, seed=9, kind=self.D.get("stems", "leaf")); T.bowl(g, (.36, .03, 0), .15, .075, self.S["pot2"]); fruit(g, (.36, .03, .018), self.D.get("fruit", "#c9a24a")); [T.candle(g, (.02 + .11 * k, -.05 + .05 * k, 0), .20 - .05 * k, holder=self.S["metal"]) for k in range(2)]; self.put(g, i.x, i.y, z, i.face)
             m = self.P.get("pendant_table", self.P.get("pendant", {})).get("count", 2); [self.lamp_over(*self.off(i, (k - (m - 1) / 2) * i.w * .46, 0), r, "pendant_table" if "pendant_table" in self.P else "pendant") for k in range(m)]
 
     def room_dining(self, r, its):

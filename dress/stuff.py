@@ -273,7 +273,7 @@ def glass(n, k):
     back = n.node("ShaderNodeNewGeometry", None).outputs["Backfacing"]; f = n.node("ShaderNodeFresnel", IOR=n.add(n.mul(back, 1 / 1.5 - 1.5), 1.5)); lp = n.node("ShaderNodeLightPath", None)          # from behind too: the light is not bent here, so it must not be trapped in the pane
     q = n.node("ShaderNodeRGB"); q.default_value = rgb(k.get("colour", "#f3f7f5")); nd = n.node("ShaderNodeValue"); nd.default_value = 1.0; nd.node.name = "still" if k.get("still") else "view"          # set per view in dress/shot.py: only what the camera sees through the pane, not the light that comes in
     held = n.add(1.0, n.mul(lp.outputs["Is Camera Ray"], n.sub(nd, 1.0))); one = n.node("ShaderNodeRGB"); one.default_value = (1, 1, 1, 1); t = n.node("ShaderNodeBsdfTransparent", Color=n.tone(q, 1.0, held)); g = n.node("ShaderNodeBsdfGlossy", Color=n.tone(one, 1.0, held), Roughness=k.get("rough", 0.0))          # the whole pane is held down, view and mirror picture alike, or the room would drown the garden
-    see = n.math("MAXIMUM", lp.outputs["Is Shadow Ray"], lp.outputs["Is Diffuse Ray"]); m = n.node("ShaderNodeMixShader", None); n.put(m, 0, n.mul(f, n.sub(1.0, see))); n.put(m, 1, t); n.put(m, 2, g); n.close(m.outputs[0])
+    see = n.math("MAXIMUM", lp.outputs["Is Shadow Ray"], lp.outputs["Is Diffuse Ray"]); m = n.node("ShaderNodeMixShader", None); n.put(m, 0, n.mul(n.mul(f, k.get("mirror", 1.0)), n.sub(1.0, see))); n.put(m, 1, t); n.put(m, 2, g); n.close(m.outputs[0])
 
 
 def frosted(n, k): n.end(Base_Color="#ffffff", Roughness=k.get("rough", .35), Transmission_Weight=1.0, IOR=1.3)

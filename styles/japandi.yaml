@@ -111,7 +111,7 @@ decor:
   rug_bed_how: flat
   panels:   {bed: {how: slats, where: head, mat: wood, batten: .024, step: .036, high: 9, gap: 0.0}, living: {how: none}}
   bed:      {frame: wood, mat: dark, head: .72, boards: 1, duvet: [duvet, linen, duvet], accent: [accent, moss, wool], throw_mat: [wool, moss, accent], bolster: true}
-  kitchen:  {fronts: slab, pull: none, top: .02, oven_under: false, upper_mat: upper, tall_mat: kitchen, shelf: true}
+  kitchen:  {fronts: slab, pull: none, top: .02, oven_under: true, upper_mat: upper, tall_mat: kitchen, shelf: true}
   closet:   {how: slab, pull: none}
   fruit:    "#c9a24a"
   cushions: [{mat: linen, size: [.50, .50]}, {mat: accent, size: [.50, .34]}, {mat: knit, size: [.48, .48]}]

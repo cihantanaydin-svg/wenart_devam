@@ -57,12 +57,14 @@ def curtain(g, w, h, s, cloth="curtain", seed=0, full=2.1, floor=.012, side=1, w
         else: e = r.uniform(-.25, .25); g.tube([(x + .0175 * math.cos(q) * math.sin(e), .0175 * math.cos(q) * math.cos(e), h + .0355 + .0175 * math.sin(q)) for q in a], .0016, ring_, n=8); g.tube([(x, .0015, h + .019), (x, -.0025, h + .014), (x, .001, h + .009), (x, .003, h - .006), (x, .0005, h - .012), (x, -.003, h - .006)], .0011, ring_, n=6, soft=2)          # a ring on the rod, a small hook from it through the band
 
 
-def curtains(g, w, h, s, seed=0, sheer=True, rail="metal", stack=.26, cloth="curtain"):
-    """a window with a rod, two drapes pushed to the sides and, close to the wall on its own thin track, a fine sheer that covers the glass. rail "trim": a slim white track with gliders instead of rod and rings"""
+def curtains(g, w, h, s, seed=0, sheer=True, rail="metal", stack=.26, cloth="curtain", part=0.0):
+    """a window with a rod, two drapes pushed to the sides and, close to the wall on its own thin track, a fine sheer that covers the glass. rail "trim": a slim white track with gliders instead of rod and rings; part: how much of the glass the sheer leaves free, drawn to one side, so that one sees the garden"""
     W = w; m = s[rail]; y = -.148 if sheer else -.095; slim = rail == "trim"; z = h + (.011 if slim else .042); g.block((-W / 2 - .01, y - .011, h + .003), (W / 2 + .01, y + .011, h + .019), m, .002) if slim else g.tube([(-W / 2 - .04, y, z), (W / 2 + .04, y, z)], .011, m); [g.lathe([(.0, -.005), (.018, 0), (.022, .014), (.018, .03), (0, .034)], m, at=(x, y, z - .015), n=24) for x in (() if slim else (-W / 2 - .045, W / 2 + .045))]; [g.tube([(x, y, z), (x, -.004, z)], .007, m) for x in np.linspace(-W / 2 + .05, W / 2 - .05, max(2, math.ceil(W / 1.6) + (W > 1.6)))]
     one = W < .95; c = max(.24, W * .36) if one else max(.34, W * stack / 2); put = lambda q, x, y: ([setattr(o, "location", (o.location.x + x, o.location.y + y, o.location.z)) for o in q.obs], g.obs.extend(q.obs))
     for k, x in ((0, -W / 2 + c / 2), (1, W / 2 - c / 2))[slice(seed % 2, seed % 2 + 1) if one else slice(2)]: q = Group(g.name, g.col); curtain(q, round(c + .03 * (k - .5), 2), h, s, cloth, seed * 7 + k, 2.0 + .15 * (seed + k & 1), wall=-y - .085 * sheer, track=slim); put(q, x, y)          # its folds stay before the sheer; a narrow window has one drape
-    if sheer: q = Group(g.name, g.col); curtain(q, W - .06, h - .01, s if "sheer" in s else dict(s, sheer=s[cloth]), "sheer", seed * 7 + 5, 1.45, wall=.046, track=True); put(q, 0, -.046); t = s.get("trim", WHITE); g.block((-W / 2 + .01, -.054, h + .003), (W / 2 - .01, -.038, h + .015), t, .002); [g.tube([(x, -.046, h + .009), (x, -.004, h + .009)], .004, t, n=10) for x in np.linspace(-W / 2 + .12, W / 2 - .12, max(2, round(W / .8)))]
+    if sheer: ws = (W - .06) * (1 - (part if W > 1.5 else 0)); q = Group(g.name, g.col); curtain(q, round(ws, 2), h - .01, s if "sheer" in s else dict(s, sheer=s[cloth]), "sheer", seed * 7 + 5, 1.45 + .5 * part, wall=.046, track=slim); put(q, (W - .06 - ws) / 2 * (1 if seed % 2 else -1), -.046)
+    if sheer and not slim: g.tube([(-W / 2 + .01, -.046, h + .024), (W / 2 - .01, -.046, h + .024)], .0065, m, n=12); [g.lathe([(.0, 0), (.010, .002), (.010, .012), (0, .014)], m, at=(x, -.046, h + .017), n=18) for x in (-W / 2, W / 2)]; [g.tube([(x, -.046, h + .024), (x, -.004, h + .024)], .0055, m, n=10) for x in np.linspace(-W / 2 + .12, W / 2 - .12, max(2, round(W / 1.2)))]          # its own thin rod with small rings
+    if sheer and slim: t = s.get("trim", WHITE); g.block((-W / 2 + .01, -.054, h + .003), (W / 2 - .01, -.038, h + .015), t, .002); [g.tube([(x, -.046, h + .009), (x, -.004, h + .009)], .004, t, n=10) for x in np.linspace(-W / 2 + .12, W / 2 - .12, max(2, round(W / .8)))]
 
 
 def rug_art(id, wide=900):
@@ -259,7 +261,7 @@ def picture(g, w, h, s, art="shapes", seed=0, frame="wood", mat_=.07, depth=.028
     f = .018; fr = s[frame]
     for a, b in (((-w / 2, -depth, 0), (-w / 2 + f, 0, h)), ((w / 2 - f, -depth, 0), (w / 2, 0, h)), ((-w / 2 + f, -depth, 0), (w / 2 - f, 0, f)), ((-w / 2 + f, -depth, h - f), (w / 2 - f, 0, h))): g.block(a, b, fr, .0015)
     m = max(w, h) * mat_; W, H = w - 2 * f, h - 2 * f; g.block((-W / 2, -.012, f), (W / 2, -.010, h - f), dict(kind="lacquer", colour="#f7f5ef", gloss=.08), 0); p = _art(art, W - 2 * m, H - 2 * m, seed, s.get("art", ["#c9b79c", "#8a9489", "#3b3d3c", "#d9cfbf"])); a, b = (W - 2 * m) / 2, (H - 2 * m) / 2; c = h / 2
-    g.add([(-a, -.0126, c - b), (a, -.0126, c - b), (a, -.0126, c + b), (-a, -.0126, c + b)], [(0, 1, 2, 3)], dict(kind="print", file=p), smooth=0, uv=[(0, 0), (1, 0), (1, 1), (0, 1)]); g.add([(-W / 2, -.02, f), (W / 2, -.02, f), (W / 2, -.02, h - f), (-W / 2, -.02, h - f)], [(0, 1, 2, 3)], dict(kind="glass", still=True), smooth=0)
+    g.add([(-a, -.0126, c - b), (a, -.0126, c - b), (a, -.0126, c + b), (-a, -.0126, c + b)], [(0, 1, 2, 3)], dict(kind="print", file=p), smooth=0, uv=[(0, 0), (1, 0), (1, 1), (0, 1)]); g.add([(-W / 2, -.02, f), (W / 2, -.02, f), (W / 2, -.02, h - f), (-W / 2, -.02, h - f)], [(0, 1, 2, 3)], dict(kind="glass", still=True, mirror=.12), smooth=0)
 
 
 def _art(kind, w, h, seed, tones):

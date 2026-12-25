@@ -109,7 +109,7 @@ decor:
   rug:      {how: tuft, in: .20}
   panels:   {bed: {how: boards, where: head, mat: bedcloth, wide: .80, high: 1.20}, living: {how: none}}
   bed:      {frame: soft, mat: bedcloth, head: .86, fields: 1, duvet: [duvet, sheet], accent: [accent, linen], throw_mat: [wool, linen], pillows: [[sheet, .70, .50], [linen, .62, .46]]}
-  kitchen:  {fronts: slab, pull: none, top: .012, oven_under: false, upper_mat: upper, tall_mat: tallfront, shelf: false}
+  kitchen:  {fronts: slab, pull: none, top: .012, oven_under: true, upper_mat: upper, tall_mat: tallfront, shelf: false}
   closet:   {how: slab, pull: none}
   fruit:    "#9db04a"
   cushions: [{mat: linen, size: [.52, .52]}, {mat: accent, size: [.52, .34]}]
