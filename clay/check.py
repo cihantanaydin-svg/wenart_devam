@@ -369,23 +369,26 @@ def slots(world, least=.02, most=.9, reach=3.0, tall=1.8, skip=()):
     return out
 
 
-def swings(sheet, parts, level, layer=".*", at=1.0, r=(.4, 1.4), kinds=("door", "glass", "frame"), box=None, view=None):
+def swings(sheet, parts, level, layer=".*", at=1.0, r=(.4, 1.4), kinds=("door", "glass", "frame"), box=None, view=None, skip=r"(?i).*(merd|stair|araba|vehic|b[oö]rd[uü]r|tefr|mobil|furn|vitr).*"):
     """every door leaf that swings on a plan needs a door in the model: quarter circles are leaves, also those drawn as part of a polyline; at `level` + `at` a part of these kinds must fill the closed leaf (one of the two straight
-    sides of the quarter circle) -> [(handle, hinge, width)] of the swings without a door. A line check does not see a forgotten door: its lines are few and look like furniture.
-    view: where the sheet does not lie straight over the model (compare calls this for every plan)"""
+    sides of the quarter circle; 70 degrees and more count) -> [(handle, hinge, width)] of the swings without a door. A line check does not see a forgotten door: its lines are few and look like furniture.
+    view: where the sheet does not lie straight over the model (compare calls this for every plan); skip: layers whose arcs are no doors (walking lines of stairs, cars, kerbs, shower trays)"""
     from shapely.geometry import LineString, Polygon, Point
     from shapely.ops import unary_union
     from .sheet import arcs
     z = level + at; put = (lambda c: view(np.c_[c, np.full(len(c), z)])[:, :2]) if view else (lambda c: c)
-    g = [Polygon(put(c)).buffer(0) for p in parts if p.kind in kinds for bb in [p.solid.bounding_box()] if bb[2] < z < bb[5] for c in p.solid.slice(z).to_polygons() if len(c) > 2]
+    g = [Polygon(put(c)).buffer(0) for p in parts if p.kind in kinds for bb in [p.solid.bounding_box()] for y in (z, z - .9) if bb[2] < y < bb[5] for c in p.solid.slice(y).to_polygons() if len(c) > 2]          # some plans are cut over the door heads
     D = unary_union(g).buffer(.17); out = []          # the leaf is drawn on the face of the wall, the door may stand in its middle
     for e in arcs(sheet, sheet.ents(kind=["arc", "poly"], layer=layer, **({"box": box} if box else {})), *r):
+        if re.fullmatch(skip, e.layer): continue
         q = sheet.pts(e); a, m, b = q[0], q[len(q) // 2], q[-1]; k = np.array([m - a, b - a]) * 2
         if abs(np.linalg.det(k)) < 1e-9: continue
         c = np.linalg.solve(k, [m @ m - a @ a, b @ b - a @ a]); w = np.linalg.norm(a - c)
-        if not r[0] <= w <= r[1] or abs(np.linalg.norm(b - a) / w - 2 ** .5) > .12: continue
+        if not r[0] <= w <= r[1] or not 1.14 < np.linalg.norm(b - a) / w < 2 ** .5 + .12: continue
+        ends = [a, b]                                      # a leaf drawn open by only 70 to 85 degrees: the closed leaf may lie a quarter turn from either end
+        if np.linalg.norm(b - a) / w < 2 ** .5 - .12: s = np.sign(np.linalg.det([a - c, b - c])); ends += [c + s * np.array([-(a - c)[1], (a - c)[0]]), c - s * np.array([-(b - c)[1], (b - c)[0]])]
         near = D.buffer(-.12).intersection(Polygon([c, *q]).buffer(.15))                            # a leaf built half open fills neither side: one piece from the hinge outwards will do as well
-        if any(D.intersection(l).length > .7 * l.length for l in (LineString([c, a]), LineString([c, b]))) or any(n.distance(Point(c)) < .3 * w and max(np.linalg.norm(np.array(v) - c) for v in n.exterior.coords) > .7 * w for n in getattr(near, "geoms", [near]) if n.geom_type == "Polygon" and not n.is_empty): continue
+        if any(D.intersection(l).length > .7 * l.length for l in (LineString([c, v]) for v in ends)) or any(n.distance(Point(c)) < .3 * w and max(np.linalg.norm(np.array(v) - c) for v in n.exterior.coords) > .7 * w for n in getattr(near, "geoms", [near]) if n.geom_type == "Polygon" and not n.is_empty): continue
         out.append((e.handle, tuple(np.round(c, 2).tolist()), round(float(w), 2)))
     return out
 

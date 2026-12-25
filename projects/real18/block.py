@@ -24,6 +24,7 @@ LANDING = box(-1, 5.50, 0, 7.119)                                               
 KITCHEN = [box(4.25, -1.6, 6.25, -.60), Polygon([(4.25, 13.25), (6.25, 13.25), (6.25, 14.3), (4.25, 14.3)])]     # recessed kitchen balconies of floors 1 to 3
 GARAGE = Polygon([(0, 0), (9, 0), (9, 9.447), (12.0, 9.447), (12.0, 18.70), (0, 19.10)])                         # second basement: under the house, behind it, and the last part of the ramp
 STAIR = box(4.40, 5.00, 6.90, 7.50) - box(6.10, 4.85, 7.05, 5.05) - box(6.10, 7.45, 7.05, 7.65)
+SHAFT = STAIR & box(0, 0, 6.80, 20)                                                                            # opening in the floors: the beam over the right wall (25 x 50, section A-A) stands 10 cm into the stair hall
 WET = {BASE: [box(7.05, 3.95, 8.75, 8.55), box(6.35, 4.05, 7.05, 4.85), box(6.35, 7.65, 7.05, 8.45)]}; WET[GROUND] = WET[BASE]
 WET[F1] = WET[F2] = WET[F3] = [box(7.05, 4.05, 8.75, 8.45), box(7.45, 3.05, 8.75, 4.05), box(7.45, 8.45, 8.75, 9.45), box(6.35, 4.15, 7.05, 4.85), box(6.35, 7.65, 7.05, 8.35)]
 
@@ -120,10 +121,10 @@ def railing(hand, posts, thick=.035, wide=.03, bar=.03):
 
 
 def main_stair(F):
-    """two flights round a well of 20 cm, 10 cm thick, the two wedges and the landing as level slabs (section A-A). Railing of the same section: one post on every step, handrail 78 cm over the middle of the step"""
+    """two flights round a well of 20 cm, 10 cm thick, the two wedges and the landing as level slabs, a drop beam of 20 x 20 where the landing meets the wall (section A-A). Railing of the same section: one post on every step, handrail 78 cm over the middle of the step"""
     T, r = treads(), (UP[F] - F) / 16; k = F + 8 * r; H = .7675; xs = [4.54 + TREAD * i for i in range(6)]; near = lambda a, b: prec(a & b.buffer(.15, join_style=2))
     m = P.flight(T[:6], F, r, waist=.107, above=SLAB, base=F) + P.flight(T[9:], F + 9 * r, r, waist=.107, above=SLAB) + S.union([S.prism(T[i], F + (i + 1) * r - SLAB, F + (i + 1) * r) for i in (6, 7, 8)])
-    m = m + S.prism(near(T[7], T[6]), F + 7 * r - SLAB, k) + S.prism(near(T[8], T[7]), k - SLAB, k + r); y0, y1, e = 6.338, 6.162, 5.885
+    m = m + S.prism(near(T[7], T[6]), F + 7 * r - SLAB, k) + S.prism(near(T[8], T[7]), k - SLAB, k + r) + S.prism(prec(box(6.85, 5.0, 6.90, 7.5) & STAIR), k - 2 * SLAB, k - SLAB); y0, y1, e = 6.338, 6.162, 5.885
     up = lambda x: F + r * (1 + (x - 4.54) / TREAD) + H; down = lambda x: UP[F] - r * (1 + (x - 4.54) / TREAD) + H
     hand = [(4.268, y0, up(4.268)), (e, y0, up(e)), (e, y1, down(e)), (4.268, y1, down(4.268))]
     feet = [(4.268, y0, F), *[(x, y0, F + r * (i + 1)) for i, x in enumerate(xs)], (e, y0, F + 6 * r), (e, y1, k), *[(x, y1, UP[F] - r * (i + 1)) for i, x in enumerate(xs)], (4.268, y1, UP[F])]
@@ -150,7 +151,7 @@ def ring(g, d):
 def beams(F):
     """beams under the floor F, as outlines: under the outer walls, along the balcony edges, round the stair hall, where the sections cut them"""
     b = [box(3.15, 4.85, 3.40, 7.65), box(6.80, 4.75, 7.05, 7.75), box(3.15, 4.75, 8.80, 5.0), box(3.15, 7.50, 8.80, 7.75)]
-    b += [box(6.25, 3.80, 8.80, 4.05), box(6.25, 8.45, 8.80, 8.70)] if F in (BASE, GROUND) else [box(7.05, 3.90, 8.80, 4.15), box(7.05, 8.35, 8.80, 8.60)] if F != ATTIC else []
+    b += [box(6.25, 3.95, 8.80, 4.20), box(6.25, 8.30, 8.80, 8.55)] if F in (BASE, GROUND) else [box(7.05, 4.05, 8.80, 4.30), box(7.05, 8.20, 8.80, 8.45)]          # section B-B: flush with the wall face on the side of the bedroom / WC, 15 cm into the bath
     if F == BASE: return b + [ring(HOUSE, .25), box(8.75, 9.447, 9.0, 12.5) | box(8.75, 9.20, 12.0, 9.447 + .05)]
     if F == GROUND: return b + [ring(HOUSE, .25)] + [ring(g, .25) & g for g in (join(BALC0[0] | HOUSE), join(BALC0[1] | HOUSE))]
     k = unary_union([g.buffer(.01, join_style=2) for g in KITCHEN]); o = BODY if F == ATTIC else FULL; r = ring(o, .25) - (k if F != F1 else Polygon()); r2 = ring(BODY, .25) - (k if F != F1 else Polygon())
@@ -172,7 +173,7 @@ def add_openings(add, F, items):
     for (p, q), z0, z1, k in items:
         if k == "door": f, g = balcony_door(p, q, F); do.append(f); dg.append(g); continue
         D = [np.asarray(e) for d in items if d[3] == "door" for e in d[0]]; ends = [0 if any(np.linalg.norm(e - np.asarray(c)) < .05 for e in D) else .10 for c in (p, q)]
-        f, g, s = window(p, q, z0, z1, light=k in ("light", "rear"), flip=k == "rear", ends=ends); fr.append(f); gl.append(g); si.append(s)
+        f, g, s = window(p, q, z0, z1, light=k in ("light", "rear"), flip=k == "rear", ends=ends); fr.append(f); gl.append(g); si += [s] if k != "bare" else []
     add("window frames", S.union(fr), F, "frame"); add("glass", S.union(gl), F, "glass"); add("window sills", S.union(si), F, "frame")
     if do: add("balcony doors", S.union(do), F, "door"); add("panes of the balcony doors", S.union(dg), F, "glass")
 
@@ -202,9 +203,9 @@ def upper(add, F, X):
 def build(w, sh):
     add = lambda n, m, F, kind, why="": w.add(n, m, "block", STOREY[F], kind, why); X = {F: Plan(sh[k]) for F, k in PLAN.items()}; T = treads(); cuts = {}
     # ---- floors with their beams; cuts: what the walls below must leave free
-    cuts[BASE] = floor_slab(add, BASE, GARAGE, STAIR); cuts[GROUND] = floor_slab(add, GROUND, join(HOUSE, *BALC0, LANDING), STAIR)
-    for F in (F1, F2, F3): cuts[F] = floor_slab(add, F, FULL, STAIR)
-    cuts[ATTIC] = floor_slab(add, ATTIC, BODY, unary_union([STAIR, INNER, MIRROR(INNER)]))
+    cuts[BASE] = floor_slab(add, BASE, GARAGE, SHAFT); cuts[GROUND] = floor_slab(add, GROUND, join(HOUSE, *BALC0, LANDING), SHAFT)
+    for F in (F1, F2, F3): cuts[F] = floor_slab(add, F, FULL, SHAFT)
+    cuts[ATTIC] = floor_slab(add, ATTIC, BODY, unary_union([SHAFT, INNER, MIRROR(INNER)]))
     for F in (F1, F2, F3):
         it, ho, inn, flats = upper(add, F, X[F]); add("walls and columns", P.openings(X[F].W, F, UP[F] - SLAB if F != F3 else 12.40, ho, grid=1e-4) - cuts[UP[F]] - (S.prism(BODY.buffer(.002, join_style=2), ATTIC - SLAB, 13) if F == F3 else S.EMPTY), F, "wall")
         add_openings(add, F, it); add("inner doors", leaves(inn, F), F, "door"); add("entrance doors of the flats", S.union([flat_door(g, F, 1 if g.centroid.y < 6 else -1) for g in flats]), F, "door")
@@ -243,13 +244,13 @@ def once(it, ho):
 
 
 def first_basement(add, X, cut):
-    """sills from the facades: they lie on the ground outside (left 0.00, front -0.10 / -0.50 / -0.70, right -0.70 / -0.60, rear 0.00 / 0.00 / -0.31); the plan still writes the heights of the floor above at the rear"""
+    """sills from the facades: they lie on the ground outside (left 0.00, front -0.10 / -0.50 / -0.70, right -0.70 / -0.60, rear 0.00 / 0.00 / -0.31); the plan still writes the heights of the floor above at the rear. bare: the front facade draws no sill under the middle and the right window"""
     F = BASE; it, ho, inn = [], [], []; z1 = F + HEAD; G = list(X.gaps) + [box(0, 3.25, .15, 4.45), box(5.199, 0, 6.099, .15)]
     for g in G:
         x0, y0, x1, y1 = g.bounds; W = max(x1 - x0, y1 - y0); side = "A" if x1 < .2 else "F" if x0 > 8.8 else "front" if y1 < .2 else "rear" if y0 > 12.3 else None
         if side is None: inn.append(g); continue
         s = {"A": 0.0, "front": -.10 if x0 < 3 else -.50 if x0 < 6.5 else -.70, "F": -.0 if W < .6 else -.70 if y0 < 5 else -.60, "rear": -.31 if x0 < 3 else 0.0}[side]
-        it.append((middle(g, side), s, z1, "plain")); ho.append((g, s, z1))
+        it.append((middle(g, side), s, z1, "bare" if side == "front" and x0 > 3 else "plain")); ho.append((g, s, z1))
     it, ho = once(it, ho); add_openings(add, F, it); flats = [g for g in inn if g.bounds[0] > 3.4 and g.bounds[2] < 4.4 and g.bounds[1] > 4.8 and g.bounds[3] < 7.7]; inn = [g for g in inn if g not in flats]
     add("inner doors", leaves(inn, F), F, "door"); add("entrance doors of the flats", S.union([flat_door(g, F, 1 if g.centroid.y < 6 else -1) for g in flats]), F, "door")
     add("walls and columns", P.openings(X.W, F, GROUND - SLAB, ho + [(g, F, F + 2.10) for g in inn] + [(g, F, F + 2.20) for g in flats], grid=1e-4) - cut, F, "wall")
@@ -266,4 +267,4 @@ def second_basement(add, X, cut):
     add("foundation strips", S.prism(prec(unary_union(strips) & GARAGE), F - 1.0, F - SLAB), F, "slab", "width and depth from both sections, how they run from the walls above; no foundation plan in the set")
 
 
-FLAT = 10.523                                                # where the ramp of 15 % meets the garage floor
+FLAT = 10.25                                                 # where the ramp of 15 % meets the garage floor

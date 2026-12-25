@@ -20,6 +20,10 @@ blocks (2BK, 1BK, ZK, AK, TESISAT KATI, 1-2 K, CK, CATI, KESIT, CEPHE), numbers 
 Two towers in the south (fire stair + two lifts each) from -8.00 to the roof, lift heads +17.50. Two straight stairs in the middle from -8.00 to +16.30. Two escape stairs of the basements end in small houses at
 the north corners of the garden. Everything stands on everything: all plans share one frame, columns continue from raft to roof.
 
+**Closed on purpose.** Water tank (SU DEPOSU 68 m2) in the second basement, the space under the stair -8.00 to -4.00, lift pits, shafts, and all rooms under the vaults (KULLANILMAYAN CATI ARASI).
+
+**Read both copies.** The block of the first floor sheet has numbers; only its plotted copy has the ladders and the winding steps at the north end of both middle stairs.
+
 **Ground.** Finished levels are written: north +-0.00, foot of the entrance steps -0.90, south edge -1.40. Side gardens fall 3 % from north to south, the entrance drive 5 %. The basement (45 x 49 m) lies under
 nearly the whole plot; its roof follows the ground (section A-A). Existing ground (survey) is used outside the plot.
 
@@ -41,7 +45,7 @@ nearly the whole plot; its roof follows the ground (section A-A). Existing groun
 | ramp at the entrance | text 8 %; drawn 9.40 m for 1.16 m | drawn length, 12.3 % |
 | garden at the towers | section B-B -0.90, facades 3 % = -1.06 | facades |
 | level -1.50 on the stairs, 1st basement | copied from the light wells | stair as drawn (25 risers of 16 cm) |
-| light well in the south-west | floor -1.50, but the basement ceiling lies at -1.49 to -1.80 there | floor -2.60, so the window opens into the basement |
+| light well in the south-west | floor -1.50, but the basement ceiling lies at -1.49 to -1.80 there | floor -2.70, so the window opens into the basement |
 | stair +3.00 to +7.30 | first floor sheet alone: 10 straight steps, landing, winding steps 19 to 26; mezzanine, technical floor and section A-A: straight, 26 risers | straight |
 | middle of the first basement | section B-B: toilets (BAY WC, ENGELLI WC, BAYAN WC); plan: open hall and glass to the store | plan |
 | ground floor at the west stair | section A-A: glass wall with a double door; plan: open hall | plan |
@@ -49,4 +53,12 @@ nearly the whole plot; its roof follows the ground (section A-A). Existing groun
 | lift heads | both sections and the roof plan: 20 cm walls up to +18.34; the four facades leave them out | sections |
 | small WC windows | plan 50 x 140 beside the column; facades 90 cm wide, 1 m further, in front of the pipe shaft | plan |
 | +19.65 on roof plan and facades | belongs to the older vault; the crown is +20.30 | left out |
+| landing of the fire stairs, +-0.00 to +3.00 | section B-B after 8 risers; ground floor plan numbers 9 and 10 | plan |
+| steel floor +5.50 in the towers | technical floor plan fills the lift hall up to its stair wall; section B-B draws it on over landing and first flight | plan, with a guard at its edge |
+| outer end of the fire stairs | plans: thin sill lines, no wall; facades and section B-B: wall | wall; no light in these stairs |
+| parapets of the north terrace | south facade, section B-B about +18.32; section A-A (cuts them), north facade +17.30 | +17.30 |
+| ship's ladders to the court terrace | only on the plotted copy of the first floor sheet (GEMICI MERD.), not in its block; no door is drawn above them | ladder and one door leaf in the glass |
+| glass of the stair projections in the court | south facade: wall down to +15.70, head bars 60 cm under each floor, other heights than the glass behind | facade |
+| wall with a double door in the east car park, first basement | only section B-B | left out |
+| slab +7.30 over the north part of the court | section A-A; plans and south facade: open | open |
 | slabs | sections: flat, 32 cm; formwork plans (-STA blocks): joist slabs with beams 40 to 80 cm deep | sections; beams left out |

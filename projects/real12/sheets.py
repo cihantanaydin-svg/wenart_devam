@@ -20,8 +20,11 @@ def jobs(bl):
 
 
 def main():
-    bl = M.load()[2]
+    d, sh, bl = M.load()
     for k, j in jobs(bl).items(): look.sheets(bl[k].d, j, M.OUT + "/drawing", at_once=2)
+    q = {}          # the plotted copy of the first floor sheet has more than its block: winding steps in both middle stairs and the ladders to the terrace (GEMICI MERD.)
+    for n, b in (("", (6.5, 15.5, 43.5, 56)), ("_middle_stairs_and_ladders", (16.5, 28.5, 33.7, 43.5))): u, v = sh["f1"].f.out([b[:2], b[2:]]); q["office_floor_plan_as_plotted" + n] = (*u, *v)
+    look.sheets(d, q, M.OUT + "/drawing", at_once=2)
 
 
 if __name__ == "__main__":

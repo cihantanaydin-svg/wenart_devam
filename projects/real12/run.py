@@ -2,4 +2,4 @@
 from clay import run
 
 if __name__ == "__main__":
-    run.main("projects.real12", [["b2", "b1"], ["ground", "mezz"], ["tech", "f1"], ["f3", "attic"], ["roof", "aa"], ["bb", "south"], ["east", "north"], ["west", "f2"], ["levels"]])
+    run.main("projects.real12", [["b2", "b1"], ["ground", "mezz"], ["tech", "f1"], ["f3", "attic"], ["roof", "aa"], ["bb", "south"], ["east", "north"], ["west", "f2"], ["levels", "doors"]])

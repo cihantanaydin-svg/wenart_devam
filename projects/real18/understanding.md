@@ -21,7 +21,7 @@ Facades and sections: the ground on the A side is dug away from +1.31 / +1.40 to
 
 **Site plan.** Side borders 3.00 m from axes A and F. The outline of the house is 24 cm out of square there; I lay the F side (both corners fit within 1 cm).
 
-**Ramp.** Starts at the border at the road level of the F corner (6.07 = -2.02). 15 % from there meet the floor drawn in section A-A (-3.61 at y = 5.60) within 1 cm and end at -4.35 at y = 10.52, 1 m behind the rolling door.
+**Ramp.** Starts at the border at the level of the corner F (6.02 = -2.07), level from side to side. 15 % from there pass 4 cm under the floor drawn in section A-A (-3.61 at y = 5.60) and end at -4.35 at y = 10.25, 0.80 m behind the rolling door.
 
 ## Conflicts and what I take
 | what | sheets say | taken |
@@ -29,11 +29,12 @@ Facades and sections: the ground on the A side is dug away from +1.31 / +1.40 to
 | ridge | roof plan 4.75 m, hips at 45 degrees; B-B and both side facades 2.37 m, hip ends 28 %; "M%33" written on all of them | roof plan with 33 % on all four sides |
 | section B-B along the house | drawn 12.99 m long, everything up to 79 cm beside the plans | plans |
 | stair in section A-A | first flight cut; the cut line on all plans runs through the second flight | plans (section = mirrored) |
-| dormers | plan: in the room wall; front and rear facade: 78 cm in front of it; four different heights | stand on the roof, where the sill meets it; ridge 14.36 at the sides, 14.21 in front and behind (tip on the hip, as on the plan) |
+| dormers | plan: in the room wall; front and rear facade: 78 cm in front of it; four different heights | all four alike, sill 13.56 and ridge 14.36 as on the front facade; the face stands where the sill meets the roof; front and rear ridge end on the hip with a small slope (tip as on the plan) |
 | garage behind the house | plan 6.20 m, area table 19.10 / 18.70; section B-B 3.16 m | plan |
 | ground behind the house | section B-B level 0.00; rear facade and site plan fall from 0.00 to -0.69 | rear facade |
 | level mark on the first basement plan | +1.00 | -1.75 (sections, facades) |
-| start of the ramp | site plan at the end of the house (y = 11.1), basement plan a line at y = 4.0, section A-A -3.61 at y = 5.6 | 15 % from the road |
+| ramp | site plan at the end of the house (y = 11.1), basement plan a line at y = 4.0, section A-A -3.61 at y = 5.6 | level from side to side, 15 % from the border (6.02): -3.65 at y = 5.6 |
+| street and border | corners of the plot 8.96 and 6.02, road axis 8.47 to 6.07, 5 m further out | border straight between its corners, straight cross fall to the axis; the street dips towards the mouth of the ramp |
 | basement windows behind | plan 140 high (as the floor above), rear facade 50, 50 and 80 | rear facade |
 | basement windows on the F side | plan 110, right facade 120 and 110, section B-B 50 | right facade |
 | windows in front, ground floor and basement | facade 80 cm wide, plan 90 and 120 with dimensions | plan |

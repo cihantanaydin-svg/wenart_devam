@@ -1,12 +1,13 @@
 """real12: stairs, lifts and their railings. Straight stairs in the middle, fire stairs in the towers (25, 19 or 26 risers), escape stairs of the basements in the north corners"""
 import numpy as np
-from shapely.geometry import Polygon, box
+from shapely.geometry import LineString, Polygon, box
 from shapely.ops import unary_union
 from clay import parts as P, solid as S
-from projects.real12.floors import B1, B2, FL, G0, MEZ, ROOF, SLAB, ST, THIN, both
+from projects.real12.floors import B1, B2, FL, G0, MEZ, ROOF, SLAB, ST, TEC, THIN, both
 
 east = lambda g, x0, x1: S.upright(g, (0, 1), x0, x1)                        # an outline in (y, z) between two x (section A-A, seen from the east)
 north = lambda g, y0, y1: S.upright(g, (1, 0), -y1, -y0)                     # an outline in (x, z) between two y
+GATE4 = (36.024, 36.924)                                                     # way from the middle stairs to the technical floor: end of the landing +5.15 and the step +5.48
 RAIL = "one handrail with posts at ends and landings is drawn in section A-A; the two thin rails under it are mine"
 
 
@@ -32,24 +33,27 @@ def straight(w, X):
     s = X.bl["aa"]; fs = s.faces(s.ents(layer="kolon-b.a_sgh", kind=["line", "poly"]), tol=.006, min_area=.01, say=False)
     for z0, z1, y0, y1, x0 in ((G0, MEZ, 33.004, 39.604, 18.444), (MEZ, FL[0], 31.844, 39.804, 18.444), (FL[0], FL[1], 33.004, 39.604, 18.344), (FL[1], FL[2], 33.004, 39.604, 18.344), (FL[2], ROOF, 33.004, 39.604, 18.344)):
         g = max((q for q in fs if abs(q.bounds[3] - z1) < .02 and q.bounds[1] > z0 - .4 and q.bounds[3] - q.bounds[1] > 1.5), key=lambda q: q.area) & box(y0, z0 - (SLAB if z0 > MEZ else 0), y1, z1 + 1); w.add("stair", both(east(g, x0, 20.744)), "building", ST[z0], "stair")
-        n, lo = (19, 10) if z1 - z0 < 4 else (26, 13); r = (z1 - z0) / n; p = [(y0 - .3, z0 + r), (y0, z0 + r), (y0 + .29 * (lo - 1), z0 + lo * r), (y1 - .29 * (n - lo - 1), z0 + (lo + 1) * r), (y1, z1), (y1 + .3, z1)]
-        lines = [(18.419, y0 - .125 if z0 == G0 else 31.769, 39.004), (20.769, y0 - .125 if z0 == G0 else 31.769, 39.772)] if z0 < FL[0] else [(18.319, 34.204, 39.004)]; w.add("railing of the stair", both(along(p, z0, lines)), "building", ST[z0], "guard", RAIL)
+        n, lo = (19, 10) if z1 - z0 < 4 else (26, 13); r = (z1 - z0) / n; p = [(y0 - .3, z0 + r), (y0, z0 + r), (y0 + .29 * (lo - 1), z0 + lo * r), (y1 - .29 * (n - lo - 1), z0 + lo * r), (y1, z1 - .115), (y1 + .3, z1)]          # level over the landing, from there in one line to 11.5 cm less at the top, as section A-A draws it
+        # +3.00 to +7.30: beside the court the flight comes up behind wall and glass, there the rail stands on the steps; on the other side it leaves a way to the technical floor (GATE4)
+        # where a rail passes the edge of the slab above (it stands 2.5 cm outside the opening) it moves 7.5 cm onto the steps, so that it goes on in one piece to the landing, as section A-A draws it
+        lines = [(18.419, y0 - .125, 37.284), (18.494, 37.284, 38.404), (20.769, y0 - .125, 37.284), (20.694, 37.284, 39.772)] if z0 == G0 else [(18.419, 31.769, GATE4[0]), (18.494, GATE4[1], 39.86), (20.769, 31.769, 33.584), (20.694, 33.584, 39.772)] if z0 == MEZ else [(18.394, 33.004, 39.86)]; w.add("railing of the stair", both(along(p, z0, lines)), "building", ST[z0], "guard", RAIL)
     r = .16; a = [41.284 - .29 * k for k in range(13)] + [36.894 - .29 * k for k in range(12)]; g = P.folded(a, B2, r, end=33.704) & box(33.704, B2, 41.284, B1); w.add("stair", both(east(g, 16.244, 18.044)), "building", ST[B2], "stair")
     b = [32.024 + .29 * k for k in range(13)] + [36.414 + .29 * k for k in range(12)]; g = P.folded(b, B1, r, end=39.604) & box(32.024, B1 - .15, 39.604, G0); w.add("stair", both(east(g, 18.444, 20.044)), "building", ST[B1], "stair")
-    for rs, z, xs in ((a, B2, [(16.219, 33.479, 41.459), (18.069, 33.479, 41.459)]), (b, B1, [(18.419, 31.849, 39.004), (20.069, 31.849, 39.60)])):
-        d = 1 if rs[-1] > rs[0] else -1; p = [(rs[0] - d, z + r), (rs[0], z + r), (rs[12], z + 13 * r), (rs[13], z + 14 * r), (rs[-1], z + 25 * r), (rs[-1] + d, z + 25 * r)]; w.add("railing of the stair", both(along(p, z, xs)), "building", ST[z], "guard", RAIL)
+    for rs, z, xs in ((a, B2, [(16.219, 36.894, 41.459), (16.294, 33.479, 36.894), (18.069, 36.894, 41.459), (17.994, 33.479, 36.894)]), (b, B1, [(18.419, 31.849, 36.414), (18.494, 36.414, 38.404), (20.069, 31.849, 36.414), (19.994, 36.414, 39.664)])):
+        d = 1 if rs[-1] > rs[0] else -1; p = [(rs[0] - d, z + r), (rs[0], z + r), (rs[12], z + 13 * r), (rs[13], z + 13 * r), (rs[-1], z + 25 * r - .115), (rs[-1] + d * .3, z + 25 * r), (rs[-1] + d, z + 25 * r)]; w.add("railing of the stair", both(along(p, z, xs)), "building", ST[z], "guard", RAIL)
 
 
 def fire(w, X):
     """fire stairs of the towers: folded slabs 15 cm (section B-B); risers from the plans, two extra steps on the landing where a storey has 25 or 26"""
-    for z0, z1, n, n1 in ((B2, B1, 25, 11), (B1, G0, 25, 11), (G0, MEZ, 19, 9), (MEZ, FL[0], 26, 12), (FL[0], FL[1], 19, 9), (FL[1], FL[2], 19, 9)):
+    rows = ((B2, B1, 25, 11), (B1, G0, 25, 11), (G0, MEZ, 19, 9), (MEZ, FL[0], 26, 12), (FL[0], FL[1], 19, 9), (FL[1], FL[2], 19, 9)); first = {z: (10.394 if n > 19 else 10.694) + .30 * (n1 - 1) for z, _, n, n1 in rows}          # x of the first riser going up from a floor
+    for z0, z1, n, n1 in rows:
         big = n > 19; r = (z1 - z0) / n; xl = 10.394 if big else 10.694; x1 = [xl + .30 * k for k in range(n1)][::-1]; k2 = n1 + (3 if big else 1); x2 = [xl + .30 * k for k in range(n - k2 + 1)]; zl = z0 + n1 * r; zu = zl; st = ST[z0]
         a = P.folded(x1, z0, r, end=xl) & box(xl, z0, 20, z1); m = [north(a, 17.204, 18.904), S.prism(box(8.644, 17.204, xl, 18.954 if big else 21.004), zl - THIN, zl)]
         if big:
             m += [S.prism(box(8.644, 18.954, xl, 19.254), zl + r - THIN, zl + r), S.prism(box(8.644, 19.254, xl, 21.004), zl + 2 * r - THIN, zl + 2 * r), S.prism(box(8.644, 18.954, xl, 19.104), zl - THIN, zl + r), S.prism(box(8.644, 19.254, xl, 19.404), zl + r - THIN, zl + 2 * r)]; zu = zl + 2 * r
         b = P.folded(x2, zu, r, end=x2[-1]) & box(xl, z0, x2[-1], z1); m += [north(b, 19.304, 21.004), S.prism(box(xl, 19.304, xl + THIN, 21.004), zu - THIN, zu + r)]; w.add("fire stairs", both(S.union(m)), "building", st, "stair")
-        xe = x2[-1]; w.add("floor in the fire stair", both(S.prism(box(xe, 17.204, 15.444, 21.004), z1 - THIN, z1)), "building", ST[z1], "slab")
-        xw, xo = xl - .025, xe + .025; p = [(x1[0], 18.929, z0 + r), (xw, 18.929, zl), (xw, 19.279, zu), (xl, 19.279, zu + r), (xe, 19.279, z1), (xo, 19.279, z1), (xo, 18.929, z1)]; w.add("railing of the fire stairs", both(slope_rail(p)), "building", st, "guard", RAIL)
+        xe = x2[-1]; xn = min(first.get(z1, xe), xe); w.add("floor in the fire stair", both(S.prism(box(xe, 17.204, 15.444, 21.004) | box(xn, 17.204, 15.444, 18.954), z1 - THIN, z1)), "building", ST[z1], "slab")          # section B-B: the landing runs under the next flight to its first riser
+        xw, xo = xl - .025, xe + .025; p = [(x1[0], 18.929, z0 + r), (xw, 18.929, zl), (xw, 19.279, zu), (xl, 19.279, zu + r), (xe, 19.279, z1), (xo, 19.279, z1), (xo, 18.929, z1)] + ([(xn, 18.929, z1)] if xn < xe else []); w.add("railing of the fire stairs", both(slope_rail(p)), "building", st, "guard", RAIL)
     w.add("guard at the top of the fire stairs", both(S.guard([(13.394, 17.23), (13.394, 18.93)], FL[2], h=.90, every=1.0)), "building", ST[FL[2]], "guard", "the stair ends here; open edge of its last flight")
 
 
@@ -75,6 +79,8 @@ def guards(w, X):
     """level railings: the double lines of the plans round the openings and beside the stairs"""
     G = lambda z, *paths: w.add("railings at the openings", both(S.union([S.guard(p, z, h=.90, every=1.2) for p in paths])), "building", ST[z], "guard", "double lines on the plans; height as the stairs")
     G(B1, [(18.419, 31.849), (18.069, 31.849), (18.069, 33.004)], [(18.069, 34.204), (18.069, 38.404)], [(20.069, 31.849), (20.27, 31.849)]); G(G0, [(20.769, 32.879), (21.019, 32.879), (21.019, 39.77)], [(20.319, 35.83), (20.319, 39.772), (20.069, 39.772)], [(18.069, 34.204), (18.069, 38.404)])
+    G(TEC, [(18.419, 31.769), (18.069, 31.769), (18.069, 33.004)], [(18.069, 34.204), (18.069, GATE4[0]), (18.394, GATE4[0])], [(18.069, GATE4[1]), (18.069, 38.404)])
+    w.add("gate to the technical floor, open", both(S.guard([(18.044, GATE4[1] - .025), (18.044 - (GATE4[1] - GATE4[0]) + .05, GATE4[1] - .025)], TEC + .03, h=.87, every=.9, mids=5)), "building", ST[TEC], "guard", "no sheet draws a way onto the steel floor +5.50; here the step +5.48 of the middle stairs lies level with it")
     G(MEZ, [(20.769, 31.769), (21.019, 31.769), (21.019, 39.772), (20.769, 39.772)], [(18.419, 31.769), (18.069, 31.769), (18.069, 33.004)], [(18.069, 34.204), (18.069, 38.404)])
     for z in FL: G(z, [(18.069, 34.204), (18.069, 39.004)])
 
@@ -86,7 +92,16 @@ def build(w, bl, X):
 def cabins(w, X):
     """partitions of the toilets and showers (3 cm boards on the plans), and the two pipes of the shelter"""
     for k, F, levels in (("b2", B2, (B2,)), ("mezz", MEZ, (MEZ,)), ("f1", FL[0], FL)):
-        s = X.bl[k]; f = unary_union([l.buffer(.0105, cap_style=2) for l in s.lines(s.ents(layer="ahsap-mal_sgh", kind=["line", "poly"]))]).buffer(-.0095, join_style=2); f = [q for q in S.polys(f.buffer(-.004).buffer(.004, join_style=2)) if q.area > .002]          # two lines 2 cm apart are a board
-        for z in levels: w.add("toilet partitions", S.prism(unary_union(f), z + .10, z + 2.05), "building", ST[z], "door", "boards drawn on the plan; height is mine")
+        s = X.bl[k]; f = unary_union([l.buffer(.0105, cap_style=2) for l in s.lines(s.ents(layer="ahsap-mal_sgh", kind=["line", "poly"]))]).buffer(-.0095, join_style=2); f = [q for q in S.polys(f.buffer(-.004).buffer(.004, join_style=2)) if q.area > .001]          # two lines 2 cm apart are a board
+        F_ = unary_union(f); L = []; stop = unary_union([F_, *[q.buffer(.045, join_style=2) for q in X.W[k]]])
+        for e in s.ents(kind="arc", layer="ahsap-mal_sgh|dograma_sgh"):          # a door 70/210 of a cabin: its leaf closed between the two short boards of the front
+            q = s.pts(e); a, b = q[0], q[-1]
+            if not .55 < abs(a[0] - b[0]) < .75 or not .55 < abs(a[1] - b[1]) < .75 or F_.distance(LineString([a, b])) > .8: continue
+            m = q[len(q) // 2]; hinge = max(((b[0], a[1]), (a[0], b[1])), key=lambda h: np.hypot(*(np.array(h) - m)))
+            for h, c in ((hinge, a), (hinge, b)):          # closed end: the end where the next board of the front begins
+                h = np.array(h); u = (c - h) / np.linalg.norm(c - h); o = LineString([c + u * .01, c + u * .06]).buffer(.03, cap_style=2)
+                if (stop & o).area > 2e-4: L.append(LineString([h + u * .005, c - u * .005]).buffer(.0125, cap_style=2)); break
+        print(f"  cabins {k}: {len(f)} boards, {len(L)} doors") if len(L) else None
+        for z in levels: w.add("toilet partitions", S.prism(F_, z + .10, z + 2.05), "building", ST[z], "door", "boards drawn on the plan; height is mine"); w.add("doors of the cabins", S.prism(unary_union(L), z + .10, z + 2.10), "building", ST[z], "door")
     y = sorted({round(float(X.bl["b2"].pts(e)[0][1]), 3) for e in X.bl["b2"].ents(layer="MERDIVEN")}); m = [S.cylinder((0, 0), (b - a) / 2, 0, 9.40 - 2.80, 24).rotate((0, 90, 0)).translate((2.994, (a + b) / 2, B1 - SLAB - .20)) for a, b in zip(y[::2], y[1::2])]
     w.add("ventilation pipes of the shelter", S.union(m), "building", ST[B2], "frame", "two pipes of 30 cm on the plan; under the ceiling")

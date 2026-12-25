@@ -30,16 +30,15 @@ Z = dict(second_basement=-6.2, first_basement=-2.2, ground_floor=1.40, mezzanine
 def world(kind):
     w = M.build(); B = shots.sub(w, [p for p in w.parts if p.group != "site"])
     if kind == "site": return w
-    if kind in ("e", "en"): return shots.sub(w, above_ground([p for p in w.parts if "escape" not in p.name and "light well" not in p.name and p.name not in ("garden walls", "neighbour plots", "roads", "pavements")], kind == "en"))          # as the facades: without the two small houses in front
+    if kind in ("e", "en"): return shots.sub(w, above_ground([p for p in w.parts if not any(k in p.name for k in ("escape", "light well", "garden walls", "neighbour plots", "roads", "pavement"))], kind == "en"))          # as the facades: without the two small houses in front
     if kind == "aa": return shots.cut(w, (19.4, 0, 0), (1, 0, 0))
     if kind == "mid": return shots.cut(w, (25.1, 0, 0), (1, 0, 0))
     if kind == "bb": return shots.cut(w, (0, 18.05, 0), (0, -1, 0))
     if kind == "stairs": return shots.cut(shots.cut(B, (20.7, 0, 0), (1, 0, 0)), (0, 23, 0), (0, -1, 0))
     if kind == "store": return shots.cut(shots.cut(B, (0, 27.5, 0), (0, -1, 0)), (0, 0, -.33), (0, 0, 1))
-    if kind == "roof": return B
-    if kind in ("second_basement", "first_basement"): return shots.cut(B, (0, 0, Z[kind]), (0, 0, 1))
-    if kind == "ground_floor": return shots.cut(w, (0, 0, Z[kind]), (0, 0, 1))
-    return shots.cut(B, (0, 0, Z[kind]), (0, 0, 1))
+    if kind == "roof": return w
+    if kind in ("second_basement", "first_basement"): return shots.cut(shots.sub(w, [p for p in w.parts if p.group != "site" or p.name.startswith("light well")]), (0, 0, Z[kind]), (0, 0, 1))
+    return shots.cut(w, (0, 0, Z[kind]), (0, 0, 1))
 
 
 def above_ground(parts, flat=False):

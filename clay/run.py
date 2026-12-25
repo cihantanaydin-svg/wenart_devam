@@ -18,9 +18,9 @@ def together(jobs, again=True):
 
 def files(project):
     """the site as real<nn>.blend and .glb, and the parts that take up the same space"""
-    from clay import render, check, walk
+    from clay import render, check, walk, world
     M = importlib.import_module(project + ".model"); name = project.split(".")[-1]
-    w = M.build(); w.report()
+    w = M.build(); w.report(); world.keep(w, M.OUT + "/model.pkl")
     for r in check.shared(w)[:8]:
         print("   shared space %.2f m3: %s | %s" % r)
     for r in check.skins(w)[:12]:
@@ -44,9 +44,12 @@ def main(project, checks, width=2400, samples=16):
     if a[:1] == ["files"]:
         return files(project)
     t = time.time(); M = importlib.import_module(project + ".model"); M.load()      # reads the DWG once, the others use the copy
-    os.makedirs(M.OUT + "/overlays", exist_ok=True); bad = 0
+    os.makedirs(M.OUT + "/overlays", exist_ok=True); bad = 0; os.environ.pop("CLAY_MODEL", None)
+    if subprocess.run([sys.executable, "-c", f"from clay import world; from {project} import model as M; world.keep(M.build(), M.OUT + '/model.pkl')"]).returncode == 0:
+        os.environ["CLAY_MODEL"] = M.OUT + "/model.pkl"                             # the model is built once, every check and picture takes this one
+    else: bad += 1
     for g in checks:
         bad += together([(project + ".checks", k) for k in g])
     bad += together([(project + ".sheets",), (project + ".run", "files")])
-    bad += subprocess.run([sys.executable, "-m", project + ".pictures", "all", *map(str, a or (width, samples))]).returncode != 0
+    if a[:1] != ["checks"]: bad += subprocess.run([sys.executable, "-m", project + ".pictures", "all", *map(str, a or (width, samples))]).returncode != 0
     print(f"done in {time.time() - t:.0f} s, {bad} steps failed; everything is in {M.OUT}")

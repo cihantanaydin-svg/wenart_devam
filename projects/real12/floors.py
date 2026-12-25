@@ -33,7 +33,7 @@ BREAK = (BAND - FOUT - twog(TOWER)) - box(8.394, 20.0, 41.794, 21.254)
 COURT = box(18.344, 21.254, 31.844, 48.804) - twog(box(18.0, 30.454, 20.994, 42.204))      # outer line of the curtain wall; the slabs end 5 cm behind it
 COURT5 = COURT.buffer(.05, join_style=2); GATE = box(20.244, 21.004, 29.944, 21.254)        # strip between the towers under glass and parapet
 VOID0, VOID2, VOID3 = box(18.444, 33.299, 20.044, 39.604), box(18.444, 33.004, 20.744, 39.604), box(18.344, 33.004, 20.744, 39.604)      # openings of the straight stairs in the slabs: section A-A and plans
-VOID1 = box(18.344, 33.004, 20.744, 39.804)                              # at +7.30: the stair of 26 risers ends 20 cm later
+VOID1 = box(18.444, 33.004, 20.744, 39.804)                              # at +7.30: the stair of 26 risers ends 20 cm later
 
 
 class Shape:
@@ -43,6 +43,7 @@ class Shape:
             s = bl[k]; es = [e for e in s.ents(layer="duv_sgh|kolon-b.a_sgh", kind=["line", "poly"]) if np.linalg.norm(np.ptp(s.pts(e), axis=0)) > .02]
             ex = [[(18.144, 33.704), (18.144, 42.144), (18.344, 42.144)], [(18.144, 43.144), (18.344, 43.144)]] if k == "b2" else []          # the outer line of the store wall is interrupted beside the stair
             fs = s.faces(es, extra=ex, tol=.006, cap=.5, min_area=.004); self.W[k] = [f for f in fs if 2 * f.area / f.length < .36]; self.G[k] = gaps(self.W[k], lo=.3, hi=5.3, tmax=.6)
+        a, b = bl["mezz"].pts("4C75A"), bl["mezz"].pts("4C75B"); c = bl["mezz"].pts("4C758"); self.W["mezz"].append(box(a[0, 0], b[0, 1], 41.394, a[:, 1].max()) | box(c[0, 0], c[:, 1].min(), 41.394, b[0, 1]))          # wall 80 cm thick between column D7 and the first WC window, then a pier of 10 cm: their lines stay open at the column
         sh = twog(box(9.244, 52.604, 10.344, 53.854)); self.W["f1"] = [q for f in self.W["f1"] for q in S.polys(f - sh)]          # pipe shafts in the north corners
 
     def doors(self, k, area=None, hi=1.6):
@@ -51,7 +52,12 @@ class Shape:
         out = [(g, w) for g, w, t in self.G[k] if .88 <= w <= 1.02 and t < .27 and g.buffer(.02).intersects(fr)]
         for g, w, h in framed(s, "dograma_sgh"):
             c = g.buffer(.06, join_style=2) & box(g.bounds[0] if g.bounds[2] - g.bounds[0] > .5 else 0, g.bounds[1] if g.bounds[3] - g.bounds[1] > .5 else 0, g.bounds[2] if g.bounds[2] - g.bounds[0] > .5 else 99, g.bounds[3] if g.bounds[3] - g.bounds[1] > .5 else 99) & W
-            if w < hi and not any(q.buffer(.05).intersects(g) for q, _ in out) and c.area > .5 * w * .08: out.append((box(*c.bounds), w))
+            if w >= hi or any(q.buffer(.05).intersects(g) for q, _ in out): continue
+            if c.area > .5 * w * .08: out.append((box(*c.bounds), w)); continue
+            x0, y0, x1, y1 = g.bounds; flat = x1 - x0 > y1 - y0          # no wall under the block: a door between two wall ends or a wall end and a column; as thick as the thinner of the two
+            ends = [W & (box(a, y0 - .1, a + .055, y1 + .1) if flat else box(x0 - .1, a, x1 + .1, a + .055)) for a in ((x0 - .06, x1 + .005) if flat else (y0 - .06, y1 + .005))]
+            if min(e.area for e in ends) < 1e-4: continue
+            r = min(((e.bounds[1], e.bounds[3]) if flat else (e.bounds[0], e.bounds[2]) for e in ends), key=lambda t: t[1] - t[0]); out.append((box(x0, r[0], x1, r[1]) if flat else box(r[0], y0, r[1], y1), w))
         return [q for q in out if area is None or area.intersects(q[0])]
 
 
@@ -98,6 +104,16 @@ def doors2(p, q, z0, h=2.40, mid=True):
     w = float(np.linalg.norm(np.subtract(q, p))); f, t = P.leaves(0, w, z0, z0 + h, 2, frame=.06, sash=.06, sill=False); return P.set_in(p, q, f, t, depth=.04)
 
 
+def screen(b, z0, z1, every=1.2, bar=.05):
+    """inner glass wall over a plan strip: the plan draws two lines, posts and rails are mine -> (frame, glass)"""
+    x0, y0, x1, y1 = b.bounds; lx = x1 - x0 > y1 - y0; L = max(x1 - x0, y1 - y0); t = min(x1 - x0, y1 - y0) / 2; o, u = ((x0, y0 + t), (1, 0)) if lx else ((x0 + t, y0), (0, 1)); R = box(0, z0, L, z1)
+    f = unary_union([box(c - bar / 2, z0, c + bar / 2, z1) for c in np.linspace(0, L, max(1, round(L / every)) + 1)] + [box(-1, z0, L + 1, z0 + bar), box(-1, z1 - bar, L + 1, z1)]) & R
+    return S.upright(f, u, -t, t, o=o), S.upright(R - f, u, -.01, .01, o=o)
+
+
+POSTS = "drawn on the plan as two lines of glass; posts every 1.2 m and rails are mine"
+
+
 # ------------------------------------------------------------------ storeys
 def build(w, bl, X):
     ground(w, X); mezzanine(w, X); technical(w, X); offices(w, X)
@@ -105,7 +121,7 @@ def build(w, bl, X):
 
 def tower_holes(k, F, win=None):
     """openings of both towers on one floor: stair doors, lift doors, window of the lift hall"""
-    d = box(15.444, 17.504, 15.644, 18.504); h = [(g, F, F + 2.20) for g in [d, *LIFTS]] + ([(HWIN, *win)] if win else []); return h + [(mg(g), a, b) for g, a, b in h]
+    d = box(15.444, 17.504, 15.644, 18.504); h = [(g, F, F + (2.15 if k == "mezz" and g is d else 2.20)) for g in [d, *LIFTS]] + ([(HWIN, *win)] if win else []); return h + [(mg(g), a, b) for g, a, b in h]
 
 
 def tower_fill(win): return twog(unary_union([STAIR_WALL, HWIN] if win else [STAIR_WALL]))
@@ -138,15 +154,15 @@ def ground(w, X):
         R = box(-x1, 0, -x0, 5.18); q = R.buffer(-.07, join_style=2); D_ = [box(-b, 0, -a, 2.40) for a, b in X.ndoors if x0 < a < x1]; Q = unary_union(D_)
         bars = unary_union([box(d.bounds[0] - .06, 0, d.bounds[2] + .06, 2.46) for d in D_]) & R if D_ else Polygon()          # the facade draws a frame round each door and no other bar
         f = ((R - q) | bars) - Q; fr.append(up("north", f, 52.504, 52.604)); gl.append(up("north", R - f - Q, 52.545, 52.565))
-    for a, b in X.ndoors: f, t = doors2((b, 52.554), (a, 52.554), 0); fr.append(f); gl.append(t)
+    leaf, pane = map(list, zip(*[doors2((b, 52.554), (a, 52.554), 0) for a, b in X.ndoors]))
     add("north glass bars", S.union(fr), "frame"); add("north glass", S.union(gl), "glass", "" )
     # corner glass of the gallery, west and east (facades), y 49.604 to 51.904
     f, t = window(X, "west", (-52.004, 0, -49.604, 5.18), -(8.994 + .05), at=(-51.904, -49.604), depth=.05); add("glass bars of the north corners", both(f), "frame"); add("glass of the north corners", both(t), "glass")
     # south glass between the towers: bars and doors from the south facade
-    r = (20.244, 0, 29.944, 5.18); ls = facade(bl, "south", r); f, t = P.joinery(ls, r, bar=.07, single=.05); add("south glass bars", up("south", f, -21.254, -21.004), "frame"); add("south glass", up("south", t, -21.039, -21.019), "glass")
+    r = (20.244, 0, 29.944, 5.18); ls = facade(bl, "south", r); f, t = P.joinery(ls, r, bar=.07, single=.05); sd = unary_union([box(a, 0, b, 2.42) for a, b in (span(s, h, 0) for h in ("3BC8E", "3BD6A"))]); add("south glass bars", up("south", f, -21.254, -21.004), "frame"); add("south glass", up("south", t - sd, -21.039, -21.019), "glass"); pane.append(up("south", t & sd, -21.039, -21.019))
     # east front of office 2: only on the plan (the facade repeats the west side)
     R = box(27.704, 0, 33.004, MEZ - SLAB); door = box(e0, 0, e1, 2.20); f = ((R - R.buffer(-.07, join_style=2)) | box(27.704, 2.20, 33.004, 2.27) | box(e0 - .07, 0, e0, 2.68) | box(e1, 0, e1 + .07, 2.68)) - door
-    fr = [up("east", f, 41.094, 41.194)]; gl = [up("east", R - f - door, 41.134, 41.154)]; f, t = doors2((41.144, e0), (41.144, e1), 0, 2.20); add("east glass bars", S.union(fr + [f]), "frame", "drawn on the plan only; the east facade is a copy of the west one"); add("east glass", S.union(gl + [t]), "glass", "drawn on the plan only")
+    fr = [up("east", f, 41.094, 41.194)]; gl = [up("east", R - f - door, 41.134, 41.154)]; a, b = doors2((41.144, e0), (41.144, e1), 0, 2.20); leaf.append(a); pane.append(b); add("east glass bars", S.union(fr), "frame", "drawn on the plan only; the east facade is a copy of the west one"); add("east glass", S.union(gl), "glass", "drawn on the plan only"); add("glass doors", S.union(leaf), "door"); add("glass in the doors", S.union(pane), "glass")
 
 
 def mezz_floor():
@@ -170,12 +186,12 @@ def mezzanine(w, X):
         f, t = P.casement(q.bounds[3] - q.bounds[1], 3.68, 5.08, [("o", 1)], frame=.045, sash=.02); f, t = P.set_in((41.12, q.bounds[1]), (41.12, q.bounds[3]), f, t, depth=.04); fr.append(f); gl.append(t)
     sol = unary_union([W, *ws]); under = lambda g: S.prism(g, TEC - DECK, TEC)
     holes += [(g, MEZ, MEZ + 2.15) for g, _ in D if g.centroid.y > 21.2]; sh = COURT | GATE                         # walls under the court terrace end 5.18, under the steel deck 5.35
-    m = P.openings(sol, MEZ, TEC - SLAB, holes); hi = fine(join(sol)) - sh.buffer(-.001) - twog(TOWER.buffer(.001)); ring = edge_beam(); hi = hi - ring
+    m = P.openings(sol, MEZ, TEC - SLAB, holes); hi = fine(join(sol, *[g for g, _ in D])) - sh.buffer(-.001) - twog(TOWER.buffer(.001)); ring = edge_beam(); hi = hi - ring
     add("walls and columns", m + S.prism(hi, TEC - SLAB - .001, TEC - DECK) + band(sol, TEC - SLAB, TEC), "wall")
     add("doors", P.doors([(g, q) for g, q in D], MEZ, 2.15, fields=((.10, .95), (1.08, 1.98))), "door"); add("window frames", S.union(fr), "frame"); add("glass", S.union(gl), "glass"); tower_parts(w, X, MEZ, win, st)
     # glass walls of the offices on the north gallery and beside the hall of office 2; glass guards of the gallery (drawn as glass, layer cam)
-    e0, e1 = span(s, "4C0AF", 1); pan = [box(18.494, 49.504, 22.694, 49.604), box(22.944, 49.504, 31.694, 49.604), box(34.544, 29.454, 34.644, e0), box(34.544, e1, 34.644, 42.304)]; add("glass walls inside", S.union([S.prism(q, MEZ, TEC - DECK) for q in pan]), "glass", "two lines 10 cm apart on the plan; built as one pane")
-    f, t = doors2((34.594, e0), (34.594, e1), MEZ, 2.15); add("glass door inside", f + S.prism(box(34.544, e0, 34.644, e1), MEZ + 2.15, TEC - DECK), "frame"); add("glass of the inner door", t, "glass")
+    e0, e1 = span(s, "4C0AF", 1); pan = [box(18.494, 49.504, 22.694, 49.604), box(22.944, 49.504, 31.694, 49.604), box(34.544, 29.454, 34.644, e0), box(34.544, e1, 34.644, 42.304)]; sc = [screen(q, MEZ, TEC - DECK) for q in pan]; add("posts of the glass walls inside", S.union([a for a, _ in sc]), "frame", POSTS); add("glass walls inside", S.union([b for _, b in sc]), "glass")
+    f, t = doors2((34.594, e0), (34.594, e1), MEZ, 2.15); add("glass door inside", f, "door"); add("glass in the door inside", t, "glass"); f, t = screen(box(34.544, e0, 34.644, e1), MEZ + 2.15, TEC - DECK, 9); add("light over the inner door", f + t, "frame")
     add("glass guards of the gallery", S.prism(unary_union([box(22.944, 31.804, 29.144, 31.854), box(22.944, 39.747, 29.144, 39.797)]), MEZ - .10, MEZ + 1.0), "guard", "height is mine")
 
 
@@ -185,10 +201,12 @@ def edge_beam():
 
 
 def technical(w, X):
-    st = ST[TEC]; bl = X.bl; add = lambda n, m, k, why="": w.add(n, m, "building", st, k, why); hall = twog(HALL); shaft = box(36.394, 32.494, 37.544, 33.894); s = bl["tech"]
-    inner = box(9.244, 21.254, 40.944, 52.354) - COURT.buffer(1e-3) - twog(box(18.444, 31.844, 20.744, 39.804)) - shaft; T = twog(TOWER)
+    st = ST[TEC]; bl = X.bl; add = lambda n, m, k, why="": w.add(n, m, "building", st, k, why); hall = twog(HALL); s = bl["tech"]; shaft = box(*s.poly("58BFA").bounds); aa = bl["aa"]; y0, y1 = aa.pts("57F48")[0, 0], aa.pts("57F46")[:, 0].min()          # section A-A: the steel floor ends at the foot of the middle stair and begins again under its upper flight
+    inner = box(9.244, 21.254, 40.944, 52.354) - COURT.buffer(1e-3) - twog(box(18.444, y0, 20.744, y1)) - shaft; T = twog(TOWER)
     add("edge beam", S.prism(edge_beam(), TEC - SLAB, TEC), "slab"); g = [LineString(s.pts(e)) for e in s.ents(layer="metal-mal.*|gor-4_sgh", kind="line", box=(9.2, 21.2, 41, 52.4)) if s.pts(e)[:, 0].min() > 9.2]
     lines = unary_union([l.buffer(.006, cap_style=2) for l in g if l.length > .4]) & inner; add("steel deck", S.prism(inner, TEC - DECK, TEC) - S.prism(lines, TEC - .012, TEC + 1), "slab")          # panels 60 x 60 cm, joints as drawn
+    e = s.pts("58B29"); e = float(e[(e[:, 1] < 17.1) & (e[:, 0] < MX), 0].min()); add("steel deck of the towers", S.prism(twog(box(e, 17.204, 17.844, 21.004)), TEC - DECK, TEC), "slab", "as far as the technical floor plan fills it; section B-B draws it on over landing and first flight"); add("guard at the steel deck of the towers", both(S.guard([(e + .03, 17.23), (e + .03, 20.98)], TEC, h=.90, every=1.25)), "guard", "open edge 2.35 m over the stair landing; not drawn")
+    pa = np.vstack([aa.pts(h) for h in ("586F6", "586F7")])[:, 0]; add("panels at the middle stairs", S.prism(twog(box(18.394, pa.min(), 20.744, pa.max())), TEC, FL[0] - SLAB), "wall", "section A-A; the plan does not draw it")
     add("court terrace", S.prism(COURT | GATE, TEC - SLAB, TEC), "slab"); add("parapet of the court terrace", S.prism(box(20.244, 21.054, 29.944, 21.254), TEC, 6.50), "wall")
     W = join(*X.W["tech"], twog(STAIR_WALL)); low = twog(box(8.7, 21.254, 8.994, 49.604)); F0 = FL[0] - SLAB; W = fine(W - low); add("walls and columns", S.prism(W, TEC, F0) + band(W, F0, FL[0]), "wall")
     # ship's ladders from the first floor to the terrace: only on the first floor plan (GEMİCİ MERD.)
@@ -217,14 +235,14 @@ def offices(w, X):
     for k, F in enumerate(FL):
         st = ST[F]; dz = F - F0; add = lambda n, q, kind, why="": w.add(n, q, "building", st, kind, why); mv = lambda q: q.translate((0, 0, dz)); fl = floor_plate(F)
         add("floor slab", S.prism(fl - hall, F - SLAB, F) + S.prism(fl & hall.buffer(.001), F - THIN, F), "slab"); add("sun breaker", S.prism(ring, F - SLAB, F), "slab"); add("walls and columns", mv(m), "wall"); add("window frames", mv(S.union(fr)), "frame"); add("glass", mv(S.union(gl)), "glass"); add("doors", mv(dr), "door")
-        add("glass walls inside", S.prism(part, F, F + 3 - SLAB), "glass"); q = P.doors([(g, .90) for g in gdoor], F, 2.20, fields=()); add("glass doors inside", q + S.prism(unary_union(gdoor), F + 2.2, F + 3 - SLAB), "door"); tower_parts(w, X, F, (F + 1.18, F + 2.58), st)
+        sc = [screen(b, F, F + 3 - SLAB) for b in S.polys(part)]; add("posts of the glass walls inside", S.union([a for a, _ in sc]), "frame", POSTS); add("glass walls inside", S.union([b for _, b in sc]), "glass"); q = P.doors([(g, .90) for g in gdoor], F, 2.20, fields=()); add("glass doors inside", q + S.prism(unary_union(gdoor), F + 2.2, F + 3 - SLAB), "door"); tower_parts(w, X, F, (F + 1.18, F + 2.58), st)
     court_walls(w, X)
 
 
 def tower_front(w, X):
     """south front of the towers: a band 20 cm wide round the strip of windows, joints 3 cm high at every floor (south, east and west facade)"""
     u0, u1 = HWIN.bounds[0], HWIN.bounds[2]; g = box(u0 - .20, -1.30, u1 + .20, 16.58) - box(u0, -1.30, u1, 15.88); w.add("band round the windows of the towers", both(up("south", g, -16.955, -16.905)), "building", "5 first floor", "wall", "how far it stands out is not drawn: 5 cm")
-    ring = TOWER.buffer(.01, join_style=2) - TOWER.buffer(-.04, join_style=2) - box(8.4, 21.0, 20.0, 22) - box(u0 - .20, 16, u1 + .20, 17.1); cut = both(S.union([S.prism(ring, z - .03, z) for z in (MEZ, TEC, *FL, ROOF)]))
+    ring = TOWER.buffer(.01, join_style=2) - TOWER.buffer(-.04, join_style=2) - box(8.45, 21.0, 20.0, 22) - box(u0 - .20, 16, u1 + .20, 17.1); cut = both(S.union([S.prism(ring, z - .03, z) for z in (MEZ, TEC, *FL, ROOF)]))
     for p in w.parts:
         if p.kind in ("wall", "slab") and p.group == "building" and "band" not in p.name: p.solid = p.solid - cut
 
@@ -233,11 +251,19 @@ def court_walls(w, X):
     """curtain wall round the court from the terrace parapet of the technical floor to the roof slab, 5 cm in front of the slabs (plan); bars from the south facade"""
     s = X.bl["south"]; v = sorted({round(float(s.pts(e)[0][0]), 3) for e in s.ents(layer="gor-4_sgh", kind="line", box=(20.8, 6, 29.5, 16)) if np.ptp(s.pts(e)[:, 0]) < 1e-3 and np.ptp(s.pts(e)[:, 1]) > 5}); X.bars = v
     z0, z1 = FL[0] - SLAB, ROOF - SLAB; hz = [z for F in FL for z in (F, F + 1.20, F + 3 - SLAB)]; cols = [(26.99, 28.21), (44.99, 46.21), (48.39, 49.11)]; fr, gl = [], []
-    def put(side, u0, u1, d, at=None, skip=()):
+    zb = float(s.pts("53A91")[0, 1]); hp = [z for F in FL for z in (F, F + 1.20, F + 2.40)]          # stair projections (strips beside the towers on the south facade): wall down to +15.70, head bars 60 cm under every floor
+    def put(side, u0, u1, d, at=None, skip=(), hz=hz, z1=z1):
         n = max(1, round((u1 - u0) / .90)); bu = at if at is not None else [u0 + (u1 - u0) * k / n for k in range(1, n)]; cuts = [u0, *[c for a in skip for c in a], u1]
         for a, b in zip(cuts[::2], cuts[1::2]):
             if b - a > .08: f, t = curtain([u for u in bu], hz, (a, z0, b, z1), side, d); fr.append(f); gl.append(t)
     step = float(np.median(np.diff(v))); v = [v[0] - step * k for k in (3, 2, 1)] + v + [v[-1] + step * k for k in (1, 2, 3)]          # behind the towers the grid runs on
     put("south", 18.344, 31.844, -48.804, at=[u for u in v if 18.5 < u < 31.7])                                             # north side of the court
-    put("east", 21.254, 30.454, 18.344, skip=[(27.0, 28.2)]); put("south", 18.344, 20.994, -30.454); put("east", 30.504, 42.154, 20.994); put("north", -20.994, -18.344, 42.204); put("east", 42.204, 48.804, 18.344, skip=[(45.0, 46.2), (48.404, 48.804)])
-    q, t = S.union(fr[1:]), S.union(gl[1:]); add = lambda n, m, k: w.add(n, m, "building", "5 court", k); add("curtain wall bars", fr[0] + both(q), "frame"); add("curtain wall glass", gl[0] + both(t), "glass")
+    put("east", 21.254, 30.454, 18.344, skip=[(27.0, 28.2)]); [put(*q, hz=hp, z1=zb) for q in (("south", 18.344, 20.994, -30.466), ("east", 30.504, 42.154, 20.982), ("north", -20.994, -18.344, 42.192))]; put("east", 42.204, 48.804, 18.344, skip=[(45.0, 46.2), (48.404, 48.804)])
+    # the slabs end 5 cm behind the glass: there the columns run through, and over the glass the roof slab comes forward to the wall above it
+    strip = (COURT5 - COURT) - box(0, 0, 60, 21.254); col = twog(unary_union([f for f in X.W["f1"] if min(f.bounds[2] - f.bounds[0], f.bounds[3] - f.bounds[1]) > .30])) & strip
+    w.add("columns at the glass of the court", S.union([S.prism(col, F - SLAB, F) for F in (*FL, ROOF)]), "building", "5 court", "wall"); w.add("edge of the roof slab over the glass", S.prism(strip - COURT.buffer(.012, join_style=2) - col, ROOF - SLAB, ROOF), "building", "5 court", "slab")          # 12 mm back: the facade draws its lower edge
+    # the ladder of the first floor sheet ends in front of this pane: a leaf
+    a, b = (18.344 + 2.65 / 3 * k for k in (1, 2)); cut = S.prism(box(a + .02, 30.40, b - .02, 30.80), FL[0] + .001, FL[0] + 2.375); f, g = P.leaves(0, b - a - .05, FL[0], FL[0] + 2.375, 1, frame=.05, sash=.05, sill=False); f, g = P.set_in((a + .025, 30.491), (b - .025, 30.491), f, g, depth=.025)
+    w.add("glass in the doors to the ladders", both(g), "building", ST[FL[0]], "glass", "leaf in the glass wall"); w.add("doors to the ladders", both(f), "building", ST[FL[0]], "door", "the ladder (GEMICI MERD.) is drawn on the first floor sheet, how one gets out to it is not: a leaf in the glass wall")
+    fas = box(18.344, 30.454, 20.994, 42.204) - box(18.0, 30.704, 20.744, 41.954); X.fascia = S.prism(twog(fas), zb, ROOF + .01)          # one wall with the roof storey above it (top.py); south facade for the front, the two other sides alike
+    q, t = S.union(fr[1:]) - cut, S.union(gl[1:]) - cut; add = lambda n, m, k: w.add(n, m, "building", "5 court", k); add("curtain wall bars", fr[0] + both(q), "frame"); add("curtain wall glass", gl[0] + both(t), "glass")
