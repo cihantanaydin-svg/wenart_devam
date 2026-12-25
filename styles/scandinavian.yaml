@@ -27,7 +27,7 @@ finishes:
   out/road:       {kind: photo, tex: asphalt_04, val: .75}
   out/gardenwall: out/wall
   out/pool:       {kind: tiles, size: [.05, .05], colour: "#bfd8d6", gloss: .8, joint: .004, grout: "#eef1ee", differ: .42, tilt: .02}
-  out/poolrim:    {kind: tiles, size: [.6, .3], stone: concrete_floor_01, to: "#d6d2c8", much: .8, gloss: .35, joint: .003, grout: "#a8a49b"}
+  out/poolrim:    {kind: tiles, size: [.6, .3], stone: concrete_floor_01, to: "#d6d2c8", much: .72, gloss: .35, joint: .005, grout: "#8d897f", differ: .10}
   out/grating:    {kind: lacquer, colour: "#d9d8d2", gloss: .4}
   out/water:      {kind: water}
   out/gazebo:     {kind: wood, wood: teak_veneer, to: "#b9a98f", much: .5, gloss: .25}

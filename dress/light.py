@@ -25,7 +25,7 @@ def sky(az, el, north=0.0, strength=.04, haze=1.0, clouds=None, soft=.6, back=No
         from . import assets as A
         path = A.haven(back, "8k"); turn, lum = _sun_of(back); m = n.node("ShaderNodeMapping", None); n.put(m, "Vector", n.node("ShaderNodeTexCoord", 0)); m.inputs["Rotation"].default_value = (0, 0, a - turn); e = n.t.nodes.new("ShaderNodeTexEnvironment"); e.image = bpy.data.images.load(path, check_existing=True); n.t.links.new(m.outputs[0], e.inputs[0])
         q = n.t.nodes.new("ShaderNodeVectorMath"); q.operation = "SCALE"; n.t.links.new(e.outputs[0], q.inputs[0]); q.inputs["Scale"].default_value = 1 / lum; g = n.t.nodes.new("ShaderNodeGamma"); n.t.links.new(q.outputs[0], g.inputs[0]); g.inputs[1].default_value = .90          # a photographer's sky: the blue lighter than on the measured photo, pale towards the horizon
-        low = n.step(n.split(n.node("ShaderNodeTexCoord", 0))[2], .0, .22, .32 if "puresky" in back else 0.0, 0.0); air = n.t.nodes.new("ShaderNodeRGB"); air.outputs[0].default_value = (6.0, 7.4, 9.2, 1); q = n.mix(low, n.tone(g.outputs[0], 1.10, SKY, .487), air.outputs[0]).node; lp = n.node("ShaderNodeLightPath", None); f = n.math("MAXIMUM", lp.outputs["Is Camera Ray"], n.math("MAXIMUM", lp.outputs["Is Glossy Ray"], lp.outputs["Is Singular Ray"])); x = n.t.nodes.new("ShaderNodeMix"); x.data_type = "RGBA"; i = [k for k in x.inputs if k.type == "RGBA"]; n.put(x, 0, f); n.t.links.new(c, i[0]); n.t.links.new(next(k for k in q.outputs if k.type == "RGBA"), i[1]); c = next(k for k in x.outputs if k.type == "RGBA")
+        low = n.step(n.split(n.node("ShaderNodeTexCoord", 0))[2], .0, .22, .32 if "puresky" in back else 0.0, 0.0); air = n.t.nodes.new("ShaderNodeRGB"); air.outputs[0].default_value = (6.0, 7.4, 9.2, 1); p_ = n.split(g.outputs[0]); hi, lo = n.math("MAXIMUM", p_[0], n.math("MAXIMUM", p_[1], p_[2])), n.low(p_[0], n.low(p_[1], p_[2])); lit = n.mul(n.step(n.div(lo, n.math("MAXIMUM", hi, .001)), .50, .80), n.step(hi, 1.2, 2.2)); q = n.mix(low, n.tone(g.outputs[0], 1.06, n.mul(SKY, n.add(1.0, n.mul(lit, CLOUD))), .487), air.outputs[0]).node; lp = n.node("ShaderNodeLightPath", None); f = n.math("MAXIMUM", lp.outputs["Is Camera Ray"], n.math("MAXIMUM", lp.outputs["Is Glossy Ray"], lp.outputs["Is Singular Ray"])); x = n.t.nodes.new("ShaderNodeMix"); x.data_type = "RGBA"; i = [k for k in x.inputs if k.type == "RGBA"]; n.put(x, 0, f); n.t.links.new(c, i[0]); n.t.links.new(next(k for k in q.outputs if k.type == "RGBA"), i[1]); c = next(k for k in x.outputs if k.type == "RGBA")
     b = n.t.nodes.new("ShaderNodeBackground"); n.t.links.new(c, b.inputs[0]); b.inputs[1].default_value = strength; o = n.t.nodes.new("ShaderNodeOutputWorld"); n.t.links.new(b.outputs[0], o.inputs[0])
     w.cycles.sampling_method = "MANUAL"; w.cycles.sample_map_resolution = 1024
     if el > .5:
@@ -48,7 +48,8 @@ def _sun_of(id):
 def _angle(u): return math.pi - 2 * math.pi * u + 0.0
 
 
-SKY = 4.7        # brightness of the photographed blue in the same measure
+SKY = 5.3        # brightness of the photographed blue in the same measure
+CLOUD = .85      # so much brighter are the sunlit sides of the clouds than on the measured photo: as white as white plaster in the sun, or the sky looks heavy
 SUN = 118.0      # measured against this sky (irradiance about 12 with the sun at 32 degrees): direct sun about 8 times the sky, as on a clear day
 
 

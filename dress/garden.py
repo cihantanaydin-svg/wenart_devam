@@ -3,7 +3,7 @@ from __future__ import annotations
 import math, os
 import numpy as np
 import bpy, mathutils
-from shapely.geometry import Point, Polygon, box
+from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 from shapely import contains_xy, points
 from . import assets as A, stuff
@@ -90,6 +90,16 @@ def lawn(area, z=0.0, eyes=None, near=34.0, step=.17, seed=1, high=.045, mat=Non
             E = np.array([r.interpolate(v).coords[0] for v in np.arange(0, r.length, .075)]) + g.normal(0, .018, (len(np.arange(0, r.length, .075)), 2)); E = E if eyes is None else E[np.min([np.hypot(*(E - np.asarray(e)[:2]).T) for e in eyes], axis=0) < min(near, 24)]; m = len(E)
             if m: R.append(np.c_[E, np.full(m, z), g.uniform(0, 6.28, m), g.uniform(.55, 1.25, m) * (.8 + .5 * wave(E)), g.normal(0, .12, m), g.integers(8, 11, m)])
     return scatter("lawn", [tuft(s, high=high, mat=mat) for s in range(6)] + [tuft(6, n=260, high=high * 1.7, mat=mat), clover(7), *(tuft(s, n=60, size=.09, high=high * 1.7, mat=mat) for s in (8, 9, 10))], np.vstack(R))
+
+
+def lay(o, seed=0):
+    """grass that was let down onto sloping ground: each hand of it is flat and 30 cm wide, so it has to lean with the ground, or a slope looks like a roof of shingles. The slope comes from the places of its neighbours"""
+    from scipy.spatial import cKDTree
+    n = len(o.data.vertices); P = np.empty(n * 3, np.float32); o.data.vertices.foreach_get("co", P); P = P.reshape(-1, 3).astype(float)
+    if n < 12 or np.ptp(P[:, 2]) < .03 or "up" in o.data.attributes: return o
+    _, k = cKDTree(P[:, :2]).query(P[:, :2], 12, workers=-1); d = P[k] - P[:, None]; w = (np.abs(d[..., 2]) < .8 * np.hypot(d[..., 0], d[..., 1]) + .01).astype(float); xx, xy, yy, xz, yz = (np.sum(w * d[..., i] * d[..., j], 1) for i, j in ((0, 0), (0, 1), (1, 1), (0, 2), (1, 2))); xx += 1e-4; yy += 1e-4; q = xx * yy - xy * xy          # what lies behind a wall or a step is no neighbour
+    up = np.c_[np.clip(-(yy * xz - xy * yz) / q, -1.2, 1.2), np.clip(-(xx * yz - xy * xz) / q, -1.2, 1.2), np.ones(n)] + np.c_[np.random.default_rng(seed).normal(0, .06, (n, 2)), np.zeros(n)]; up /= np.linalg.norm(up, axis=1)[:, None]; o.data.attributes.new("up", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", up.astype(np.float32).ravel())
+    t = o.modifiers["scatter"].node_group; inst = next(q for q in t.nodes if q.type == "INSTANCE_ON_POINTS"); a = t.nodes.new("GeometryNodeInputNamedAttribute"); a.data_type = "FLOAT_VECTOR"; a.inputs[0].default_value = "up"; r = t.nodes.new("FunctionNodeAlignRotationToVector"); r.axis = "Z"; t.links.new(inst.inputs["Rotation"].links[0].from_socket, r.inputs["Rotation"]); t.links.new(next(q for q in a.outputs if q.enabled and q.name == "Attribute"), r.inputs["Vector"]); t.links.new(r.outputs[0], inst.inputs["Rotation"]); return o
 
 
 # ------------------------------------------------------------------ trees and shrubs
@@ -208,7 +218,7 @@ def hedge(line, z, wide=.8, high=1.4, seed=0, mat=None, leaf_=.040, many=2400, s
 # ------------------------------------------------------------------ the land around
 def field(n, k):
     """open land: grass, dry grass and darker spots that run into each other, no even green"""
-    q = n.split(n.node("ShaderNodeNewGeometry", 0)); q = n.xy(q[0], q[1]); a, b, c_ = n.noise(q, .035, 4.0, .6), n.noise(q, .22, 4.0, .62), n.noise(q, 3.0, 4.0, .65); c = n.mix(n.step(n.add(n.mul(a, .6), n.mul(b, .4)), .42, .60), k.get("green", "#56662f"), k.get("dry", "#878050")); c = n.mix(n.step(b, .54, .70, 0.0, .7), c, k.get("dark", "#3a4824")); n.end(Base_Color=n.tone(c, 1.0, n.add(.60, n.mul(c_, .7))), Roughness=.95, Specular_IOR_Level=.1, Normal=n.bump(c_, 1.0, .05))
+    q = n.node("ShaderNodeNewGeometry", 0); a, b, c_ = n.noise(q, .035, 4.0, .6), n.noise(q, .22, 4.0, .62), n.noise(q, 3.0, 4.0, .65); c = n.mix(n.step(n.add(n.mul(a, .6), n.mul(b, .4)), .42, .60), k.get("green", "#56662f"), k.get("dry", "#878050")); c = n.mix(n.step(b, .54, .70, 0.0, .7), c, k.get("dark", "#3a4824")); n.end(Base_Color=n.tone(c, 1.0, n.add(.60, n.mul(c_, .7))), Roughness=.95, Specular_IOR_Level=.1, Normal=n.bump(c_, 1.0, .05))
 
 
 stuff.KINDS["field"] = field
@@ -233,7 +243,7 @@ def louvre(n, k):
 
 
 stuff.KINDS.update(pane=pane, louvre=louvre)
-ROOFS = ("clay_roof_tiles_03", "roof_09", "clay_roof_tiles_02", "roof_07")
+ROOFS = (("clay_roof_tiles_03", 1.0), ("roof_09", .64), ("clay_roof_tiles_02", 1.5), ("roof_07", 1.55))          # with a factor that makes a tile about 21 cm wide, as on any house
 
 
 def house(at, size, floors=2, turn=0.0, seed=0, wall="#ddd6c9", roof="#8d5a45", lit=.12):
@@ -268,7 +278,7 @@ def house(at, size, floors=2, turn=0.0, seed=0, wall="#ddd6c9", roof="#8d5a45", 
     for x_, y_ in ((-X - .06, -Y + .25), (X + .06, Y - .25)): tube((x_, y_, .1), (x_, y_, h - .45), .045, 6); tube((x_, y_, h - .45), (x_ + math.copysign(o - .08, x_), y_, h + .04), .045, 6)
     paint_ = str(g.choice(["#5b6b5c", "#6b5a48", "#50606b"])); T = np.array(T, float); n_ = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); n_ /= np.maximum(np.linalg.norm(n_, axis=1), 1e-9)[:, None]; uv = np.zeros((len(T), 3, 2)); up = np.abs(n_[:, 2]) > .35; a = np.stack([-n_[:, 1], n_[:, 0]], 1); a /= np.maximum(np.linalg.norm(a, axis=1), 1e-9)[:, None]; uv[..., 0] = np.einsum("ijk,ik->ij", T[:, :, :2], a); uv[..., 1] = np.where(up[:, None], np.einsum("ijk,ik->ij", T, np.cross(n_, np.c_[a, np.zeros(len(a))])), T[:, :, 2]); pc = np.zeros((len(T), 2))
     for i, q in own.items(): uv[i] = q; pc[i] = rnd[i]
-    return mesh_object(f"neighbour {seed}", T, uv, slot, [stuff.make(m) for m in (dict(kind="render", colour=wall, weather=2.2, relief=2.0), dict(kind="pane", lit=lit), dict(kind="photo", tex=ROOFS[seed % len(ROOFS)], res="1k", to=roof, much=.28, relief=1.3, deep=.04), dict(kind="lacquer", colour="#e8e6e0"), dict(kind="louvre", colour=paint_), dict(kind="lacquer", colour=paint_, gloss=.3), dict(kind="lacquer", colour="#3a3c3d", gloss=.4), dict(kind="render", colour="#a59c8e", weather=2.0), dict(kind="lacquer", colour=roof, gloss=.1))], piece=pc, col=collection("land"))
+    return mesh_object(f"neighbour {seed}", T, uv, slot, [stuff.make(m) for m in (dict(kind="render", colour=wall, weather=2.2, relief=2.0), dict(kind="pane", lit=lit), dict(kind="photo", tex=ROOFS[seed % len(ROOFS)][0], scale=ROOFS[seed % len(ROOFS)][1], res="1k", to=roof, much=.28, relief=1.3, deep=.04), dict(kind="lacquer", colour="#e8e6e0"), dict(kind="louvre", colour=paint_), dict(kind="lacquer", colour=paint_, gloss=.3), dict(kind="lacquer", colour="#3a3c3d", gloss=.4), dict(kind="render", colour="#a59c8e", weather=2.0), dict(kind="lacquer", colour=roof, gloss=.1))], piece=pc, col=collection("land"))
 
 
 def _leaves(g, C, N, leaf_, deep, up=.35):
@@ -385,10 +395,12 @@ def pavement(plot, road, drives=(), wide=1.5, high=.055, spec=None):
     """a paved footpath along the plot where a road runs, with a low kerb of stone that cars can cross: one even plane that rises from 1.5 cm at the wall to the kerb, so no steps, ramps or gaps where a gate or a drive comes in"""
     from .tags import _tri
     from clay.solid import polys
-    P_ = lambda d: plot.buffer(d, join_style=2, mitre_limit=2); near = road.buffer(.05); lift = lambda q: .015 + (high - .015) * min(plot.exterior.distance(Point(q)), wide) / wide; m = [stuff.make(spec or dict(kind="tiles", size=[.3, .3], stone="concrete_floor_01", to="#b4aea3", much=.45, gloss=.12, joint=.005, grout="#7d776c", differ=.13, tilt=.006)), stuff.make(dict(kind="tiles", size=[1.0, .5], stone="concrete_floor_01", to="#b9b5ac", much=.4, gloss=.15, joint=.008, grout="#7d786f", differ=.1))]; out = []
+    P_ = lambda d: plot.buffer(d, join_style=2, mitre_limit=2); near = road.buffer(.05); E_ = [np.asarray(plot.simplify(.05).exterior.coords)[k:k + 2] for k in range(len(plot.simplify(.05).exterior.coords) - 1)]
+    def turn(p): a, b = min(E_, key=lambda e: LineString(e).distance(Point(p))); d = (b - a) / np.hypot(*(b - a)); return np.array([[d[0], -d[1]], [d[1], d[0]]])          # the joints run with the side of the plot, not with north
+    lift = lambda q: .015 + (high - .015) * min(plot.exterior.distance(Point(q)), wide) / wide; m = [stuff.make(spec or dict(kind="tiles", size=[.3, .3], stone="concrete_floor_01", to="#b4aea3", much=.45, gloss=.12, joint=.005, grout="#7d776c", differ=.13, tilt=.006)), stuff.make(dict(kind="tiles", size=[1.0, .5], stone="concrete_floor_01", to="#b9b5ac", much=.4, gloss=.15, joint=.008, grout="#7d786f", differ=.1))]; out = []
     for area, up, k in (((P_(wide) - plot) & near, 0.0, 0), ((P_(wide + .14) - P_(wide)) & near, .006, 1)):
         T, uv = [], []
-        for t in _tri(area): t = t if (t[1] - t[0])[0] * (t[2] - t[0])[1] - (t[1] - t[0])[1] * (t[2] - t[0])[0] > 0 else t[::-1]; T.append(np.c_[t, [lift(q) + up for q in t]]); uv.append(t)
+        for t in _tri(area): t = t if (t[1] - t[0])[0] * (t[2] - t[0])[1] - (t[1] - t[0])[1] * (t[2] - t[0])[0] > 0 else t[::-1]; T.append(np.c_[t, [lift(q) + up for q in t]]); uv.append(t @ turn(t.mean(0)))
         for q in polys(area):
             for r in [q.exterior, *q.interiors]:
                 c = np.asarray(r.coords); L = np.r_[0, np.cumsum(np.hypot(*np.diff(c, axis=0).T))]; z = [lift(v) + up for v in c]
@@ -400,7 +412,7 @@ def pavement(plot, road, drives=(), wide=1.5, high=.055, spec=None):
 def border(area, line, z=0.0, seed=4, wide=.95, spec=None):
     """a planted strip along the garden wall: earth, low balls, lavender and grasses in loose groups, taller shrubs behind them. area: the lawn it is cut from; line: the wall's line -> the ground it takes"""
     from clay.solid import polys
-    g = np.random.default_rng(seed); strip = unary_union([q for q in polys((area & line.buffer(wide)).buffer(-.12, join_style=2).buffer(.12, join_style=2)) if q.area > 1.2])
+    g = np.random.default_rng(seed); strip = unary_union([q for q in polys((area & line.buffer(wide)).buffer(-.12, join_style=2).buffer(-.18).buffer(.30)) if q.area > 1.2])          # round ends: a bed that runs out in a point is a bare wedge of earth
     if strip.is_empty: return strip
     soil(strip, z + .015, name=f"border {seed}"); low, tall, lav, grass = [], [], [], []; L = line.length; s = 0.0
     while s < L:
@@ -420,9 +432,9 @@ def border(area, line, z=0.0, seed=4, wide=.95, spec=None):
 def hills(r=1500, high=150, seed=3):
     """low wooded hills far away, blue with distance, a line of treetops against the sky"""
     g = np.random.default_rng(seed); n = 1500; a = np.linspace(0, 2 * math.pi, n, endpoint=False); ph = g.uniform(0, 6.28, 8); V, F = [], []
-    for j, (q, k) in enumerate(((1.0, 0), (1.16, .55), (1.4, 1.0), (1.9, 1.25))):
-        h = high * k * (.45 + .22 * np.sin(3 * a + ph[0]) + .16 * np.sin(7 * a + ph[1]) + .10 * np.sin(13 * a + ph[2] + j) + .05 * np.sin(29 * a + ph[3])) + (g.uniform(-3, 3, n) + 4 * np.sin(97 * a + ph[4]) * np.sin(61 * a + ph[5])) * k; V += list(np.c_[r * q * np.cos(a), r * q * np.sin(a), np.maximum(h, 0) - 1.5])
-    F = [(j * n + i, j * n + (i + 1) % n, j * n + n + (i + 1) % n, j * n + n + i) for j in range(3) for i in range(n)]; F = [f[::-1] for f in F]; return _raw("hills", V, F, [stuff.make(dict(kind="field", green="#4c5b50", dry="#626b57", dark="#3e4c46"))], smooth=True, col=collection("land"))
+    for j, q in enumerate(np.linspace(1.0, 1.9, 19)):          # close rings, each with treetops of its own: with a few wide ones the slopes show streaks from top to bottom
+        k = np.interp(q, (1.0, 1.16, 1.4, 1.9), (0, .55, 1.0, 1.25)); h = high * k * (.45 + .22 * np.sin(3 * a + ph[0]) + .16 * np.sin(7 * a + ph[1]) + .10 * np.sin(13 * a + ph[2] + j / 6) + .05 * np.sin(29 * a + ph[3])) + (g.uniform(-3, 3, n) + 4 * np.sin(97 * a + ph[4]) * np.sin(61 * a + ph[5])) * k; V += list(np.c_[r * q * np.cos(a), r * q * np.sin(a), np.maximum(h, 14 * k) - 1.5])
+    F = [(j * n + i, j * n + (i + 1) % n, j * n + n + (i + 1) % n, j * n + n + i) for j in range(18) for i in range(n)]; F = [f[::-1] for f in F]; return _raw("hills", V, F, [stuff.make(dict(kind="field", green="#4c5b50", dry="#626b57", dark="#3e4c46"))], smooth=True, col=collection("land"))
 
 
 def sight(views):
@@ -487,4 +499,6 @@ def around(g, views, every=None):
     plot, road = g["plot"], g.get("road"); h = g.get("z", 0.0)
     if road is not None and g.get("pavement", True): pavement(plot, road, g.get("drives", []))
     ground_plane(h - .02, hole=g.get("hole") or plot.buffer(13.9, join_style=2, mitre_limit=2)); quarter(plot, unary_union([plot.buffer(2.2)] + ([road] if road is not None else [])), eye=sight(eyes), first=g.get("first", 14), z=h, ground=None if not g.get("levels") else lambda x, y: at(x, y) if g.get("hole") is not None and g["hole"].contains(Point(x, y)) else h)
+    for o in list(col.objects):
+        if o.name.startswith("lawn") and "scatter" in o.modifiers: lay(o)
     pool_sun()

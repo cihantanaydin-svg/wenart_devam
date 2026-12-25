@@ -925,7 +925,9 @@ class Furnish:
         for lo, hi in [((x_ - .02, 0, -.028), (x_ + .02, .76, -.006)) for x_ in (-X + .02, X - .02)] + [((-X + .02, y_, -.022), (X - .02, y_ + .055, -.006)) for y_ in np.linspace(.02, .70, 8)]: g.block(lo, hi, fr, .002).data.transform(up)
         a = math.radians(38); [g.tube([(x, .27 + .50 * math.cos(a), .28 + .50 * math.sin(a)), (x, .27 + .50 * math.cos(a) + .20, .27)], .011, s["metal"], n=10) for x in (-X + .03, X - .03)]          # the stays of the back
         o = T.pad(g, (-.23, .46, .076), (.23, .68, .145), pads, .034, .010); o.data.transform(up)          # the head cushion lies on the upper third and hangs on a strap over the back
-        [g.block((x_ - .012, .66, .070), (x_ + .012, .762, .0745), pads, 0).data.transform(up) for x_ in (-.15, .15)]; self.put(g, x, y, z, face)
+        [g.block((x_ - .012, .66, .070), (x_ + .012, .762, .0745), pads, 0).data.transform(up) for x_ in (-.15, .15)]
+        if seed % 2 == 0 and "towel" in s: W.rolls(g, (.10, -Y + .16, .374), .3, s, n=1, r=.062, l=.44)          # a rolled towel at the foot of every second one
+        self.put(g, x, y, z, face)
 
     def free_beside(self, r, i, k, w=.40):
         """is there wall and air for a paper roll or a brush beside the pan (k = 1: its right side)"""
