@@ -111,6 +111,7 @@ pieces:
   pendant:  {shade: basket, size: .62, drop: .50}
   pendant_hall: {shade: basket, size: .38, drop: .35}
 decor:
+  evening: 6          # one soft lamp more per room in the evening pictures, watts for 10 m2
   rug:      {how: flat, in: .25, mark: kelim}
   rug_bed_how: flat
   rug_bed_art: B0735S6CYM

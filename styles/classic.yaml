@@ -8,7 +8,7 @@ about:
   never: ["bare bulbs", "raw concrete", "plywood", "black steel frames", "single things out of line", "paper lanterns", "plastic", "gold on everything", "whitewashed or grey wood", "a room without anything dark"]
 finishes:
   # ---- outside: pale stone colour, everything that frames is a tone lighter, dark thin slate, black iron
-  out/wall:       {kind: render, colour: "#dbd0ba", grain: 220, relief: .7, weather: .8}
+  out/wall:       {kind: render, colour: "#d3c6ac", grain: 220, relief: .7, weather: .8}
   out/trim:       {kind: render, colour: "#f5f0e5", grain: 300, relief: .4}
   out/eaves:      {kind: lacquer, colour: "#f5f0e5", gloss: .3}
   out/chimney:    out/wall
@@ -101,7 +101,7 @@ pieces:
   side:     {id: side_table_tall_01, own: true, dye: [{colour: "#55341f", depth: .6, cloth: false}]}
   floorlamp: {id: B07DBHPK4G, own: true, dye: [{under: 1.27, colour: "#b08d55", depth: .4, cloth: false}, {colour: "#efe5cf", depth: .5}]}
   plant:    {id: anthurium_botany_01, part: [01_b], high: .55, planter: {r: .18, high: .30, form: belly, mat: pot}}
-  plant2:   {id: "bk:f91ad3e9-a3c3-46f4-b54e-7562cc1f3500", part: [Plane], high: 1.55, planter: {r: .20, high: .38, form: belly, mat: pot2}}
+  plant2:   {id: "bk:f91ad3e9-a3c3-46f4-b54e-7562cc1f3500", part: [Plane], high: 1.28, planter: {r: .20, high: .38, form: belly, mat: pot2}}
   table:    {id: "bk:a485a08c-b97a-4f9f-97f2-e2a5170ce69b", most: .25, dye: [{sat: .4, colour: "#5f3a22", cloth: false, depth: .6}, {colour: "#432818", cloth: false, depth: .6}]}
   chair:    {id: B07B78LXZJ, dye: [{sat: .22, colour: "#55341f", depth: .6, cloth: false}, {colour: "#d2c6ac", depth: .8}]}
   table_small: {id: round_wooden_table_01, most: .30, dye: [{colour: "#55341f", cloth: false, depth: .6}]}
@@ -109,7 +109,7 @@ pieces:
   console:  {id: ClassicConsole_01, w: 1.3, most: .25, dye: [{colour: "#55341f", cloth: false, depth: .6}]}
   night:    {id: B07DBB7FVP, own: true, dye: [{colour: "#55341f", cloth: false, depth: .6}]}
   tablelamp: {id: B07DBDV67C, own: true, shade: .50, dye: [{under: .33, colour: "#b08d55", depth: .5, cloth: false}]}
-  desk:     {id: B07B7DKRW4, most: .2, dye: [{colour: "#55341f", cloth: false, depth: .4}]}
+  desk:     {id: B07MJL3LWD, most: .2, dye: [{colour: "#55341f", cloth: false, depth: .4}]}
   deskchair: {id: B07B78LXZJ, dye: [{sat: .22, colour: "#55341f", depth: .6, cloth: false}, {colour: "#d2c6ac", depth: .8}]}
   officechair: {id: B01DN7NFRG}
   pendant_table: {id: Chandelier_01, drop: .95, count: 1, stem: .55, bulbs: [[0, 0, .30]], watt: 16}
@@ -120,7 +120,8 @@ decor:
   rug:      {how: tuft, art: B071J4VYW4, in: .20}
   rug_dining: {how: tuft, art: B071J4VYW4}
   rug_bed_art: B0723DGNGY
-  panels:   {all: {how: frames, mat: trim, wide: .98, low: .82, high: 2.30, gap: .22}}          # 2.30: the fields end under the beams, a moulding never runs over the edge of one
+  # 2.30: the fields end under the beams. One wide field per wall where something hangs: the mouldings are 16 mm deep, a picture or mirror across one would be cut by it
+  panels:   {all: {how: frames, mat: trim, wide: 1.6, low: .82, high: 2.30, gap: .22}, bed: {how: frames, mat: trim, wide: 9, low: .82, high: 2.30, gap: .22}, dining: {how: frames, mat: trim, wide: 9, low: .82, high: 2.30, gap: .22}, hall: {how: frames, mat: trim, wide: 9, low: .82, high: 2.30, gap: .22}}
   casing:   {wide: .09, thick: .018, mat: trim, cap: true}
   skirting: {high: .14, thick: .018, mat: trim}
   bed:      {frame: soft, mat: bedcloth, head: 1.30, fields: 1, duvet: [duvet, sheet], accent: [accent, velvet, knit], throw_mat: [velvet, knit, accent], pillows: [[sheet, .70, .50], [knit, .60, .46]]}
@@ -132,7 +133,7 @@ decor:
   curtains: {side: .32, over: .18, sheer: true, stack: .28}
   runner:   {how: tuft, art: B071J4VYW4, wide: .90, long: 2.7}
   books:    ["#5a2f22", "#2f4437", "#7a3329", "#b89a63", "#3a2a20"]
-  pictures: {size: [.92, .66], kinds: ["photo:venice_sunset:60:oil", "photo:evening_meadow:0:oil", "photo:venice_sunset:0:oil"], frame: metal}
+  pictures: {size: [.80, .58], kinds: ["photo:venice_sunset:60:oil", "photo:evening_meadow:0:oil", "photo:venice_sunset:0:oil"], frame: metal}
   stems:    leaf
   vase:     jug
   loose:    0

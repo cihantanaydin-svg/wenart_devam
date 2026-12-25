@@ -121,6 +121,7 @@ pieces:
   pendant:  {shade: ring, size: .90, drop: .45, kelvin: 3400}
   pendant_hall: {shade: ring, size: .55, drop: .35, kelvin: 3400}
 decor:
+  evening: 6          # one soft lamp more per room in the evening pictures, watts for 10 m2
   rug:      {how: loop, in: .15}
   panels:   {bed: {how: boards, where: head, mat: wood, wide: 1.05, high: 9, gap: .0}, living: {how: none}}
   bed:      {frame: soft, mat: bedcloth, head: .90, fields: 1, duvet: [duvet, sheet], accent: [accent, accent], throw_mat: [wool, wool], pillows: [[sheet, .70, .50], [linen, .62, .46]]}
