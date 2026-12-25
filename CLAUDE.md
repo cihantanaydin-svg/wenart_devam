@@ -15,6 +15,18 @@ materials change. **The building never changes.** The user reads short, simple E
 6. *RunPod:* the pod gets only the packed scene, one pod at a time, stops itself, 5 USD per GPU hour, 30 USD a day, 4 h per pod, 100 USD for this task; ask before passing one. Never delete on the volume, never print a key.
 7. Drawings, renders and models of this stage never go into git. Every set of pictures says: safe for commercial use, yes or no, and because of which assets.
 
+**How a set is made.** `python3 -m dress.finals <p> <style | all>`: scene, lock test, pod, lens finish, one sheet per view (`sheets`). It uses finished scenes again when only the light changed. Styles were set against free reference photos (`styles/references.md`);
+models come from BlenderKit (`dress.assets find "<words>" sheet.jpg`), Amazon Berkeley Objects and Poly Haven; no brands. Rounds of the judges: `dress/scores.md`.
+
+**Traps of the render stage**
+- Light: by day the meter of `dress/shot.py` sets exposure and white balance, never a hand value per picture. Outside the exposure is the same in every style; inside dark walls stay darker. A lamp beside daylight turns pink or orange: its colour is set
+  after the white balance. The noise limit must follow the exposure, or the denoiser paints patterns.
+- Rooms behind windows look black or brown from outside by day: lamps in there four times as strong and paler. In the evening dark styles need more light inside (`decor.dusk`).
+- What gives a picture away: many equal things in a row, prints or still lifes twice, leaves of one size, cushions that stand like boards, a lamp that hangs on nothing, an empty car park. Cut-off chairs and doors at the edge of the picture: move the camera, for all styles.
+- Objects cost more than triangles: rings, hooks and blades go into one object (`Group.one`), equal models share one mesh. No update of the whole scene inside a loop.
+- A scene needs 4 to 9 GB to build: two at once are the limit of this machine; the originals of library models fill the disk, only slim copies stay.
+- Terms of use are read before a data set is used: the Unsplash data set may only train models, single photos are free.
+
 # How the clays were made (this method stays as it is)
 
 **Goal of the clay.** Input: a Turkish permit set as DWG. Output: an accurate 3D clay of everything on the plot: every building at its real
