@@ -14,7 +14,7 @@ RULES = [  # (part, side or space, finish)
     ("*/raised walk and pool deck", "street", "out/terrace"), ("*/raised walk and pool deck", None, "out/deck"), ("*/gazebo floor", None, "out/deck"), ("*/terrace floor and step", "out/floor", "out/terrace"), ("*/terrace floor and step", None, "out/terrace"), ("*/porch floor and steps", None, "out/terrace"), ("*/steps at the laundry door", None, "out/terrace"),
     ("*/garage ramp", None, "out/drive"), ("site/paving/*", None, "out/drive"), ("site/land/roads", None, "out/road"), ("site/garden wall/*", None, "out/gardenwall"),
     ("*/pool shell", None, "out/pool"), ("*/pool rim*", None, "out/poolrim"), ("*/pool overflow grating", None, "out/grating"), ("*/surrounds*", "out", "out/trim"), ("*/rosette*", None, "out/trim"), ("*gutter", None, "out/gutter"), ("*/lean-to gable*", None, "out/wall"), ("*/chimney*", None, "out/chimney"), ("*/porch roof", "out/wall", "out/trim"),
-    ("*/gazebo posts and arches", None, "out/gazebo"), ("*/flower beds", None, "out/gardenwall"), ("*/first floor slab", "out/floor", "out/terrace"), ("*/first floor slab", "out", "out/eaves")]
+    ("*/gazebo posts and arches", None, "out/gazebo"), ("*/flower beds", None, "out/gardenwall"), ("*/first floor slab", "out/floor", "out/terrace")]
 
 
 def text(k):

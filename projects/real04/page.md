@@ -51,3 +51,11 @@ rectangles in the paving (left over from an older scheme with parking there), th
 
 Plot 1,165.9 m² from the lines, 1,165 in the text. Plans fit the site outlines within 1 cm. All 16 level marks agree within 6 cm.
 Inside stair 18 risers, garden stairs 10 + 10 risers, as drawn. Pools 24.05 m², text 24.
+
+## Found while rendering
+- **Back bedroom windows:** frame and pane are one part of kind "frame" in the model, so in the .blend and .glb the pane is no glass. The pictures give the pane glass and leave the shape as it is.
+- **Garden glass of the living rooms:** five fixed panes, no leaf that opens. No sheet draws one. So the model has no way from the living room to the garden and the pool; one gets
+  there only from outside, over the path from the drive or the garden stair.
+- **Bathroom of the parents' bedroom:** the plan draws a basin cabinet of 1.00 m that runs 30 cm into the column beside it. In the pictures a small basin stands there.
+- **Wardrobe in the attic corridor:** drawn where the drawn roof leaves only 2.0 to 2.2 m. A wardrobe of normal height would come through the roof, so the pictures leave it out. The attic bathroom stays empty for the same
+  reason (point 1 at the top of this page).

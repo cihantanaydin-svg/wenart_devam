@@ -1,6 +1,6 @@
 """What stands around the building, the same in every style: lawn, trees where the site plan draws them, hedges, beds, road, neighbours, the far edge of the land. Nothing here is part of the building."""
 from __future__ import annotations
-import math
+import math, os
 import numpy as np
 import bpy, mathutils
 from shapely.geometry import Point, Polygon, box
@@ -93,11 +93,29 @@ def lawn(area, z=0.0, eyes=None, near=34.0, step=.17, seed=1, high=.045, mat=Non
 
 
 # ------------------------------------------------------------------ trees and shrubs
-def plant(id, res="2k", part=None):
+def _thin(id, res, part, most):
+    """the same plant with at most so many triangles (stored once): from some metres away nobody sees a difference, and a scene needs half the memory"""
+    f = f"{A.STORE}/light/{id}_{part or 'all'}_{res}_{most // 1000}k.blend"; path = A.haven(id, res)
+    if not os.path.exists(f):
+        old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=path); new = [o for o in bpy.data.objects if o not in old]; bpy.context.view_layer.update(); keep = [o for o in new if o.type == "MESH" and (part is None or part in o.name)]; total = sum(len(o.data.polygons) for o in keep)
+        for o in keep:
+            w = o.matrix_world.copy(); o.parent = None; o.matrix_world = w
+            if total > most: m = o.modifiers.new("less", "DECIMATE"); m.ratio = most / total; bpy.context.view_layer.objects.active = o; [q.select_set(q is o) for q in bpy.context.view_layer.objects]; bpy.ops.object.modifier_apply(modifier="less")
+        os.makedirs(os.path.dirname(f), exist_ok=True); bpy.data.libraries.write(f + ".part", set(keep), path_remap="ABSOLUTE", compress=True); os.replace(f + ".part", f)
+        for o in new:
+            if o not in keep: bpy.data.objects.remove(o)
+        return keep
+    with bpy.data.libraries.load(f) as (a, b): b.objects = list(a.objects)
+    for o in b.objects: bpy.context.scene.collection.objects.link(o)
+    bpy.context.view_layer.update(); return [o for o in b.objects if o.type == "MESH"]
+
+
+def plant(id, res="2k", part=None, most=None):
     """a plant of the library as a collection standing on the origin -> (collection, size). part: only the pieces whose name holds this word (a file may hold several plants side by side)"""
-    name = f"plant {id} {part or ''}"; c = bpy.data.collections.get(name)
+    name = f"plant {id} {part or ''}" + (f" {most}" if most else ""); c = bpy.data.collections.get(name)
     if c: return c, list(c["size"])
-    path = A.haven(id, res); old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=path); new = [o for o in bpy.data.objects if o not in old]; bpy.context.view_layer.update(); keep = [o for o in new if o.type == "MESH" and (part is None or part in o.name)]
+    if most: new = keep = _thin(id, res, part, most)
+    else: path = A.haven(id, res); old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=path); new = [o for o in bpy.data.objects if o not in old]; bpy.context.view_layer.update(); keep = [o for o in new if o.type == "MESH" and (part is None or part in o.name)]
     P = np.array([o.matrix_world @ mathutils.Vector(q) for o in keep for q in o.bound_box]); lo, hi = P.min(0), P.max(0); M = mathutils.Matrix.Translation((-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2])); c = bpy.data.collections.new(name)
     for o in keep: w = M @ o.matrix_world; o.parent = None; o.matrix_world = w; [q.objects.unlink(o) for q in list(o.users_collection)]; c.objects.link(o)
     for o in new:
@@ -359,7 +377,7 @@ def quarter(plot, taken, seed=1, eye=None, first=24.0, z=0.0, ground=None):
     bushes(B, "far bushes", seed=9, leaf_size=1.9, dense=1.25, loose=1.0, spec=dict(kind="leaf", **WILD))
     if not any(t.type == "TEX_ENVIRONMENT" and t.image and "puresky" not in t.image.name for w in bpy.data.worlds if w.node_tree for t in w.node_tree.nodes): hills()          # a photographed landscape brings its own
     for k, (id, h0) in enumerate(kinds):
-        c, _ = plant(id, "1k"); copies(c, [(*p, zed(p) - .05, g.uniform(0, 6.28), h / h0) for q, p, h in trees if q == k], L, f"far {id}")
+        c, _ = plant(id, "1k", most=260000); copies(c, [(*p, zed(p) - .05, g.uniform(0, 6.28), h / h0) for q, p, h in trees if q == k], L, f"far {id}")
     return used
 
 
@@ -444,12 +462,12 @@ def pool_sun():
 
 
 # ------------------------------------------------------------------ all of it
-def around(g, views):
-    """everything outside the walls, the same in every style. g (projects/<p>/scene.py: garden()): plot, road (outlines), z (level of the street), lawn, beds (outlines, or pairs (outline, level)), trees, palms, shrubs (x, y, radius [, level]), bed (x, y, radius, height) of the plants in
+def around(g, views, every=None):
+    """everything outside the walls, the same in every style and for every choice of views (every: all cameras of the project, so that a shrub does not move when fewer pictures are made). g (projects/<p>/scene.py: garden()): plot, road (outlines), z (level of the street), lawn, beds (outlines, or pairs (outline, level)), trees, palms, shrubs (x, y, radius [, level]), bed (x, y, radius, height) of the plants in
     the beds, drives, first (distance of the first neighbours), levels: f(x, y) -> height of the ground where it is not flat, border: a planted strip of this width (m) along the inside of the plot line, cut out of the lawn; border_free: ground where it stops"""
-    r = np.random.default_rng(7); col = collection("garden"); out = [v for v in views if v.get("room") is None]; at = g.get("levels") or (lambda x, y: g.get("z", 0.0)); z = lambda q, k: q[k] if len(q) > k else at(q[0], q[1]); lawns = g.get("lawn"); lawns = lawns if isinstance(lawns, list) else [(lawns, g.get("z", 0.0))] if lawns is not None else []
+    r = np.random.default_rng(7); col = collection("garden"); out = [v for v in views if v.get("room") is None]; eyes = [v for v in (every or views) if v.get("room") is None]; at = g.get("levels") or (lambda x, y: g.get("z", 0.0)); z = lambda q, k: q[k] if len(q) > k else at(q[0], q[1]); lawns = g.get("lawn"); lawns = list(lawns) if isinstance(lawns, list) else [(lawns, g.get("z", 0.0))] if lawns is not None else []
     if g.get("border"):
-        free = unary_union([q for q in (g.get("border_free"),) if q is not None] + [Point(v["eye"][:2]).buffer(2.5) for v in out] + [Point(q[:2]).buffer(.55) for q in [*g.get("trees", []), *g.get("palms", [])]]); line = g["plot"].buffer(-g.get("wall", .2), join_style=2).exterior
+        free = unary_union([q for q in (g.get("border_free"),) if q is not None] + [Point(v["eye"][:2]).buffer(2.5) for v in eyes] + [Point(q[:2]).buffer(.55) for q in [*g.get("trees", []), *g.get("palms", [])]]); line = g["plot"].buffer(-g.get("wall", .2), join_style=2).exterior
         for k, (a, h) in enumerate(lawns): b = border((a - free) & g["plot"], line, h, seed=4 + k, wide=g["border"]); lawns[k] = (a - b.buffer(.02), h)
     for k, (a, h) in enumerate(lawns):                          # scraps between steps and walls are no lawn: earth and a few low plants
         from clay.solid import polys
@@ -464,9 +482,9 @@ def around(g, views):
         lavender(B[::2]); tall_grass(B[1::4]); bushes([(*q[:3], q[3]) for q in B[3::4]], "box balls", seed=6, loose=.12)
     if g.get("shrubs"): bushes([(q[0], q[1], q[2] * 1.02, 1.2, z(q, 3)) for q in g["shrubs"]], "shrubs", seed=3, leaf_size=.95, dense=1.7, loose=.45)
     for i, q in enumerate(g.get("trees", [])):
-        c, s = plant(("island_tree_01", "island_tree_02", "tree_small_02")[i % 3]); k = 2 * q[2] / max(s[0], s[1]) * 1.12; copies(c, [(q[0], q[1], z(q, 3), r.uniform(0, 6.28), k)], col, f"tree {i}")
+        c, s = plant(("island_tree_01", "island_tree_02", "tree_small_02")[i % 3], most=700000); k = 2 * q[2] / max(s[0], s[1]) * 1.12; copies(c, [(q[0], q[1], z(q, 3), r.uniform(0, 6.28), k)], col, f"tree {i}")
     for i, q in enumerate(g.get("palms", [])): copies(palm(i % 3), [(q[0], q[1], z(q, 3), r.uniform(0, 6.28), r.uniform(.94, 1.08))], col, f"palm {i}")
     plot, road = g["plot"], g.get("road"); h = g.get("z", 0.0)
     if road is not None and g.get("pavement", True): pavement(plot, road, g.get("drives", []))
-    ground_plane(h - .02, hole=g.get("hole") or plot.buffer(13.9, join_style=2, mitre_limit=2)); quarter(plot, unary_union([plot.buffer(2.2)] + ([road] if road is not None else [])), eye=sight(out), first=g.get("first", 14), z=h, ground=None if not g.get("levels") else lambda x, y: at(x, y) if g.get("hole") is not None and g["hole"].contains(Point(x, y)) else h)
+    ground_plane(h - .02, hole=g.get("hole") or plot.buffer(13.9, join_style=2, mitre_limit=2)); quarter(plot, unary_union([plot.buffer(2.2)] + ([road] if road is not None else [])), eye=sight(eyes), first=g.get("first", 14), z=h, ground=None if not g.get("levels") else lambda x, y: at(x, y) if g.get("hole") is not None and g["hole"].contains(Point(x, y)) else h)
     pool_sun()

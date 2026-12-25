@@ -100,7 +100,7 @@ pieces:
   console:  {id: B075YQ46KX, w: 1.2, dye: [{sat: .3, colour: "#7a5638", cloth: false, depth: .8}]}
   night:    {id: B072ZLCB32, own: true}
   tablelamp: {id: B07B4VGZ9B, own: true}
-  desk:     {id: B075Z8KXDK}
+  desk:     {id: B082DFL4JW, dye: [{sat: .3, colour: "#7a5638", cloth: false, depth: .7}]}
   deskchair: {id: B07FY8PZBH}
   officechair: {id: B076MZTKK6}
   pendant_table: {id: B0716YRXBG, drop: 1.05, count: 2, stem: .30, bulbs: [[0, 0, .06]], watt: 9}

@@ -49,7 +49,7 @@ def views(S, V, names, st, site, sty):
             o["only"] = ",".join(who)
             if o.type == "LIGHT": o["full"] = o.data.energy
     from . import garden as G
-    G.around(S.garden(), [dict(V[n], name=n) for n in names]); rooms = sorted({r for n in names for r in (V[n].get("room") or "all").split(",")}); F = furnish.Furnish(site, S.MAIN, S.layout(site), st); F.run(None if "all" in rooms and not hasattr(S, "FURNISHED") else [r for r in rooms if r != "all"] + (list(S.FURNISHED) if "all" in rooms else []))
+    G.around(S.garden(), [dict(V[n], name=n) for n in names], list(V.values())); rooms = sorted({r for n in names for r in (V[n].get("room") or "all").split(",")}); F = furnish.Furnish(site, S.MAIN, S.layout(site), st); F.run(None if "all" in rooms and not hasattr(S, "FURNISHED") else [r for r in rooms if r != "all"] + (list(S.FURNISHED) if "all" in rooms else []))
     if "all" in rooms:                                          # who looks from outside sees every window of every house
         if hasattr(S, "FURNISHED"): F.curtains_only(set(rooms) | set(S.FURNISHED))
         for g in site["frames"]:

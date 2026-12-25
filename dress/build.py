@@ -18,6 +18,7 @@ def role(part, space, side, rules, kinds, cover={}, zone=None):
     if part.kind == "roof": return "out/fascia" if side == "wall" else "out/eaves" if side == "ceiling" else "out/roof"       # tiles lie on the roof, never round its edge
     if part.kind == "door" and space.startswith("in"): return "in/door"
     if part.kind in FITTINGS + ("glass", "water", "paving", "ground", "roof", "paint", "garden"): return "out/" + OUT[part.kind]
+    if space == "out" and part.kind == "slab": return {"ceiling": "out/eaves", "floor": "out/terrace"}.get(side, "out/wall")          # the edge of a slab lies in the face of the wall
     if space == "out": return "out/" + ("roof" if part.kind == "roof" and side == "slope" else OUT.get(part.kind, "wall"))
     t = kinds.get(space, "room"); side = cover.get(space, "parquet") if side == "floor" else side; return f"{t}/" + {"slope": "ceiling"}.get(side, side) if part.kind != "stair" else "stair/" + {"ledge": "floor", "sill": "floor", "slope": "ceiling", "parquet": "floor", "ceramic": "floor", "concrete": "floor"}.get(side, side)
 
@@ -51,9 +52,17 @@ def maps(T, space, side, rooms, back, along, tile=None):
 
 
 def wall_lines(r, had={}):
-    """the straight walls of a room: ends and direction into the room"""
+    """the straight walls of a room: ends and direction into the room. What lies left and right of a window or a door is one wall: under and over the opening its tiles run through; a pier that stands out parts it"""
     k = (r.key, r.area.wkb)
-    if k not in had: from .furnish import _edges; had[k] = _edges(r.area.simplify(.004))
+    if k not in had:
+        from shapely.geometry import LineString
+        from .furnish import _edges
+        E = []; inside = r.area.buffer(.002)
+        for a, b, n in sorted(((*((a, b) if a @ (-n[1], n[0]) < b @ (-n[1], n[0]) else (b, a)), n) for a, b, n in _edges(r.area.simplify(.004))), key=lambda e: e[0] @ (-e[2][1], e[2][0])):
+            q = next((q for q in E if q[2] @ n > .9999 and abs((a - q[0]) @ n) < .004 and inside.contains(LineString([q[1] + n * .01, a + n * .01])) and not LineString([q[1] - n * .5, a - n * .5]).intersects(r.area)), None)
+            if q: q[1] = b
+            else: E.append([a, b, n])
+        had[k] = E
     return had[k]
 
 

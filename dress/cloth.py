@@ -91,7 +91,7 @@ def settle(X, D, solid=None, secs=1.0, sub=1200, g=9.8, stretch=1.0, squeeze=1.0
     for c in (0, 1) if shear else ():
         r0, r1 = S(c, ny - 1, 2), S(c + 1, ny, 2); links += [(X[:, r0, a], X[:, r1, b], long((r0, a), (r1, b)), shear, 1.0, False) for a, b in ((S(0, nx - 1), S(1, nx)), (S(1, nx), S(0, nx - 1)))]
     links = [q for q in links if q[0].size]
-    fixed = X[:, pin].copy() if pin is not None else None; G = np.float32(g * dt * dt); steps = int(secs * sub); pairs = None; near = None; flat = np.tile(D.reshape(-1, 2), (L, 1)); sheet = np.repeat(np.arange(L), ny * nx); gp = np.broadcast_to(np.asarray(gap, np.float32), (L, ny, nx)).reshape(-1)
+    fixed = X[:, pin].copy() if pin is not None else None; G = np.float32(g * dt * dt); steps = int(secs * sub); pairs = None; near = None; flat = np.tile(D.reshape(-1, 2), (L, 1)); gp = np.broadcast_to(np.asarray(gap, np.float32), (L, ny, nx)).reshape(-1)
     cell2 = float(np.linalg.norm(D[ny // 2, nx // 2 + 1] - D[ny // 2, nx // 2]) * np.linalg.norm(D[ny // 2 + 1, nx // 2] - D[ny // 2, nx // 2])); stuff = None if stuff is None else np.asarray(stuff, np.float32)
     tie = None if tie is None else np.asarray(tie, np.float32)
     if keep is not None: keep = np.asarray(keep, np.float32); k0 = keep.reshape(-1, 3) - keep.reshape(-1, 3).mean(0)

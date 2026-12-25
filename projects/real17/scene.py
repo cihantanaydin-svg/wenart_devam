@@ -24,8 +24,8 @@ def text(k): return [(tuple(SH[k].pts(e)[0]), e.text) for e in SH[k].ents(kind="
 
 def site():
     S = [T.Storey(n, a, b, text(k), high=h) for n, a, b, k, *h in (("basement", -2.8, -.1, "basement"), ("ground", .2, 3.2, "ground"), ("first", 3.5, 6.2, "typical"), ("second", 6.5, 9.2, "typical"), ("third", 9.5, 12.2, "third"), ("attic", 12.5, 14.65, "attic", 12.8))]          # under the roof only the low walls close a flat
-    own = {FLAT + "oda": "bed", FLAT + "s_odasi": "office", FLAT + "s_odasi2": "bed", "ground/dukkan": "store", "ground/dukkan2": "store", **{f"{s}/room": "hall" for s in ("ground", "first", "second", "third")}}
-    s = D.assemble(M, FR, S, RULES, kinds=own); w = s["world"]; home = w.home; w.home = lambda f, g: [p for p in home(f, g) if p.name != "railing glass"]          # the pane of a railing is no second window
+    own = {FLAT + "oda": "bed", FLAT + "s_odasi": "office", FLAT + "s_odasi2": "bed", "ground/dukkan": "shop", "ground/dukkan2": "shop", **{f"{s}/room": "hall" for s in ("ground", "first", "second", "third")}}
+    s = D.assemble(M, FR, S, RULES, kinds=own); # doors in thin walls leave no recess in the clay
     doors = {k: [f for f in O.cells(SH[p])["holes"] if O.Hole(f, SH[p]).kind != "window"] for k, p in (("first", "typical"), ("second", "typical"), ("third", "third"))}                       # doors in thin walls leave no recess in the clay: their openings come from the plan
     s["rooms"][MAIN] = [r for r in s["rooms"][MAIN] if r.storey != "attic" or any("SALON" in t for t in r.texts)]           # terraces and gutters are no rooms
     for r in s["rooms"][MAIN]:
@@ -80,20 +80,7 @@ FURNISHED = [FLAT + k for k in ("salon2", "mutfak", "antre", "banyo", "wc", "oda
 
 
 def outside(F):
-    """the dining table of the living room, shelves and light in the two shops, pots on the balconies"""
-    from dress.furnish import _foot
-    from dress.layout import Item
-    r = F.rooms[FLAT + "salon2"]; i = next(q for q in F.items if q.kind == "dining"); t = F.table_set(r, i, "table", "chair", 4); F.lamp_over(i.x, i.y, r, "pendant_table"); F.style_top(i, t, "table")
-    for g in F.made:                                         # paper roll and brush beside the pan need 80 cm of wall: here a wall and a shower stand closer
-        for o in [o for o in g.obs if g.name == "wc" and max(abs((o.matrix_basis @ K.mathutils.Vector(v)).x) for v in o.bound_box) > .21]: g.obs.remove(o); K.bpy.data.objects.remove(o)
-    for g in F.made:                                         # the middle of the hall lies in the way of the living room door: its lamp hangs a metre further on
-        if g.name.startswith("pendant") and g.root.location.z > FLOOR and F.rooms[FLAT + "antre"].area.contains(K.Point(g.root.location[:2])): g.root.location.x += 1.0
-    for k, key in enumerate(("ground/dukkan", "ground/dukkan2")):
-        r = F.rooms[key]; x0, y0, x1, y1 = r.area.bounds; full = []
-        for n, (e, t0, t1) in enumerate(F.free_walls(r, 1.6)):
-            u = (e[1] - e[0]) / np.linalg.norm(e[1] - e[0]); c = e[0] + u * (t0 + t1) / 2 + e[2] * .21; it = Item("shelf", key, *map(float, c), min(t1 - t0 - .2, 4.2), .34, float(np.degrees(np.arctan2(e[2][0], -e[2][1]))), r.z0)
-            if r.area.contains(_foot(it)) and all(LineString([q.a, q.b]).distance(K.Point(c)) > 1.5 for q in F.gap[key] if q.glass) and not any(_foot(it).intersects(q) for q in full): F.shelf(r, it, 7 * k + n); full.append(_foot(it).buffer(.7))
-        F.spots(r, [(x, y) for x in np.arange(x0 + 1, x1, 1.9) for y in np.arange(y0 + 1, y1, 1.6) if r.area.buffer(-.4).contains(K.Point(x, y))], 3500)
+    """pots on the balconies"""
     for z in (3.5, 6.5, 9.5): F.pot_out(-.75, -13.45, z, int(z), 1.45, size=.85); F.pot_out(.05, -13.6, z, 1, size=.6, grass=True); F.pot_out(13.6, -13.4, z, 2, 1.3, size=.8); F.pot_out(-.7, -.7, z, int(z) + 1, 1.35, size=.8)
 
 

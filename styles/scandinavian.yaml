@@ -113,7 +113,7 @@ decor:
   fruit:    "#e0b93a"
   cushions: [{mat: linen, size: [.50, .50]}, {mat: wool, size: [.45, .45]}, {mat: accent, size: [.50, .34]}, {mat: knit, size: [.48, .48]}]
   curtains: {side: .30, over: .16, sheer: true, stack: .24}
-  runner:   {how: flat, colour: "#d9cfbb", ink: "#77736a", mark: kelim, wide: .80, long: 2.7}
+  runner:   {how: flat, colour: "#d9cfbb", ink: "#857f73", mark: kelim, wide: .80, long: 2.7}
   books:    ["#d8cfc0", "#7d8b83", "#b9a58c", "#efe9dd", "#7f8785"]
   art:      shapes
   stems:    leaf

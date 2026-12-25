@@ -1,5 +1,6 @@
 id,source,author,licence,commercial
 B01D3C7Z4A,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
+B01DN7NFRG,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
 B07124WCZY,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
 B0714MJLTB,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
 B0716WM8TJ,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
@@ -125,6 +126,7 @@ pachira_aquatica_01,https://polyhaven.com/a/pachira_aquatica_01,"Rob Tuytel, Ric
 palm_tree_bark,https://polyhaven.com/a/palm_tree_bark,"Dimitrios Savva, Rico Cilliers",CC0,yes
 plastered_wall_04,https://polyhaven.com/a/plastered_wall_04,Rob Tuytel,CC0,yes
 poly_wool_herringbone,https://polyhaven.com/a/poly_wool_herringbone,"colormass, Rico Cilliers",CC0,yes
+potsdamer_platz,https://polyhaven.com/a/potsdamer_platz,Greg Zaal,CC0,yes
 potted_plant_01,https://polyhaven.com/a/potted_plant_01,Rico Cilliers,CC0,yes
 potted_plant_02,https://polyhaven.com/a/potted_plant_02,Rico Cilliers,CC0,yes
 potted_plant_04,https://polyhaven.com/a/potted_plant_04,James Ray Cock,CC0,yes
@@ -138,8 +140,10 @@ rough_linen,https://polyhaven.com/a/rough_linen,"colormass, Rico Cilliers",CC0,y
 round_wooden_table_01,https://polyhaven.com/a/round_wooden_table_01,Ulan Cabanilla,CC0,yes
 sand_03,https://polyhaven.com/a/sand_03,Charlotte Baglioni,CC0,yes
 scuba_suede,https://polyhaven.com/a/scuba_suede,"colormass, Rico Cilliers",CC0,yes
+shanghai_bund,https://polyhaven.com/a/shanghai_bund,Greg Zaal,CC0,yes
 silver_oak_veneer_01,https://polyhaven.com/a/silver_oak_veneer_01,Jenelle van Heerden,CC0,yes
 smooth_concrete_floor,https://polyhaven.com/a/smooth_concrete_floor,Dimitrios Savva,CC0,yes
+stretch_poplin,https://polyhaven.com/a/stretch_poplin,"colormass, Rico Cilliers",CC0,yes
 teak_veneer,https://polyhaven.com/a/teak_veneer,Jenelle van Heerden,CC0,yes
 terry_cloth,https://polyhaven.com/a/terry_cloth,"colormass, Rico Cilliers",CC0,yes
 tree_small_02,https://polyhaven.com/a/tree_small_02,Rico Cilliers,CC0,yes

@@ -15,7 +15,12 @@ CLOTH = f"{A.STORE}/cloth"        # settled cloth is stored here
 
 def model(g, id, w=None, d=None, h=None, turn=0.0, dyes=None, at=(0, 0, 0), res="2k", part=None, most=.12):
     """a library model, standing at `at`, brought to the wanted width (never bent: one scale for all sides, at most 12 % off the real product)"""
-    import mathutils
+    import json, mathutils
+    key = json.dumps([id, w and round(float(w), 3), d and round(float(d), 3), h and round(float(h), 3), dyes, res, part, most], sort_keys=True); put = mathutils.Matrix.Translation(at) @ mathutils.Matrix.Rotation(turn, 4, "Z"); twin = [m for m in bpy.data.meshes if m.get("twin") == key]
+    if twin:                                                   # eight equal chairs are one model and eight places
+        keep = [bpy.data.objects.new(f"{g.name} {id}", m) for m in twin]
+        for o, m in zip(keep, twin): g.col.objects.link(o); o.matrix_world = put @ mathutils.Matrix(np.array(m["at"]).reshape(4, 4).tolist())
+        g.take(keep); g.size = tuple(twin[0]["size"]); return keep
     path = A.abo(id) if id[0] == "B" and id[1:3].isalnum() and id.isupper() else A.haven(id, res); old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=path); new = [o for o in bpy.data.objects if o not in old]; bpy.context.view_layer.update(); keep = [o for o in new if o.type == "MESH" and (part is None or any(q in o.name for q in ([part] if isinstance(part, str) else part)))]
     P = np.array([o.matrix_world @ mathutils.Vector(q) for o in keep for q in o.bound_box]); lo, hi = P.min(0), P.max(0); s = hi - lo; k = 1.0; want = [(w, s[0]), (d, s[1]), (h, s[2])]
     for a, b in want:
@@ -31,7 +36,11 @@ def model(g, id, w=None, d=None, h=None, turn=0.0, dyes=None, at=(0, 0, 0), res=
         for m in o.data.materials:
             b = next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None) if m else None
             if b and not b.inputs["Normal"].is_linked: e = m.node_tree.nodes.new("ShaderNodeBevel"); e.inputs[0].default_value = .0015; e.samples = 4; m.node_tree.links.new(e.outputs[0], b.inputs["Normal"])
-    g.take(keep); g.size = tuple(float(v) * k for v in s); return keep
+    g.take(keep); g.size = tuple(float(v) * k for v in s); bpy.context.view_layer.update(); back = put.inverted()
+    for o in keep:
+        if o.data.users > 1: o.data = o.data.copy()
+        o.data["twin"] = key; o.data["at"] = [v for row in (back @ o.matrix_world) for v in row]; o.data["size"] = list(g.size)
+    return keep
 
 
 # ------------------------------------------------------------------ textiles
@@ -77,10 +86,10 @@ def rug_art(id, wide=900):
 
 
 def drawn(mark, w, d, ground, ink, wide=1400):
-    """the pattern of a flat weave as a picture, long side across: mark(u, v) tells where the second yarn runs"""
+    """the pattern of a flat weave as a picture, long side across: mark(u, v) tells where the second yarn runs. Nothing woven by hand is ruled: the bands wander by a few mm and their edges are as rough as the threads"""
     import hashlib
     from PIL import Image
-    h = round(wide * min(w, d) / max(w, d)); U, V = np.meshgrid((np.arange(wide) + .5) / wide - .5, .5 - (np.arange(h) + .5) / h); m = mark(U, V) if w >= d else mark(-V, U); im = np.where(m[..., None], *([int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in (ink, ground))).astype(np.uint8)
+    h = round(wide * min(w, d) / max(w, d)); U, V = np.meshgrid((np.arange(wide) + .5) / wide - .5, .5 - (np.arange(h) + .5) / h); r = np.random.default_rng(3); n = wide if w >= d else h; q = (np.interp(np.arange(n), np.linspace(0, n, 9), r.normal(0, .003, 9)) + np.repeat(r.normal(0, .0012, n // 4 + 1), 4)[:n]) / d; m = mark(U, V + q) if w >= d else mark(-V, U + q[:, None]); im = np.where(m[..., None], *([int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in (ink, ground))).astype(np.uint8)
     f = f"{A.STORE}/art/weave_{hashlib.md5(im.tobytes()).hexdigest()[:10]}.png"; os.makedirs(os.path.dirname(f), exist_ok=True); os.path.exists(f) or Image.fromarray(im).save(f); return f
 
 
@@ -179,7 +188,7 @@ def duvet(g, over, w, foot, fold, turned, top, mat, thick=.05, seed=0, cell=.025
     Ny, Nx = (ny - 1) * fine + 1, (nx - 1) * fine + 1; M = np.stack([zoom(X[..., c], (Ny / ny, Nx / nx), order=3, mode="nearest") for c in range(3)], -1).astype(np.float32); D = np.stack(np.meshgrid(np.linspace(-w / 2, w / 2, Nx), np.linspace(-l / 2, l / 2, Ny)), -1); N = C.areas(M[None])[0]; N /= np.maximum(np.linalg.norm(N, axis=-1), 1e-9)[..., None]; U, V = D[..., 0], D[..., 1]
     e = np.minimum(np.minimum(np.arange(Nx), Nx - 1 - np.arange(Nx))[None], np.minimum(np.arange(Ny), Ny - 1 - np.arange(Ny))[:, None]); sewn = e <= 1; a = np.clip((e - 1) * cell / fine / (thick * 1.3), 0, 1); h = thick * np.sqrt(1 - (1 - a) ** 2) ** .9 * (1 + .10 * np.sin(5.1 * U + p[3] + 1.2 * np.sin(3 * V)) * np.sin(4.3 * V + p[4]) + .05 * np.sin(13 * U + p[5]) * np.sin(11 * V + p[6])); near = np.clip(e * cell / fine / .08, 0, 1)
     K_ = lambda a, b: np.pad(((M[1 + a:Ny - 1 + a, 1 + b:Nx - 1 + b] - 2 * M[1:-1, 1:-1] + M[1 - a:Ny - 1 - a, 1 - b:Nx - 1 - b]) * N[1:-1, 1:-1]).sum(-1) / (a * a + b * b) * (fine / cell) ** 2, 1, mode="edge"); K = np.stack([K_(0, 1), K_(1, 0), K_(1, 1), K_(1, -1)]); half = lambda s: ((h / 2 + 1e-5) ** -4.0 + (np.maximum(gaussian_filter(maximum_filter((s * K).max(0), 5), 1.5), 0) / .7) ** 4) ** -.25; up, dn = half(1), half(-1)          # inside a sharp fold the filling is squeezed away, else the cover would run through itself
-    B = np.stack([M + N * (up + near * creases(U, V, seed))[..., None], M - N * (dn + near * creases(U, V, seed + 50))[..., None]]); X = C.settle(B, D, secs=.12, g=0, stuff=up + dn, fill=.3, weld=sewn, ease=np.where(sewn, -.03, .004), bend=.03, shear=.15, tie=B, tied=.02, drag=30, store=CLOTH); return bag(g, X, D, sewn, mat, fine=0)
+    B = np.stack([M + N * (up + near * creases(U, V, seed))[..., None], M - N * (dn + near * creases(U, V, seed + 50))[..., None]]); X = C.settle(B, D, secs=.12, g=0, stuff=up + dn, fill=.3, weld=sewn, ease=np.where(sewn, -.008, 0), squeeze=.05, bend=.03, shear=.05, tie=B, tied=.02, drag=30, store=CLOTH); return bag(g, X, D, sewn, mat, fine=0)
 
 
 def pad(g, lo, hi, mat, r=.035, crown=.012, piping=None):
@@ -359,8 +368,8 @@ def bulb(g, at, watt=9, kelvin=2900, r=.03, on=True):
 
 
 def opal(watt, area, kelvin=2900):
-    """the glass of a lamp as bright as its light makes it (all light of the lamp through its surface), dimmed to a third: nobody runs a bare globe at full power before a camera"""
-    return dict(kind="glow", kelvin=kelvin, strength=round(.33 * watt * LUX / (math.pi * area), 4), soft=.55)
+    """the glass of a lamp as bright as its light makes it (all light of the lamp through its surface), dimmed to a fifth: nobody runs a bare globe at full power before a camera, and only then its rim stays darker than its middle"""
+    return dict(kind="glow", kelvin=kelvin, strength=round(.22 * watt * LUX / (math.pi * area), 4), soft=.8)
 
 
 LUX = .0047      # W of an LED (89 lm each) in the scale of the sky, where direct sun is 4.7 = 90,000 lux. So lamps and daylight stand in their real proportion
@@ -393,7 +402,9 @@ def pendant(g, drop, s, shade="dome", size=.42, on=True, mat="shade", kelvin=290
 
 def hung(g, p, room, s, on=True, kelvin=2700):
     """a library lamp hung from the ceiling (z = 0): its rod or chain is made shorter or longer, never its shade. p: id, drop (ceiling to the underside), stem (where the rod starts, from below), bulbs [[x, y, z from below]], watt, own turn and dyes"""
-    keep = model(g, p["id"], dyes=p.get("dye"), turn=math.radians(p.get("turn", 0))); H = g.size[2]; drop = min(p.get("drop", H), room - 2.10 if p.get("free", True) else 9); a = p.get("stem", H * .5); top = H - p.get("cup", .05); d = drop - H; f = (top + d - a) / (top - a)
+    keep = model(g, p["id"], dyes=p.get("dye"), turn=math.radians(p.get("turn", 0)))
+    for o in keep: o.data = o.data.copy(); o.data["twin"] = ""          # its rod is cut below: a shape of its own
+    H = g.size[2]; drop = min(p.get("drop", H), room - 2.10 if p.get("free", True) else 9); a = p.get("stem", H * .5); top = H - p.get("cup", .05); d = drop - H; f = (top + d - a) / (top - a)
     import mathutils
     for o in keep:
         m = np.array(o.matrix_world); v = np.empty(len(o.data.vertices) * 3); o.data.vertices.foreach_get("co", v); q = v.reshape(-1, 3) @ m[:3, :3].T + m[:3, 3]; z = q[:, 2]; z[:] = np.where(z > top, z + d, np.where(z > a, a + (z - a) * f, z)) - drop; o.data.vertices.foreach_set("co", q.ravel().astype(np.float32)); o.matrix_world = mathutils.Matrix.Identity(4); o.data.update()
