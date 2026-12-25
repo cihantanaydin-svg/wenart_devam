@@ -77,10 +77,13 @@ def outside(F):
     for i in F.items:
         if i.room == r.key: F.desk(r, i) if i.kind == "desk" else F.shelf(r, i, high=1.7)          # 1.87 m under the slope
     F.doormat(-.42, 6.15, H.GROUND, 270); F.lamp_wall(0, 5.40, 3.05, 270)
-    for k, z in enumerate((H.F1, H.F2, H.F3)):               # the balconies are 90 cm wide inside: olives with their crown over the parapet, grasses, one chair that leaves the way free
-        for n, (x, y) in enumerate(((-.45, 13.80), (-.45, -.95), (9.45, -.90), (9.45, 13.30))): F.pot_out(x, y, z, k + n, 1.2, size=.95, grass=(k + n) % 3 == 1)
-        for n, (x, y) in enumerate(((-.45, 6.75), (-.45, 5.75), (9.45, 6.75), (9.45, 5.75))): F.pot_out(x, y, z, k + n + 4, size=.6, grass=True)
-        F.seat_out(-.46, 12.4, z, 270, w=.7); F.seat_out(-.46, .35, z, 270, w=.7); F.seat_out(9.46, .35, z, 90, w=.7); F.seat_out(9.46, 12.3, z, 90, w=.7)
+    g = np.random.default_rng(18)
+    for k, z in enumerate((H.F1, H.F2, H.F3)):               # every flat has its own idea of a balcony. The balconies are 90 cm wide inside: olives with their crown over the parapet, grasses, one chair that leaves the way free
+        for n, (x, y) in enumerate(((-.45, 13.80), (-.45, -.95), (9.45, -.90), (9.45, 13.30))): 
+            what = ("olive", "grass", "low", "none")[(k * 3 + n * 2 + (n > 1)) % 4]
+            if what != "none": F.pot_out(x, y + (.25 if y < 5 else -.25) * float(g.uniform(0, 2.2)), z, k + n, dict(olive=1.25, low=.80).get(what, 1.0), size=dict(olive=.95, low=.70).get(what, .85), grass=what == "grass")
+        for n, (x, y) in enumerate(((-.45, 6.75), (-.45, 5.75), (9.45, 6.75), (9.45, 5.75))): (k + n) % 3 and F.pot_out(x, y, z, k + n + 4, size=.45 + .1 * ((k + 2 * n) % 3), grass=(k + n) % 3 == 1, high=.75)
+        [F.seat_out(x, y, z, a + 14 * ((k + n) % 3 - 1), w=.7) for n, (x, y, a) in enumerate(((-.46, 11.3, 270), (-.46, 1.35, 270), (9.46, 1.35, 90), (9.46, 11.3, 90))) if (k + n) % 4 != 2]
     F.pot_out(9.40, -.90, H.GROUND, 2, 1.25, size=.95); F.pot_out(.6, -.75, H.GROUND, 3, 1.25, size=.95); F.pot_out(4.2, -1.0, H.GROUND, 5, size=.7, grass=True); F.pot_out(-.45, 12.3, H.GROUND, 4, 1.2, size=.95); F.pot_out(-.72, 5.75, H.GROUND, 6, size=.55, grass=True)
 
 
@@ -91,12 +94,12 @@ def garden():
     far, kerb = [], []                                       # the street beyond the clay: level across as at the edge of the clay, straight on
     for x, a, b in ((x0, X0, x0), (x1, x1, X1)):
         f = G.f1(x); lo, mid, hi = f - 10, f - G.WALK, f; far.append(box(a, lo, b, mid)); kerb.append(box(a, mid, b, hi)); inside = lambda p, q: (lambda x, y: level(x, float(np.clip(y, p + .02, q - .02))))
-        carpet(far[-1], 0, dict(kind="photo", tex="asphalt_04", val=.75), "street", 1.6, inside(lo, mid)); carpet(kerb[-1], 0, dict(kind="tiles", size=[.3, .3], stone="concrete_floor_01", to="#a8a297", much=.45, gloss=.12, joint=.006, grout="#6f6a60", differ=.16, tilt=.006), "pavement", 1.6, inside(mid, hi))
-    side = lambda f, a, b: LineString([(a, f(a)), (b, f(b))]); mid = lambda x: G.f1(x) - (10 + G.WALK) / 2; asphalt = unary_union([*far, seen("road")]); GROUND.kerb(side(lambda x: G.f1(x) - 10, X0, X1), .03); [GROUND.kerb(side(G.f1, a, b), .03, .08) for a, b in ((X0, -3.02), (12.02, X1))]          # kerb stones on the other side, an edging between pavement and lawn
+        carpet(far[-1], 0, dict(kind="photo", tex="asphalt_04", val=.75), "street", 1.6, inside(lo, mid)); carpet(kerb[-1], 0, K.SLABS, "pavement", 1.6, inside(mid, hi))
+    side = lambda f, a, b: LineString([(x, f(float(np.clip(x, x0, x1)))) for x in sorted({a, b, *(q for q in (x0, x1) if a < q < b)})]); mid = lambda x: G.f1(x) - (10 + G.WALK) / 2; asphalt = unary_union([*far, seen("road")]); GROUND.kerb(side(lambda x: G.f1(x) - 10, X0, X1)); [GROUND.kerb(side(G.f1, a, b), wide=.08) for a, b in ((X0, -3.02), (12.02, X1))]; K.public("site/land/pavement")          # kerb stones on the other side, an edging between pavement and lawn
     GROUND.wear(side(mid, X0, X1), (-2.1, 2.1), asphalt, at=lambda x, y: level(x, float(np.clip(y, G.f1(x) - 9.98, G.f1(x) - G.WALK - .02))))
     street = unary_union([*far, *kerb]); land = (NEAR - G.LIMIT - street).buffer(-.005); carpet(land, 0, dict(kind="photo", tex="leafy_grass", sat=.95, val=.62), "land beside", 1.8)
-    over = unary_union([*H.BALC0, H.LANDING, H.HOUSE.buffer(.45, join_style=2)]); dry = (own & over).buffer(-.01); carpet(dry, .015, dict(kind="photo", tex="gravel_floor_04", val=1.0), "gravel", .8)
-    front = LineString([(.45, G.f1(.45) + .50), (8.45, G.f1(8.45) + .50)]); low = front.buffer(.38, cap_style=2) & own; carpet(low, .02, dict(kind="photo", tex="wood_chips", val=.8), "soil", .8); r = np.random.default_rng(5); lav, grass, ball = [], [], []; s = .25
+    over = unary_union([*H.BALC0, H.LANDING, H.HOUSE.buffer(.45, join_style=2)]); dry = (own & over).buffer(-.01) - unary_union([box(*q.solid.bounding_box()[:2], *q.solid.bounding_box()[3:5]).buffer(.01, join_style=2) for q in D.kept(M.OUT + "/model.pkl").parts if q.name in ("air shafts of the shelter", "rim of the window well")]); carpet(dry, .01, dict(kind="photo", tex="gravel_floor_04", val=1.0), "gravel", .8)
+    front = LineString([(.45, G.f1(.45) + .50), (8.45, G.f1(8.45) + .50)]); low = front.buffer(.38, cap_style=2) & own; carpet(low, .01, dict(kind="photo", tex="wood_chips", val=.8), "soil", .8); r = np.random.default_rng(5); lav, grass, ball = [], [], []; s = .25
     while s < front.length - .2:
         q = front.interpolate(s); k = int(r.choice([0, 1, 2], p=[.40, .32, .28])); n = int(r.integers(2, 5)) if k < 2 else 1
         for _ in range(n):
@@ -106,4 +109,4 @@ def garden():
     drape(K.lawn((own - over - low).buffer(-.09), 0, eyes=eyes, near=60, step=.12, high=.05)); drape(K.lawn((beside | land).buffer(.03).buffer(-.12), 0, eyes=eyes, near=40, step=.16, seed=2, high=.06))
     view = unary_union([unary_union([H.FULL, Point(e[:2])]).convex_hull for e in eyes]).buffer(5)          # nothing high grows between a camera and the house
     trees = [(10.6, 16.6, 1.25), (10.5, 21.6, 1.5)]; shrubs = [(x, 24.0, u) for x, u in ((1.2, .55), (2.3, .45), (6.2, .5), (7.3, .6), (8.4, .45))]
-    return dict(plot=G.PLOT, road=unary_union([street, seen("road", "pavement", "mouth of the ramp"), view]), pavement=False, z=FAR, hole=NEAR.buffer(-.05), levels=level, first=24, trees=trees, shrubs=shrubs, loose=True, floors=(3, 4, 4, 5), ways=[(side(mid, -400, 400), 10 - G.WALK)], streets=unary_union([street, seen("road", "pavement", "mouth of the ramp")]))
+    return dict(plot=G.PLOT, road=unary_union([street, seen("road", "pavement", "mouth of the ramp"), view]), pavement=False, z=FAR, hole=NEAR.buffer(-.05), levels=level, first=24, trees=trees, shrubs=shrubs, loose=True, floors=(3, 4, 4, 5), houses=[(-50.0, mid(x0) + 16.5, 14.0, 11.0, 4, 0.0), (-46.0, mid(x0) - 16.5, 13.0, 10.5, 3, 180.0), (-74.0, mid(x0) + 18.0, 16.0, 11.5, 5, 0.0), (-72.0, mid(x0) - 17.5, 13.5, 11.0, 4, 180.0)], gates=seen("mouth of the ramp").buffer(1.0), ways=[(side(mid, -400, 400), 10 - G.WALK)], streets=unary_union([street, seen("road", "pavement", "mouth of the ramp")]))

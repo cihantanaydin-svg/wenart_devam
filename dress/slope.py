@@ -90,7 +90,8 @@ class Slope:
         from shapely.ops import linemerge
         L = [l for l in getattr(line, "geoms", [line]) if l.geom_type == "LineString"]; L = linemerge(L) if len(L) > 1 else L[0] if L else line
         for l in [substring(l, a * l.length / k, (a + 1) * l.length / k) for q in getattr(L, "geoms", [L]) if q.geom_type == "LineString" for l in straight(q) if l.length > .4 for k in [max(1, round(l.length / 4))] for a in range(k)]:          # in pieces: which side is the higher one changes along a street
-            side, f = self.along(l, at); a = l.buffer(wide / 2, cap_style=2, join_style=2) if not side else l.buffer(side * wide, single_sided=True, join_style=2) - l.buffer(.002); a = a if within is None else a & within; a.is_empty or self.carpet(a, min(up, .01), spec or KERB, name, .8, f if side else at)
+            side, f = self.along(l, at); a = l.buffer(wide / 2, cap_style=2, join_style=2) if not side else l.buffer(side * wide, single_sided=True, join_style=2) | l.buffer(.004, cap_style=2)          # 4 mm over the edge: the face of the step is stone too, not in patches
+            a = a if within is None else a & within; a.is_empty or self.carpet(a, min(up, .01), spec or KERB, name, .8, f if side else at)
 
     def wear(self, axis, lanes=(-1.7, 1.7), within=None, seed=2, every=13.0, at=None):
         """what years of use leave on a street: two darker, smoother tracks in each lane, soft on all sides, and a manhole here and there. axis: its middle line; lanes: metres to its left; within: the asphalt"""
@@ -133,10 +134,11 @@ def covered(world, most=.012, step=.22, say=print):
     for p, t in zip(P, M):
         n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); a = np.linalg.norm(n, axis=1) / 2; ok = (a > 1e-7) & (n[:, 2] > -.02 * a); t, n, a = t[ok], n[ok] / (2 * a[ok])[:, None], a[ok]
         if not len(t): continue
-        i = g.choice(len(t), min(160000, max(300, int(a.sum() / step ** 2))), p=a / a.sum()); r = g.random((len(i), 2)); r[r.sum(1) > 1] = 1 - r[r.sum(1) > 1]; q = t[i, 0] + r[:, :1] * (t[i, 1] - t[i, 0]) + r[:, 1:] * (t[i, 2] - t[i, 0]) + n[i] * .004
+        i = g.choice(len(t), min(160000, max(300, int(a.sum() / step ** 2))), p=a / a.sum()); r = g.random((len(i), 2)); r[r.sum(1) > 1] = 1 - r[r.sum(1) > 1]; q = t[i, 0] + r[:, :1] * (t[i, 1] - t[i, 0]) + r[:, 1:] * (t[i, 2] - t[i, 0]) + n[i] * np.where(n[i][:, 2:] < .5, .010, .004)          # a skin of less than a centimetre on an upright face hides nothing
         for s in q[(q[:, 0] > x0) & (q[:, 0] < x1) & (q[:, 1] > y0) & (q[:, 1] < y1) & (q[:, 0] > a0) & (q[:, 0] < a1) & (q[:, 1] > b0) & (q[:, 1] < b1)]:          # not the cut edge of the block of earth
             h = over.ray_cast(Vector(s), up, .8)
             if h[0] is None or h[3] < most or (e := earth.ray_cast(Vector(s), up, 30))[0] is not None and e[3] < 25: continue          # nothing over it, or it lies in the earth of the clay itself
+            if any(over.ray_cast(Vector((s[0] + u, s[1] + v, s[2])), up, .8)[0] is None for u, v in ((.011, 0), (-.011, 0), (0, .011), (0, -.011))): continue          # a skin of some millimetres on the face of a step
             k = (p.name, own[h[2]]); b = bad.setdefault(k, [0, 0.0, None]); b[0] += 1
             if h[3] > b[1]: b[1], b[2] = h[3], tuple(np.round(s, 2).tolist())
     out = sorted(((*k, *b) for k, b in bad.items()), key=lambda b: -b[2]); say(f"ground: {'nothing laid on it hides the clay' if not out else ''}"); [say(f"  !! {what} lies over {part}: {n} points, up to {d * 100:.1f} cm, at {w}") for part, what, n, d, w in out]; return out

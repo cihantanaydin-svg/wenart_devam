@@ -1,7 +1,7 @@
 """real04 for the renders: rooms and layout from the three plans, the garden from the site plan. The twin block (2 villas) is one type, placed twice on a slope; the south villa of the lower block is furnished."""
 import math
 import numpy as np
-from shapely.geometry import LineString, MultiPoint, Point, box
+from shapely.geometry import LineString, MultiPoint, Point, Polygon, box
 from shapely.ops import unary_union
 from clay.sheet import rooms
 from projects.real04 import model as M, house as H
@@ -80,9 +80,9 @@ def table(F, i):
     from dress import things as W
     from dress.shapes import Group, outline, pebble
     m, z, w, d = F.S["wood"], F.rooms[i.room].z0, i.d, i.w; g = Group("table"); g.loft(pebble(outline(w, d, .10, 8), .715, .755, .010), m); [g.tube([(x * (w / 2 - .12), y, .715), (x * (w / 2 - .08), y, 0)], .026, m) for x in (-1, 1) for y in (.22 - d / 2, d / 2 - .22)]; F.put(g, i.x, i.y, z)
-    for k in range(-2, 3): [F.piece("chair", x=i.x + e * (w / 2 + .12), y=i.y + k * .59, z=z, face=e * 90 + 180 + 4 * (-1) ** k, seed=k) for e in (-1, 1)]
+    for k in range(-2, 3): [F.piece("chair", x=i.x + e * (w / 2 + .07), y=i.y + k * .59, z=z, face=e * 90 + 180 + 4 * (-1) ** k, seed=k) for e in (-1, 1)]
     from dress import comfort as C
-    C.lamp(F, i, F.rooms[i.room], .755, 3); h = Group("centre"); C.bunch(F, h, (0, .50, 0), F.D.get("vase", "round"), F.S["pot"], 1.0, .34, 9, seed=9); W.bowl(h, (.04, -.12, 0), .16, .075, F.S["pot2"]); F.put(h, i.x, i.y, z + .755)
+    C.lamp(F, i, F.rooms[i.room], .755, 3); C.table_top(F, i, None, z + .755, None)          # a bowl and candles: the vase stands on the low table of the same room
 
 
 def rise():
@@ -103,16 +103,35 @@ def rise():
     P = np.array(P); A, B, C, E = P[:-1, :-1], P[:-1, 1:], P[1:, 1:], P[1:, :-1]; V = np.stack([A, B, C, A, C, E], 2).reshape(-1, 3, 3); build.mesh_object("open land", V, V[:, :, :2], np.zeros(len(V)), [stuff.make(K.LAND)], col=build.collection("land"))
 
 
+def parked():
+    """two ordinary cars in the drawn bays beside the climbing drive, high up, away from the cameras"""
+    from dress.slope import Slope
+    from dress.build import collection
+    p = next(q for q in D.kept(M.OUT + "/model.pkl").parts if q.name == "parking bay lines"); rows = sorted((q.minimum_rotated_rectangle for q in T.polys(unary_union([q.buffer(.05) for q in seen(p)])) if q.minimum_rotated_rectangle.area > 25), key=lambda q: q.centroid.x); ground = Slope(M.OUT, box(*outline().bounds), 0.0).level; C = []
+    for r, k, paint in ((rows[-1], .5, "graphite"), (rows[0], 2.5, "compact white")):          # the middle bay of the upper row, the last one of the lower row
+        c = [np.array(q) for q in r.exterior.coords][:4]; a, b = (c[0], c[1]) if np.hypot(*(c[1] - c[0])) > np.hypot(*(c[2] - c[1])) else (c[1], c[2]); a, b = (a, b) if a[0] < b[0] else (b, a); u = (b - a) / np.hypot(*(b - a)); m = np.array(r.centroid.coords[0]) + u * (k - 1.5) * np.hypot(*(b - a)) / 3; C.append((*m, ground(*m), K.facing(u), paint))
+    K.cars(C, collection("garden"), ground)
+
+
+def seen(p):
+    """what one sees of a part from above"""
+    from clay.world import mesh
+    v, f = mesh(p.solid); t = v[f]; n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); return [Polygon(q[:, :2]) for q in t[n[:, 2] > 1e-6]]
+
+
 def outside(F):
     """the drawn hedges, seats under the pergola and on the balconies; two loungers and a pot on each sun deck, lamps and mats at the doors; and in the living rooms the pieces the kit has no place for"""
-    rise(); low = M.site_areas(SITE)["low"]; C = [(p.min(0) + p.max(0)) / 2 for p in (SITE.pts(e) for e in SITE.ents(layer="BS_09.*", kind="circle"))]; C = [c for k, c in enumerate(C) if all(np.hypot(*(c - q)) > .34 for q in C[:k])]
+    rise(); parked(); low = M.site_areas(SITE)["low"]; C = [(p.min(0) + p.max(0)) / 2 for p in (SITE.pts(e) for e in SITE.ents(layer="BS_09.*", kind="circle"))]; C = [c for k, c in enumerate(C) if all(np.hypot(*(c - q)) > .34 for q in C[:k])]
     clear = SITE.poly("2F894").buffer(-.24, join_style=2); B = []                                  # a bush beside the wall on the plot line is slimmer and stands clear of it, as in the clay
     for c in C: q = np.asarray(clear.exterior.interpolate(clear.exterior.project(Point(c))).coords[0]); d = np.hypot(*(c - q)) * (1 if clear.contains(Point(c)) else -1); e = max(0, .36 - d) / 2; B.append((*(c + (c - q) / d * e), .36 - e, .68, (M.LOW if low.contains(Point(c)) else M.MID) - .03))
     K.mixed(B, "hedges")          # the plan draws circles, no kind: loose shrubs that grow into each other, low enough for the windows behind them
-    F.lounge(-3.17, 12.74, 3.0, 180, w=1.55, chairs=((1.18, -.88, 270), (-1.10, -.88, 90)), table=(-1.12, .02))
+    pit = next(p for p in D.kept(M.OUT + "/model.pkl").parts if p.name == "fire pit").solid.bounding_box(); (px, py), = FR[MAIN].into([((pit[0] + pit[3]) / 2, (pit[1] + pit[4]) / 2)])          # the stone ring in the middle of the pergola: sofa and chairs stand 65 cm from it on its two open sides, there is no room towards the railing
+    F.seat_out(px - 1.47, py, 3.0, 90, 1.55, "outdoor sofa", pillow=1); [F.seat_out(px + 1.50, py + e * .50, 3.0, 270 + 6 * e) for e in (-1, 1)]; F.table_out(px - 1.50, py + 1.06, 3.0, .22, .42)
+    x, y, z = (pit[0] + pit[3]) / 2, (pit[1] + pit[4]) / 2, pit[5]; K.soil(Point(x, y).buffer(.338), z - .05, name="earth in the stone ring"); K.bushes([(x + .13 * math.cos(a), y + .13 * math.sin(a), .17, .17 + .03 * k, z - .06) for k, a in enumerate((.4, 2.5, 4.6))], "low plants in the ring", seed=9, leaf_size=.5, dense=1.1, loose=.3)          # planted: an empty ring looks unfinished, and nobody makes a fire under timber
     for g in FR:
         z = FR[g].dz - FR[MAIN].dz; p = lambda x, y: FR[MAIN].into(FR[g].out([(x, y)]))[0]
         for x in (4.93, 8.51): F.lounge(*p(x, .75), z + 3.0, 90, w=.8, chairs=((0, -1.73, 180),), table=(0, -.86))
+        F.pot_out(*p(.62, .52), z + 3.0, 2, 1.35, size=.80); F.pot_out(*p(L - .62, .52), z + 3.0, 4, size=.85, grass=True); F.pot_out(*p(L - 1.25, .50), z + 3.0, 6, .95, size=.58)          # the outer two balconies are lived on as well
         for x in (4.13, 11.04): F.lamp_wall(*p(x + .62, 12.0), z + 5.0, 180); F.doormat(*p(x, 12.36), z + 3.0, 180)
         F.lamp_wall(*p(L / 2, 0), z + 2.2, 0)
         for s, f in ((lambda x: x, 1), (lambda x: L - x, -1)):

@@ -15,7 +15,7 @@ NEAR = G.LIMIT.buffer(24, join_style=2); FAR = -.8           # how far the groun
 
 RULES = [  # (part, side or space, finish)
     ("site/land/entrance yard", None, "out/drive"), ("site/land/forecourt of the shop", None, "out/terrace"), ("site/land/roads", None, "out/road"), ("site/garden/garden wall*", None, "out/gardenwall"), ("site/garden/retaining wall*", None, "out/gardenwall"), ("site/garden/wall between*", None, "out/gardenwall"), ("site/garden/side walls*", None, "out/gardenwall"),
-    ("site/garden/light well*", None, "out/gardenwall"), ("site/garden/cover of the septic*", None, "out/metal"), ("site/garden/cover*", None, "out/terrace"),          # its rim stands 1 to 5 cm out of the falling forecourt: in the stone of the forecourt that reads as two dark slits
+    ("site/garden/light well*", None, "out/gardenwall"), ("site/garden/cover*", None, "out/terrace"),          # the cover of the septic tank lies in the forecourt: the same slabs, a black plate looks like something forgotten
    
     ("*/window bands", None, "out/trim"), ("*/pointed arch frame*", None, "out/trim"), ("*/window strip*", None, "out/trim"), ("*/tall round arched frames", None, "out/trim"), ("*/arch band*", None, "out/trim"), ("*/field over the south arch", None, "out/trim"), ("*/entrance canopy", "out/wall", "out/trim"), ("*/entrance canopy", "out/floor", "out/fascia"),
     ("*/* slab", "out/floor", "out/terrace"), ("*/* slab", "out/wall", "out/wall"), ("*/vaulted roof", "in/slope", "bed/ceiling"), ("*/vaulted roof", "in/ceiling", "bed/ceiling"), ("*/vaulted roof", None, "out/fascia"), ("*/dormer *", "out/wall", "out/wall"), ("*/dormer *", None, "out/fascia"),          # a vault carries no tiles: sheet metal
@@ -56,7 +56,7 @@ def site():
 def at(x, y, z): return x, y, z
 
 
-GROUND = Slope(M.OUT, G.LIMIT, FAR, carry=6); level, on, carpet, drape = GROUND.level, GROUND.on, GROUND.carpet, GROUND.drape          # height of the ground; a place on it by eye height; surfaces and plants that follow it
+GROUND = Slope(M.OUT, G.LIMIT, FAR, carry=6, even=True); level, on, carpet, drape = GROUND.level, GROUND.on, GROUND.carpet, GROUND.drape          # height of the ground; a place on it by eye height; surfaces and plants that follow it
 PLANS = {}
 
 
@@ -66,7 +66,7 @@ def layout(site):
     p = Plan(SH["second"], "tefriş|TEFRİŞ|TEFRIS", FLOOR, site["rooms"][MAIN], "second", box=(-1.9, -8.96, 7.2, -.1)); i = p.item
     i("sofa3", (-1.47, -7.08, -.79, -5.14), "+x"); i("coffee", (-.36, -6.81, .45, -6.15), "+x"); i("tv", (1.91, -7.52, 2.21, -5.31), "-x"); i("dining", (-.25, -5.03, 1.15, -4.23), "-y", seats=4)
     i("run", (3.95, -8.95, 4.55, -5.11), "-x", hob=.32, dish=1.03, sink=2.01, upper=[(0, 3.84)], still=[(1.45, "boards"), (2.85, "kettle"), (3.45, "jars")]); i("tall", "98E24A", "+x")
-    i("closet", "98E249", "+y"); i("basin", "98E21E", "+x"); i("wc", (4.38, -2.01, 4.98, -1.56), "+x"); i("shower", (4.38, -1.00, 5.10, -.28), "-y", glass=("front", "right"), door=.45)
+    i("closet", "98E249", "+y"); i("basin", "98E21E", "+x"); i("wc", (4.38, -2.01, 4.98, -1.56), "+x"); i("shower", (4.38, -1.00, 5.10, -.28), "+x", glass=("left",))          # one pane on the side of the WC; one steps in from the free floor at the right
     i("bed2", (1.09, -3.32, 2.69, -1.32), "+y"); i("night", (.62, -3.32, 1.07, -2.87), "+y"); i("night", (2.71, -3.32, 3.16, -2.87), "+y"); i("closet", "98E1ED", "-x"); i("desk", (.93, -.72, 1.93, -.28), "-y")
     i("bed1", (5.18, -8.67, 7.07, -7.77), "-x"); i("night", (6.52, -7.75, 7.07, -7.25), "-x"); i("desk", (4.68, -7.44, 5.13, -6.64), "+x"); i("closet", "98E1EF", "-x"); PLANS.update(second=p); return p.items
 
@@ -80,7 +80,8 @@ def outside(F):
         [K.bpy.data.objects.remove(o) for o in g.obs]; F.made.remove(g)
     for k, z in enumerate((2.5, 5.2, FLOOR, 10.6)):
         for x, e in ((-1.35, 1), (15.75, -1)):                    # outer end of the balcony, direction to its inner end
-            F.pot_out(x, -9.42, z, 2 * k + (e < 0), 1.35, size=.62)
+            what, dx, high, size = {(0, 1): ("olive", 0, 1.35, .62), (1, 1): ("grass", .3, 0, .62), (2, 1): ("", 0, 0, 0), (3, 1): ("olive", 1.1, 1.05, .55), (0, -1): ("grass", 0, 0, .70), (1, -1): ("olive", .1, 1.45, .66), (2, -1): ("grass", 1.5, 0, .55), (3, -1): ("", 0, 0, 0)}[k, e]          # no two flats have the same balcony
+            if what: F.pot_out(x + e * dx, -9.42, z, 2 * k + (e < 0), high or 1.5, size=size, grass=what == "grass")
             if (k + (e < 0)) % 2 == 0: F.seat_out(x + e * 1.8, -8.62, z, 8 * e); F.table_out(x + e * 2.42, -8.72, z, .20, .44, ("glass",) if k == 2 else ("book",))
     for x, y in ((17.85, .62), (18.05, -6.05)): F.pot_out(x, y, level(x, y) + .01, 3, 1.7, size=1.15)          # both on the paving
     for q in plants()[0]:
@@ -109,13 +110,13 @@ def garden():
     R = G.ring(SH); plot = Polygon(R); eyes = [v["eye"] for v in VIEWS.values() if not v.get("room")]; w = {p.name: p for p in D.kept(M.OUT + "/model.pkl").parts if p.group == "site"}; road = streets(R); limit = G.LIMIT.buffer(-.01)
     lawn = T.cut_at([w["south garden"]], -2.5) - unary_union([T.cut_at([p for n, p in w.items() if p.storey == "garden" and p.kind == "wall"], z) for z in (-1.8, -1.0, -.2)]).buffer(.04)
     carpet((NEAR & road) - limit, 0, dict(kind="photo", tex="asphalt_04", val=.75), "streets", 1.6); carpet(NEAR - road - limit, 0, dict(kind="photo", tex="leafy_grass", dye="#7d8a4c", depth=.7), "land beside", 1.6)
-    side = NEAR - road; way = (side.buffer(1.8, join_style=2) & road & NEAR).buffer(-.02); edge = way - side.buffer(1.66, join_style=2); low = LineString([R[4], (-3.3, R[4][1])]).buffer(1.9) | LineString([R[1], R[2]]).buffer(1.9)          # flat where cars drive in: the ramp and the yard
-    stone = dict(kind="tiles", size=[.3, .3], stone="concrete_floor_01", to="#a8a297", much=.45, gloss=.12, joint=.006, grout="#6f6a60", differ=.16, tilt=.006); kerb = dict(kind="tiles", size=[1.0, .5], stone="concrete_floor_01", to="#b9b5ac", much=.4, gloss=.15, joint=.008, grout="#7d786f", differ=.1)
-    carpet(way - edge, 0, stone, "pavement", .45, GROUND.lift(low)); carpet(edge, .01, kerb, "pavement", .45, GROUND.lift(low))
+    side = NEAR - road; way = (side.buffer(1.8) & road & NEAR).buffer(-.02); edge = way - side.buffer(1.66); gates = LineString([R[4], (-3.3, R[4][1])]).buffer(1.9) | LineString([R[1], R[2]]).buffer(1.9)          # where cars drive in: the ramp and the yard
+    stone, kerb = K.SLABS, K.KERBS
+    carpet(way - edge, .007, stone, "pavement", .45); carpet(edge, .009, kerb, "pavement", .45)          # let into the street: the clay is the truth, a raised path would hide the foot of the piers
     axes = LineString([R[4] - (R[3] - R[4]) * 2, R[3]]).parallel_offset(5, "right"), LineString([R[1] + (R[1] - R[2]) * 9, R[2] - (R[1] - R[2]) * 9]).parallel_offset(12.5, "left"); dash = [LineString([a.interpolate(k), a.interpolate(k + 3)]).buffer(.06, cap_style=2) for a in axes for k in np.arange(0, a.length - 3, 6)]          # 10 m and 25 m wide, as written
     carpet(unary_union(dash) & road & NEAR, .008, dict(kind="lacquer", colour="#d5d3ca", gloss=.2), "lines on the road", .8)
-    asphalt = (road & NEAR) - way; [GROUND.wear(a, l, asphalt, seed=k + 2) for k, (a, l) in enumerate(zip(axes, ((-1.6, 1.6), (-8.2, -4.4, 4.4, 8.2))))]; rim = (side - plot).boundary & road.buffer(.05) & NEAR.buffer(-.1); GROUND.kerb(rim, .125, .08)          # an edging between pavement and lawn
+    asphalt = (road & NEAR) - way; [GROUND.wear(a, l, asphalt, seed=k + 2) for k, (a, l) in enumerate(zip(axes, ((-1.6, 1.6), (-8.2, -4.4, 4.4, 8.2))))]; rim = (side - plot.buffer(.05)).buffer(-.2).buffer(.2, join_style=2).boundary & road.buffer(.05) & NEAR.buffer(-.1); GROUND.kerb(rim, wide=.08)          # an edging between pavement and lawn
     drape(K.lawn(lawn, 0, eyes=eyes, near=60, step=.12, high=.055)); drape(K.lawn((NEAR - road - plot).buffer(-.1), 0, eyes=eyes, near=44, step=.20, seed=2, high=.07))
     view = unary_union([unary_union([box(-2, -9.5, 17, 0), Point(e[:2])]).convex_hull.buffer(7) for e in eyes])          # nothing grows between a camera and the house
     v = (R[1] - R[2]) / np.linalg.norm(R[1] - R[2]); s = (R[3] - R[4]) / np.linalg.norm(R[3] - R[4]); s = np.array([s[1], -s[0]]); t, low = plants(); south = plot & box(-6, -20, 40, -9)
-    return dict(plot=plot, trees=[(*q, 1.7, level(*q)) for q in t if south.contains(Point(q))], shrubs=[(*q, r, level(*q) - .1) for q, r in low], road=road | view, pavement=False, z=FAR, hole=NEAR.buffer(-.05), levels=level, first=17, floors=(3, 4, 4, 5), ways=[(K.onward(a), w) for a, w in zip(axes, (6.4, 21.4))], streets=road, cars=[(*(R[4] + (R[3] - R[4]) * .42 + s * 3.25), K.facing(R[4] - R[3]), "compact silver")])          # one car at the kerb of the 10 m road, before the south garden
+    return dict(plot=plot, trees=[(*q, 1.7, level(*q)) for q in t if south.contains(Point(q))], shrubs=[(*q, r, level(*q) - .1) for q, r in low], road=road | view, pavement=False, gates=gates, z=FAR, hole=NEAR.buffer(-.05), levels=level, first=17, floors=(3, 4, 4, 5), ways=[(K.onward(a), w) for a, w in zip(axes, (6.4, 21.4))], streets=road, cars=[(*(R[4] + (R[3] - R[4]) * .42 + s * 3.25), K.facing(R[4] - R[3]), "compact silver")])          # one car at the kerb of the 10 m road, before the south garden

@@ -43,7 +43,7 @@ def site():
 def at(x, y, z): return x, y, z
 
 
-GROUND = Slope(M.OUT, G.LIMIT, FAR, 26, carry=6); level, on, carpet, drape = GROUND.level, GROUND.on, GROUND.carpet, GROUND.drape          # height of the ground; a place on it by eye height; surfaces and plants that follow it
+GROUND = Slope(M.OUT, G.LIMIT, FAR, 26, carry=6, even=True); level, on, carpet, drape = GROUND.level, GROUND.on, GROUND.carpet, GROUND.drape          # height of the ground; a place on it by eye height; surfaces and plants that follow it
 PLANS = {}
 FURNISHED = ["ground/office1", "ground/office2", "first/meeting"]
 
@@ -103,16 +103,17 @@ def garden():
         """a strip beside the line a-b, from d0 to d1 metres to its right hand"""
         u = (b - a) / np.linalg.norm(b - a); n = np.array([u[1], -u[0]]); return Polygon([a - u * ends + n * d0, b + u * ends + n * d0, b + u * ends + n * d1, a - u * ends + n * d1])
     sides = ((sw, se, 10.0), (ne, nw, 14.5)); clay = G.LIMIT.buffer(-.01); own = seen("beds"); street = unary_union([along(a, b, 0, w) for a, b, w in sides]); road = unary_union([along(a, b, 3, w - 1.6) for a, b, w in sides]); far = unary_union([along(a, b, w - 1.6, w) for a, b, w in sides]); near = unary_union([along(a, b, 0, 3) for a, b, w in sides])
-    stone = dict(kind="tiles", size=[.4, .4], stone="concrete_floor_01", to="#a8a297", much=.45, gloss=.12, joint=.006, grout="#6f6a60", differ=.16, tilt=.006); grass = dict(kind="photo", tex="leafy_grass", dye="#7d8a4c", depth=.7)
-    carpet((road & NEAR) - clay, 0, dict(kind="photo", tex="asphalt_04", val=.75), "streets", 1.6); carpet((near & NEAR) - clay, 0, stone, "pavement", 1.6); carpet(far & NEAR, .10, stone, "pavement", 1.6); land = NEAR - street - plot; over = land - clay; carpet(over, 0, grass, "land beside", 1.6)
-    behind = unary_union([along(a, b, w, w + 60) for a, b, w in sides]) & clay; carpet(behind, .04, grass, "land behind the roads", 1.6)
+    stone = K.SLABS; grass = dict(kind="photo", tex="leafy_grass", dye="#7d8a4c", depth=.7)
+    carpet((road & NEAR) - clay, 0, dict(kind="photo", tex="asphalt_04", val=.75), "streets", 1.6); carpet((near & NEAR) - clay, 0, stone, "pavement", 1.6); carpet(far & NEAR, .007, stone, "pavement", .8); land = NEAR - street - plot; over = land - clay; carpet(over, 0, grass, "land beside", 1.6)
+    behind = unary_union([along(a, b, w, w + 60) for a, b, w in sides]) & clay; carpet(behind, .006, grass, "land behind the roads", .8)
+    K.public("site/land/pavements", "site/land/pavement where cars cross")
     line = unary_union([LineString([p + d * k * 6, p + d * (k * 6 + 3)]).buffer(.06, cap_style=2) for a, b, w in sides for d in [(b - a) / np.linalg.norm(b - a)] for p in [a + np.array([d[1], -d[0]]) * (w + 1.4) / 2] for k in range(-13, 22)]); carpet(line & NEAR, .008, dict(kind="lacquer", colour="#d5d3ca", gloss=.2), "lines on the road", .8)
     def axis(a, b, d, k): u = (b - a) / np.linalg.norm(b - a); n = np.array([u[1], -u[0]]); return LineString([a - u * k + n * d, b + u * k + n * d])
-    for k, (a, b, w) in enumerate(sides): GROUND.kerb(axis(a, b, w - 1.6, 30), .115, within=NEAR); GROUND.kerb(axis(a, b, w, 30), .115, .08, within=NEAR); GROUND.wear(axis(a, b, (w + 1.4) / 2, 22), (-1.5, 1.5) if w < 12 else (-2.6, 2.6), road & NEAR, seed=k + 2)
-    soil = unary_union([along(b, a, .35, 2.5, -.6) for a, b, w in sides] + [q for q in polys(own) if q.area < 40]) & own.buffer(-.05); carpet(soil, .02, dict(kind="photo", tex="wood_chips", val=.8), "soil", .8)
+    for k, (a, b, w) in enumerate(sides): GROUND.kerb(axis(a, b, w - 1.6, 30), .009, within=NEAR, spec=K.KERBS); GROUND.kerb(axis(a, b, w, 30), wide=.08, within=NEAR); GROUND.wear(axis(a, b, (w + 1.4) / 2, 22), (-1.5, 1.5) if w < 12 else (-2.6, 2.6), road & NEAR, seed=k + 2)
+    soil = unary_union([along(b, a, .35, 2.5, -.6) for a, b, w in sides] + [q for q in polys(own) if q.area < 40]) & own.buffer(-.05); carpet(soil, .01, dict(kind="photo", tex="wood_chips", val=.8), "soil", .8)
     trees = {}
     for e in s.ents(layer="agac.*"): trees.setdefault(e.handle, []).append(s.pts(e))
-    inner = plot.buffer(-1.5, join_style=2); trees = [(*nearest_points(inner, Point((q.min(0) + q.max(0)) / 2))[0].coords[0], 1.4) for q in (np.vstack(v) for v in trees.values())]          # the rows along the garden walls half a metre further in than drawn: no branch grows through a wall
+    inner = unary_union([q for q in polys((own & plot.buffer(-1.5, join_style=2)).buffer(-.65)) if q.area > .3]); trees = [(*nearest_points(inner, Point((q.min(0) + q.max(0)) / 2))[0].coords[0], 1.4) for q in (np.vstack(v) for v in trees.values())]          # the rows along the garden walls half a metre further in than drawn: no branch grows through a wall; every trunk stands with its whole foot in a bed, 60 cm from the kerbs
     r = np.random.default_rng(12); x0, y0, x1, y1 = soil.bounds; bed = soil.buffer(-.24); trunk = unary_union([Point(q[:2]).buffer(.3) for q in trees]); P = [[], [], []]          # groups of 1.8 m: lavender, grasses, box
     for x in np.arange(x0, x1, .44):
         for y in (*np.arange(y0, 3.8, .44), *np.arange(58, y1, .44)):
@@ -121,4 +122,4 @@ def garden():
     K.lavender(P[0], "street lavender"); K.tall_grass(P[1], "street grasses"); K.bushes(P[2], "street balls", seed=6, loose=.12)
     drape(K.lawn((own - soil).buffer(-.05), 0, eyes=eyes, near=60, step=.13, high=.05)); drape(K.lawn(land.buffer(-.1), 0, eyes=eyes, near=36, step=.20, seed=2, high=.07))
     view = unary_union([unary_union([box(8, 17, 42, 54), Point(e[:2])]).convex_hull for e in eyes]).buffer(4)          # nothing high grows between a camera and the building
-    return dict(plot=plot, road=street | view, pavement=False, z=FAR, hole=NEAR.buffer(-.05), levels=level, first=30, trees=trees, floors=(3, 4, 4, 5), ways=[(axis(a, b, (w + 1.4) / 2, 400), w - 4.6) for a, b, w in sides], streets=street)
+    return dict(plot=plot, road=street | view, pavement=False, gates=seen("pavement where cars cross").buffer(.8), z=FAR, hole=NEAR.buffer(-.05), levels=level, first=30, trees=trees, floors=(3, 4, 4, 5), ways=[(axis(a, b, (w + 1.4) / 2, 400), w - 4.6) for a, b, w in sides], streets=street)

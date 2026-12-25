@@ -388,13 +388,13 @@ def louvre(n, k):
 def pantiles(E, wall=1.0, wide=.23, long=.36):
     """clay tiles on one side of a roof, each a real piece: E: its corners, the eaves first (left, right), then the ridge -> triangles, for each one the two numbers of its tile"""
     E = np.asarray(E, float); u = E[1] - E[0]; L = np.linalg.norm(u); u /= L; n = np.cross(u, E[-1] - E[0]); n /= np.linalg.norm(n); s = np.cross(n, u); P = np.c_[(E - E[0]) @ u, (E - E[0]) @ s]; top = P[:, 1].max(); a, b = P[-1], P[2]; rng = np.random.default_rng(int(L * 100)); X, Y = [], []
-    for y in np.arange(-.05, top, long):
+    for y in np.arange(-.05, top - .10, long):
         f = np.clip((y + long * .5) / top, 0, 1); x0, x1 = P[0, 0] + (a[0] - P[0, 0]) * f, P[1, 0] + (b[0] - P[1, 0]) * f; x = np.arange(P[0, 0] + wide / 2, P[1, 0], wide); x = x[(x > x0 + .02) & (x < x1 - .02)]; X.append(x); Y.append(np.full(len(x), y))
     X, Y = np.concatenate(X), np.concatenate(Y); m = len(X)
     if not m: return np.zeros((0, 3, 3)), np.zeros((0, 2))
-    t = np.linspace(-.5, .5, 6); arch = .062 * np.sqrt(np.clip(1 - (t / .40) ** 2, 0, 1)); g = rng.random((m, 2)); slip = rng.normal(0, .006, m); at = lambda k, y, z: E[0] + (X + t[k] * wide)[:, None] * u + (Y + y + slip)[:, None] * s + z * n; T = []
+    t = np.linspace(-.5, .5, 6); arch = .062 * np.sqrt(np.clip(1 - (t / .40) ** 2, 0, 1)); g = rng.random((m, 2)); slip = rng.normal(0, .006, m); end = np.minimum(long + .04, top - Y); at = lambda k, y, z: E[0] + (X + t[k] * wide)[:, None] * u + (Y + y + slip)[:, None] * s + z * n; T = []
     for k in range(5):
-        z0, z1 = arch[k], arch[k + 1]; a, b, c, d, e, f = at(k, 0, z0 + .040), at(k + 1, 0, z1 + .040), at(k + 1, long + .04, z1 + .008), at(k, long + .04, z0 + .008), at(k, .004, .0), at(k + 1, .004, .0); T += [np.stack(q, 1) for q in ((a, b, c), (a, c, d), (e, f, b), (e, b, a))]
+        z0, z1 = arch[k], arch[k + 1]; a, b, c, d, e, f = at(k, 0, z0 + .040), at(k + 1, 0, z1 + .040), at(k + 1, end, z1 + .008), at(k, end, z0 + .008), at(k, .004, .0), at(k + 1, .004, .0); T += [np.stack(q, 1) for q in ((a, b, c), (a, c, d), (e, f, b), (e, b, a))]
     return np.concatenate(T), np.tile(g, (len(T), 1))
 
 
@@ -777,21 +777,21 @@ def life(axes, eyes, at, plot, keep=None, seed=11, every=27.0, parked=()):
     """the same in every style: street lamps along the kerbs, 27 m apart, none before a building of the picture and none close before a camera; and two cars farther off on the streets. axes: [(axis, width)]; keep: ground that stays free (gates, drives, crossings); parked: the cars that stand there already"""
     g = np.random.default_rng(seed); col = collection("land"); B = mass() or plot; c = np.asarray(plot.centroid.coords[0]); roads = unary_union([a.buffer(w / 2 + .15, cap_style=2, join_style=2) for a, w in axes]); P, C = [], []
     def before(v, p):
-        """does it stand between the camera and the building?"""
-        e = np.asarray(v["eye"][:2], float); m = np.asarray(B.centroid.coords[0]) - e; w = [(math.atan2(*(np.asarray(q[:2]) - e)[::-1]) - math.atan2(m[1], m[0]) + math.pi) % (2 * math.pi) - math.pi for q in B.exterior.coords]; d = np.asarray(p, float)[:2] - e; a = (math.atan2(d[1], d[0]) - math.atan2(m[1], m[0]) + math.pi) % (2 * math.pi) - math.pi; return min(w) - .035 < a < max(w) + .035 and np.hypot(*d) < np.hypot(*m) + 4
+        """where a place lies across the buildings, seen from a camera: 0 and 1 are their two ends, .5 the middle; and is it in front of them?"""
+        e = np.asarray(v["eye"][:2], float); m = np.asarray(B.centroid.coords[0]) - e; w = [(math.atan2(*(np.asarray(q[:2]) - e)[::-1]) - math.atan2(m[1], m[0]) + math.pi) % (2 * math.pi) - math.pi for q in B.exterior.coords]; d = np.asarray(p, float)[:2] - e; a = (math.atan2(d[1], d[0]) - math.atan2(m[1], m[0]) + math.pi) % (2 * math.pi) - math.pi; return (a - min(w)) / (max(w) - min(w)), np.hypot(*d) < np.hypot(*m) + 4
     for a, w in axes:
         s0 = a.project(Point(c)); n = lambda s: (lambda p, q: (p, (q - p) / np.hypot(*(q - p))))(*(np.asarray(a.interpolate(v).coords[0][:2]) for v in ((s, s + .5) if s < a.length - .5 else (s - .5, s)))); p, d = n(s0); left = 1 if (c - p) @ (-d[1], d[0]) > 0 else -1
         for side in (left, -left) if w > 11 else (left,):
             for s in np.arange(s0 + every * (.5 if side == left else 0) - 6 * every, s0 + 6.4 * every, every):
                 if not 0 < s < a.length: continue
                 p, d = n(s); q = p + side * np.array([-d[1], d[0]]) * (w / 2 + .50); f = [seen_from(v, q) for v in eyes]
-                if roads.contains(Point(q)) or (keep is not None and keep.distance(Point(q)) < .6) or any(e < 9 or e < 13 and o < .05 for e, o in f) or any(before(v, q) for v in eyes) or any(np.hypot(*(q - k[:2])) < 9 for k in P): continue
+                if roads.contains(Point(q)) or (keep is not None and keep.distance(Point(q)) < .6) or any(e < 9 or e < 13 and o < .05 for e, o in f) or any((lambda t, f: f and -.04 < t < 1.04 and not (e > 25 and not .09 < t < .91))(*before(v, q)) for v, (e, _) in zip(eyes, f)) or any(np.hypot(*(q - k[:2])) < 9 for k in P): continue
                 i = -side * np.array([-d[1], d[0]]); P.append((*q, at(*q), math.atan2(i[1], i[0]), 1.0))
-        if w < 6: continue
+        if w < 5: continue
         for s in np.arange(max(6, s0 - 120), min(a.length - 6, s0 + 120), 6.5):
             for way in (1, -1):
                 p, d = n(s); d = d * way; q = p + np.array([d[1], -d[0]]) * min(w / 4, 3.4 if w < 14 else w * .33); f = [seen_from(v, q) for v in eyes]
-                if any(e < 26 or o < .06 and e < 34 for e, o in f) or not any(o < -.05 and 36 < e < 95 and not before(v, q) for v, (e, o) in zip(eyes, f)) or roads.distance(Point(q)) > .1: continue
+                if any(e < 24 for e, o in f) or not any(o < -.04 and 27 < e < 95 and (t < -.02 or t > 1.02 or h and not .28 < t < .72) for v, (e, o) in zip(eyes, f) for t, h in [before(v, q)]) or any(h and .28 <= t <= .72 and e < 60 for v, (e, _) in zip(eyes, f) for t, h in [before(v, q)]) or roads.distance(Point(q)) > .1: continue
                 C.append((*q, at(*q), facing(d)))
     copies(lamp_post(), P, col, "far lamp"); out = []; C = [C[i] for i in g.permutation(len(C))]
     for q in C:

@@ -1,5 +1,5 @@
 """real08 for the renders: rooms and layout from the plans, garden, trees and cars from the site plan. The west flat on the third floor of tower A is furnished: its living room looks over the 24 m road to the evening sun"""
-import copy, ctypes, gc, re
+import copy, ctypes, gc, math, re
 import numpy as np
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import nearest_points, unary_union
@@ -116,18 +116,25 @@ def shops(F):
 
 def repeat(F):
     """curtains and lamps of the sample floor on the other floors"""
-    z0 = W.FLOORS[int(SAMPLE[-1]) - 1]; K.bpy.context.view_layer.update(); obs = [o for g in F.made if hasattr(g, "root") and z0 - .1 < g.root.matrix_world.translation.z < z0 + 2.9 for o in g.obs]
-    if obs: shops(F); again(obs, [M_ for _, _, M_ in others()])          # not for a picture of a room
+    z0 = W.FLOORS[int(SAMPLE[-1]) - 1]; K.bpy.context.view_layer.update(); obs = [o for g in F.made if hasattr(g, "root") and g.name != "blind" and z0 - .1 < g.root.matrix_world.translation.z < z0 + 2.9 for o in g.obs if not o.get("sheer")]
+    if obs: shops(F); again(obs, [M_ for _, _, M_ in others()]); comfort.life(F, [k for k in F.rooms if k.startswith(SAMPLE + "/")], [M_ for _, _, M_ in others()], seed=8)          # not for a picture of a room; the cloth behind the windows is another one in every flat
 
 
 def outside(F):
     """on the balconies of the towers a pot here and there, on every second one of tower A chairs that look out; mat and lamps at the house door"""
     repeat(F)
-    for k, z in enumerate(W.FLOORS):
-        F.pot_out(-1.38, .95, z, k, 1.4, size=.75); F.pot_out(11.55, -1.10, z, k + 2, 1.35, size=.75)
-        if k % 2 == 0: F.seat_out(-.62, .30, z, 285, w=.7); F.seat_out(8.95, -.62, z, 8, w=.7); F.seat_out(10.15, -.62, z, 352, w=.7); F.table_out(9.55, -.70, z, .20, .44, ("book",))
-    for k, (x, y, z, n) in enumerate((*(M_ @ K.mathutils.Vector((*p, 0)))[:2], z, n) for g, z, M_ in others() for n, p in enumerate(((-1.38, .95), (11.55, -1.10), (-1.38, W.MID - .95))) if g != MAIN):
-        if k * 5 % 7 < 4: F.pot_out(x, y, z, k, 1.3 + .1 * (k % 3), size=.75, grass=k % 5 == 0)
+    g_ = np.random.default_rng(21); same = K.mathutils.Matrix.Identity(4)
+    for g, z, M_ in [(MAIN, z, same) for z in W.FLOORS] + [q for q in others() if q[0] != MAIN]:
+        put = lambda x, y: (M_ @ K.mathutils.Vector((x, y, 0)))[:2]; face = lambda a: K.facing(M_.to_3x3() @ K.mathutils.Vector((math.sin(math.radians(a)), -math.cos(math.radians(a)), 0)))          # a direction in tower A -> the same one in this tower
+        for n, (x, y) in enumerate(((-1.38, .95), (11.55, -1.10), (-1.38, W.MID - .95))):          # every flat has its own idea of a balcony: an olive, a low one, grasses, chairs, nothing
+            if n == 2 and g == MAIN: continue
+            what = str(g_.choice(["olive", "small", "grass", "two", "chairs", "none"], p=(.23, .16, .21, .14, .16, .10))); k = int(g_.integers(12)); dx, dy = g_.uniform(-.25, .25, 2)
+            if what == "chairs" and n == 2: what = "grass"
+            if what == "chairs":
+                if n == 0: F.seat_out(*put(-.62, .30), z, face(285 + 8 * dx), w=.7); k % 2 and F.table_out(*put(-.95, .95), z, .20, .44, ("glass",))
+                else: F.seat_out(*put(8.95, -.62), z, face(8 + 30 * dx), w=.7); k % 3 and F.seat_out(*put(10.15, -.62), z, face(352 + 30 * dy), w=.7); F.table_out(*put(9.55, -.70), z, .20, .44, ("book",) if k % 2 else ("glass",))
+            elif what in ("olive", "small", "two"): F.pot_out(*put(x + dx * (n > 0), y + dy * (n != 1)), z, k, float(g_.uniform(1.25, 1.55)) if what != "small" else float(g_.uniform(.85, 1.05)), size=.75 if what != "small" else .58)
+            if what in ("grass", "two"): F.pot_out(*put(x + (dx if what == "grass" else -1.3) * (n == 1), y + (dy if what == "grass" else -.8 if n == 0 else .8) * (n != 1)), z, k + 3, size=float(g_.uniform(.55, .85)), grass=True)
     F.doormat(-.55, 10.65, 0, 270); F.lamp_wall(-.10, 9.72, 2.35, 270); F.lamp_wall(-.10, 11.70, 2.35, 270)
 
 
@@ -150,10 +157,10 @@ def garden():
         g = T.cut_at([w[part]], -.2); x0, y0, x1, y1 = G.LIMIT.bounds; q = [b.bounds for b in polys(g & G.LIMIT.exterior.buffer(.05)) if b.area > .02]
         return unary_union([g] + [box(b[0] - 40 * (b[0] < x0 + .01), b[1], b[2] + 40 * (b[2] > x1 - .01), b[3]) for b in q if b[2] - b[0] < .2] + [box(b[0], b[1] - 40 * (b[1] < y0 + .01), b[2], b[3] + 40 * (b[3] > y1 - .01)) for b in q if b[3] - b[1] < .2]) & NEAR
     ways, walks = on_from("roads"), on_from("pavements"); street = ways | walks; land = NEAR - G.LIMIT - street
-    carpet(ways - limit, 0, dict(kind="photo", tex="asphalt_04", val=.75), "streets", 2.0); carpet(walks - limit - ways, 0, dict(kind="tiles", size=[.3, .3], stone="concrete_floor_01", to="#a8a297", much=.45, gloss=.12, joint=.006, grout="#6f6a60", differ=.16, tilt=.006), "pavement", 2.0); carpet(land, 0, dict(kind="photo", tex="leafy_grass", dye="#7d8a4c", depth=.7), "land beside", 2.0)
+    carpet(ways - limit, 0, dict(kind="photo", tex="asphalt_04", val=.75), "streets", 2.0); carpet(walks - limit - ways, 0, K.SLABS, "pavement", 2.0); carpet(land, 0, dict(kind="photo", tex="leafy_grass", dye="#7d8a4c", depth=.7), "land beside", 2.0)
     wide = LineString([(30, -40), (30, 0)]) & ways; m, w4 = wide.centroid.y, wide.length / 4; (a, a_), (b, b_) = ((q.centroid.x, q.length) for q in (LineString([(-30, y), (0, y)]) & ways for y in (0, 50))); north = lambda y: (a + (b - a) * y / 50, y)          # middle of the 24 m road, width of its four lanes; middle line of the 10 m road
     x0, _, x1, _ = NEAR.bounds; line = lambda x, y, l: box(x, y - .06, x + l, y + .06); carpet(unary_union([line(x0, m + e, x1 - x0) for e in (-.18, .18)] + [line(k, m + e * w4, 3) for k in np.arange(x0, x1 - 3, 6) for e in (-1, 1)]) & ways, .008, dict(kind="lacquer", colour="#d5d3ca", gloss=.2), "lines on the road", 2.0)
-    GROUND.wear(LineString([(x0, m), (x1, m)]), [w4 * q for q in (-1.5, -.5, .5, 1.5)], ways); GROUND.wear(LineString([north(-5), north(95)]), (-2.3, 2.3), ways, seed=3); GROUND.kerb((walks - limit).boundary & ways.buffer(.05) & NEAR.buffer(-.1), .05)
+    GROUND.wear(LineString([(x0, m), (x1, m)]), [w4 * q for q in (-1.5, -.5, .5, 1.5)], ways); GROUND.wear(LineString([north(-5), north(95)]), (-2.3, 2.3), ways, seed=3); GROUND.kerb((walks - limit).boundary & ways.buffer(.05) & NEAR.buffer(-.1), spec=K.KERBS); K.public("site/land/pavements", "site/land/lowered pavement*")
     trees, three, dark, green, dots, cars = drawn(); bed = lambda *names: [(T.cut_at([w["soil " + k]], z - .02), z) for k in names for z in (-.20 if k in ("pool garden", "bed east of C") else .05,)]          # levels of ground.py
     lawn = bed("beds of A and B", "pool garden") + [(T.cut_at([w["neighbour plots"]], -.05) | land, 0.0)]; soil = bed("bed on the basement", "south bed", "bed west of C", "bed east of C")
     view = unary_union([unary_union([box(-2, -2, 41, 20), box(38.6, 35.2, 59.6, 49.3), Point(e[:2])]).convex_hull for e in eyes]).buffer(4) - plot          # nothing high grows between a camera and the houses
@@ -161,5 +168,6 @@ def garden():
     ground = unary_union(beds).buffer(-.2); low = []; [low.append(q) for q in dots if ground.contains(Point(q)) and all(np.hypot(q[0] - k[0], q[1] - k[1]) > .42 for k in low)]; g = np.random.default_rng(3); low = [(*q, .24, float(g.uniform(.35, .6)), level(*q)) for q in low]
     patch = unary_union([Point(q[:2]).buffer(.5) for q in low]).buffer(.3).buffer(-.3); soil = [(b, z) for a, z in soil + [(a & patch, z) for a, z in lawn[:2]] for b in polys(a) if b.area > .05]; lawn = [(a - patch, z) for a, z in lawn]          # flowers stand in earth
     K.lavender(low[::2]); K.tall_grass(low[1::4]); K.bushes([(*q[:3], q[2] * 1.4, q[4]) for q in low[3::4]], "low balls", seed=8, leaf_size=.55, dense=1.1, loose=.15); K.bushes([(*q, .50, .85, level(*q)) for q in green], "green bushes", seed=6, leaf_size=.8, dense=1.4, loose=.35)
-    paint = ("white", "graphite", "silver", "sand", "navy", "white", "silver", "graphite")
-    return dict(plot=plot, road=street | view, pavement=False, z=0.0, hole=NEAR.buffer(-.05), levels=level, first=17, floors=(3, 4, 4, 5), ways=[(K.onward(LineString([(0, m), (50, m)])), 4 * w4), (LineString([north(20), north(400)]), a_)], streets=street, lawn=lawn, beds=soil, trees=[(*q, 1.14 if k < len(trees) else .95) for k, q in enumerate(trees + three)], shrubs=[(*q, .42) for q in dark], cars=[(x, y, a, paint[k * 3 % 8]) for k, (x, y, a) in enumerate(cars) if g.random() < .5 and min(np.hypot(x - e[0], y - e[1]) for e in eyes) > 11])
+    bars = w["gate to the 24 m road"].solid.bounding_box(); post = [np.array(q) for q in ((bars[0], bars[1]), (bars[3], bars[4]))]; seer = np.array(VIEWS["street"]["eye"][:2]); gate = Polygon([*post, *(q + (q - seer) / np.linalg.norm(q - seer) * 17 for q in post[::-1])]).buffer(2.4)          # no car right behind the gate: through its bars one sees a wheel that seems to hang on it
+    paint = ("white", "compact graphite", "silver", "compact sand", "navy", "compact white", "compact silver", "graphite")
+    return dict(plot=plot, road=street | view, pavement=False, gates=T.cut_at([w["lowered pavement at the gates"]], -.2).buffer(1.0), z=0.0, hole=NEAR.buffer(-.05), levels=level, first=17, floors=(3, 4, 4, 5), ways=[(K.onward(LineString([(0, m), (50, m)])), 4 * w4), (LineString([north(20), north(400)]), a_)], streets=street, lawn=lawn, beds=soil, trees=[(*q, 1.14 if k < len(trees) else .95) for k, q in enumerate(trees + three)], shrubs=[(*q, .42) for q in dark], cars=[(x, y, a, paint[k * 3 % 8]) for k, (x, y, a) in enumerate(cars) if g.random() < .5 and min(np.hypot(x - e[0], y - e[1]) for e in eyes) > 11 and not gate.contains(Point(x, y))])

@@ -56,7 +56,7 @@ def meter(sc, q, out):
     if inside:                                                 # the colour of the light comes from everything in the picture that is not too coloured itself: a brick wall beside a lamp says nothing about the daylight on the bed
         g = free & (np.round(idx) > 0) & ~np.isin(np.round(idx), list(none)) & (alb.min(-1) > .05) & (alb.mean(-1) < .92) & (alb.max(-1) - alb.min(-1) < .5 * alb.max(-1)); e = px[g] / alb[g]; k = e @ [.2126, .7152, .0722]; a_, b_ = np.percentile(k, (15, 85)); g = (k > a_) & (k < b_) & (k > 0); c = np.median(e[g] / k[g][:, None], 0)
     # a little of a warm light stays, a blue one goes completely
-    k = .45 if not inside else .97 if c[0] < c[2] else .70 if n_ > 1500 else .86          # a little of a warm light stays; beside no window, where only lamps shine, less of it, or white tiles look yellow
+    k = .45 if not inside else .97 if c[0] < c[2] else .70 if n_ > 1500 else .94          # a little of a warm light stays; beside no window, where only lamps shine, less of it, or white tiles look yellow
     white = (c / c.max()) ** k
     if inside: white[1] *= (c[1] / math.sqrt(c[0] * c[2])) ** (1 - k); white = white * np.array([.975, 1, 1.045])          # the green of the lawn that shines in goes completely too
     print(f"@ meter {q['world']}: light {lum:.3f}, colour {np.round(c / c.max(), 2).tolist()}, exposure {ev:.2f} (written {q['ev']}), window {nd:.2f}, {len(E)} wall pixels, {n_} through glass", flush=True); return ev, white.tolist(), nd, n_

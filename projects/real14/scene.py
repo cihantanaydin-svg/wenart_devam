@@ -6,7 +6,7 @@ from shapely.ops import unary_union
 from clay.solid import polys
 from clay.world import mesh
 from projects.real14 import block as B, ground as G, model as M
-from dress import build, garden as K, site as D, tags as T
+from dress import build, comfort, furnish, garden as K, site as D, tags as T
 from dress.slope import Slope
 
 _, SH = M.load(); FR = {f"block {b}": M.PLACE[b] for b in "AB"}; MAIN = "block A"; BACK = "kloofendal_48d_partly_cloudy_puresky"                 # the photographed clouds; the land to the horizon is ours
@@ -52,7 +52,7 @@ def at(x, y, z, g=MAIN): return (*map(float, FR[g].out([(x, y)])[0]), z + FR[g].
 
 PLANS = {}
 FURNISHED = [FLAT + k for k in ("salon", "sitting", "kitchen", "bed", "child", "hall", "bath", "shower", "wc")]
-GROUND = Slope(M.OUT, G.LIMIT, FAR, carry=6); level, on, carpet, drape = GROUND.level, GROUND.on, GROUND.carpet, GROUND.drape          # height of the ground; a place on it by eye height; surfaces and plants that follow it
+GROUND = Slope(M.OUT, G.LIMIT, FAR, carry=6, even=True); level, on, carpet, drape = GROUND.level, GROUND.on, GROUND.carpet, GROUND.drape          # height of the ground; a place on it by eye height; surfaces and plants that follow it
 
 
 def layout(site):
@@ -80,8 +80,10 @@ def outside(F):
     chairs(F)
     drapes = [g for g in F.made if g.name in ("curtains", "blind") or g.name.startswith("pendant")]
     if len(drapes) > 20:                                     # seen from outside: the windows of floor 4 stand for the same windows of the other floors
-        build.bpy.context.view_layer.update(); c = build.bpy.data.collections.new("windows of a typical floor"); [c.objects.link(o) for g in drapes for o in g.obs if o.type == "MESH" and FLOOR - .1 < o.matrix_world.translation.z - F.f.dz < FLOOR + 3]
-        K.copies(c, [(*(FR[g].o - F.f.o), FR[g].dz - F.f.dz + 3 * (k - 4), 0, 1.0) for g in FR for k in range(1, 7) if (g, k) != (MAIN, 4)], build.collection("furniture"), "typical floor")
+        build.bpy.context.view_layer.update(); c = build.bpy.data.collections.new("windows of a typical floor"); [c.objects.link(o) for g in drapes if g.name != "blind" for o in g.obs if o.type == "MESH" and not o.get("sheer") and FLOOR - .1 < o.matrix_world.translation.z - F.f.dz < FLOOR + 3]
+        K.copies(c, [(*(FR[g].o - F.f.o), FR[g].dz - F.f.dz + 3 * (k - 4), 0, 1.0) for g in FR for k in range(1, 7) if k != 4], build.collection("furniture"), "typical floor")          # floor 4 of block B has its own
+        kind = lambda k: F.s["kinds"].get("floor4/" + k.split("/")[1])
+        for g in FR: Q = F if g == MAIN else furnish.Furnish(F.s, g, [], F.st, seed=2); comfort.life(Q, [k for k in Q.rooms if re.match(r"floor[1-6]/", k) and not k.startswith("floor4/")], seed=len(g) + ord(g[-1]), kind=kind)          # and the cloth behind each window is another one
     home = F.f
     F.seat_out(21.45, 12.45, FLOOR, 8); F.seat_out(21.45, 10.75, FLOOR, 172); F.table_out(21.62, 11.60, FLOOR, .20, .44, ("glass",))
     for n, g in enumerate(FR):
@@ -109,7 +111,7 @@ def cars():
     """on five of the 14 drawn cars a real one (they are drawn 3.5 m long, 1.7 m apart): the rows stand square to the slanted car park; the row at the drive stays free, it would stand before the house. One more at the kerb of the west road, along the garden wall"""
     from dress.layout import pieces
     s = SH["site"]; P = [b for b, _ in pieces(s.ents(layer="araba"), s.pts, .05) if max(b[2] - b[0], b[3] - b[1]) > 3]; mid = lambda b: ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2); row = sorted([mid(b) for b in P if b[3] - b[1] > b[2] - b[0]]); side = sorted([mid(b) for b in P if b[2] - b[0] > b[3] - b[1]], key=lambda q: q[1]); a = 5.1
-    C = np.array(G.OUTER.exterior.coords); p, q = C[0], C[6]; u = (q - p) / np.linalg.norm(q - p); w = p + u * 61.0 + np.array([-u[1], u[0]]) * 3.15
+    C = np.array(G.OUTER.exterior.coords); p, q = C[0], C[6]; u = (q - p) / np.linalg.norm(q - p); w = p + u * 82.0 + np.array([-u[1], u[0]]) * 3.15
     return [(float(x), float(y), d + a, c) for (x, y, d), c in zip([(*q, 180) for q in row[::2]] + [(*q, 270) for q in side if q[0] > 10][::2], ("compact white", "graphite", "compact silver", "sand", "compact navy"))] + [(float(w[0]), float(w[1]), 180 + a, "silver")]
 
 
@@ -122,16 +124,18 @@ def garden():
     for side, v in ((((-24, -21), (-24, 98)), C[0] - C[1]), (((47, -21), (47, 98)), C[1] - C[0]), (((-24, 98), (47, 98)), C[6] - C[0]), (((-24, -21), (47, -21)), C[0] - C[6])):
         v = v / np.linalg.norm(v) * 40; Q = polys((rest | south) & LineString(side).buffer(.03, cap_style=2)); far += [MultiPoint([*q.exterior.coords, *(np.array(q.exterior.coords) + v)]).convex_hull for q in Q]
         for q in Q: c = np.asarray(q.centroid.coords[0]); W.append((LineString([c, c + v * 10]), float(np.ptp(np.asarray(q.exterior.coords) @ np.array([-v[1], v[0]]) / 40))))
-    far = unary_union(far) & NEAR; street = unary_union([rest, south, far]); land = NEAR - G.LIMIT - street; carpet(far - G.LIMIT.buffer(-.01), .002, dict(kind="photo", tex="asphalt_04", val=.75), "streets", 1.6); carpet(land, 0, dict(kind="photo", tex="leafy_grass", dye="#7d8a4c", depth=.7), "land beside", 1.6)
-    stone = dict(kind="tiles", size=[.3, .3], stone="concrete_floor_01", to="#a8a297", much=.45, gloss=.12, joint=.006, grout="#6f6a60", differ=.16, tilt=.006); kerb = dict(kind="tiles", size=[1.0, .5], stone="concrete_floor_01", to="#b9b5ac", much=.4, gloss=.15, joint=.008, grout="#7d786f", differ=.1)
-    a, b = long(C[0], C[1]); below = Polygon([a, b, b - (0, 80), a - (0, 80)]); walk = (rest & below) - west; ring = (G.OUTER.buffer(1.7, join_style=2, mitre_limit=2) - G.OUTER.buffer(.003)) & rest - below; edge = ring - G.OUTER.buffer(1.56, join_style=2, mitre_limit=2); low = unary_union([LineString(q).buffer(1.9) for q in G.GATES.values()] + [Point(C[0]).buffer(2.4)]);
-    for q, up, spec in ((walk - south.buffer(.14), .010, stone), (walk & south.buffer(.14), .014, kerb), ): carpet(q, up, spec, "pavement", .8)
-    carpet(ring - edge, 0, stone, "pavement", .45, GROUND.lift(low, .02, .11)); carpet(edge, .01, kerb, "pavement", .45, GROUND.lift(low, .02, .11))
-    green_ = unary_union([park, blocks, neigh, land]).buffer(.02).buffer(-.02); asphalt = unary_union([rest, south, far]) - walk; rim = green_.boundary & asphalt.buffer(.06); GROUND.kerb(rim, .03)          # one row of kerb stones where lawn and street meet
-    back = green_.boundary & walk.buffer(.06); GROUND.kerb(back, .03, .08)
+    far = unary_union(far) & NEAR; street = unary_union([rest, south, far]); land = NEAR - G.LIMIT - street
+    a, b = long(C[0], C[1]); walk = (rest & Polygon([a, b, b - (0, 80), a - (0, 80)])) - west; on_ = unary_union([MultiPoint([*q.exterior.coords, *(np.array(q.exterior.coords) + v)]).convex_hull for x, v in ((-24, C[0] - C[1]), (47, C[1] - C[0])) for v in [v / np.linalg.norm(v) * 40] for q in polys(walk & LineString([(x, -21), (x, 98)]).buffer(.03, cap_style=2))]) & far; carpet(on_ - G.LIMIT.buffer(-.01), .008, K.SLABS, "pavement", 1.6)          # the footpaths of the south road go on too
+    carpet(far - G.LIMIT.buffer(-.01), .002, dict(kind="photo", tex="asphalt_04", val=.75), "streets", 1.6); carpet(land, 0, dict(kind="photo", tex="leafy_grass", dye="#7d8a4c", depth=.7), "land beside", 1.6)
+    stone, kerb = K.SLABS, K.KERBS
+    a, b = long(C[0], C[1]); below = Polygon([a, b, b - (0, 80), a - (0, 80)]); ring = (G.OUTER.buffer(1.7, join_style=2, mitre_limit=2) - G.OUTER.buffer(.003)) & rest - below; edge = ring - G.OUTER.buffer(1.56, join_style=2, mitre_limit=2); low = unary_union([LineString(q).buffer(1.9) for q in G.GATES.values()] + [Point(C[0]).buffer(2.4)]);
+    for q, up, spec in ((walk - south.buffer(.14), .007, stone), (walk.buffer(.005) & south.buffer(.14), .009, kerb)): carpet(q, up, spec, "pavement", .8)
+    carpet(ring - edge, .007, stone, "pavement", .45); carpet(edge, .009, kerb, "pavement", .45)
+    green_ = unary_union([park, blocks, neigh, land]).buffer(.02).buffer(-.02); asphalt = unary_union([rest, south, far]) - walk - on_; rim = green_.boundary & asphalt.buffer(.06); GROUND.kerb(rim)          # one row of kerb stones where lawn and street meet
+    back = green_.boundary & walk.buffer(.06); GROUND.kerb(back, wide=.08)
     d_ = (C[6] - C[0]) / np.linalg.norm(C[6] - C[0]); w_ = C[0] + np.array([-d_[1], d_[0]]) * 5.6; GROUND.wear(LineString([w_ + d_ * 2, w_ + d_ * 86]), (-1.5, 1.5), rest)
     S_ = np.array(south.exterior.coords); mid = [(x, np.mean([p[1] for p in S_ if abs(p[0] - x) < .1])) for x in (-24, 47)]; axis = LineString(long(*map(np.array, mid), 30)); dash = unary_union([LineString([axis.interpolate(k), axis.interpolate(k + 3)]).buffer(.06, cap_style=2) for k in np.arange(0, axis.length - 3, 6)]); carpet(dash & NEAR, .008, dict(kind="lacquer", colour="#d5d3ca", gloss=.2), "lines on the road", .8); GROUND.wear(axis, (-2.4, 2.4), south, seed=3)
-    lawn = seen("garden").buffer(-.005); line = G.WALL_IN.buffer(-.50, join_style=2).exterior; strip = line.buffer(.42, cap_style=2, join_style=2) & lawn; strip = unary_union([q.buffer(-.1).buffer(.1) for q in polys(strip) if q.area > 2]); carpet(strip, .02, dict(kind="photo", tex="wood_chips", val=.8), "soil", .8)
+    lawn = seen("garden").buffer(-.005); line = G.WALL_IN.buffer(-.50, join_style=2).exterior; strip = line.buffer(.42, cap_style=2, join_style=2) & lawn; strip = unary_union([q.buffer(-.1).buffer(.1) for q in polys(strip) if q.area > 2]); carpet(strip, .01, dict(kind="photo", tex="wood_chips", val=.8), "soil", .8)
     r = np.random.default_rng(5); lav, grass, ball = [], [], []; t = 0.0
     while t < line.length:
         k = int(r.choice([0, 1, 2, 3], p=[.26, .30, .26, .18]))
@@ -148,4 +152,4 @@ def garden():
     for _ in range(400):
         p = Point(r.uniform(-48, -9), r.uniform(-1, 88))
         if green.buffer(-1.5).contains(p) and view.buffer(5).disjoint(p) and all(p.distance(Point(q[:2])) > 6.5 for q in trees) and all(p.distance(Point(e[:2])) > 7 for e in eyes): trees.append((p.x, p.y, r.uniform(1.6, 2.6), level(p.x, p.y)))
-    return dict(plot=G.OUTER, road=unary_union([street, view, green]), pavement=False, z=FAR, hole=NEAR.buffer(-.05), levels=level, first=17, trees=trees[:16], cars=cars(), ways=W, floors=(4, 5, 5, 6), streets=street)
+    return dict(plot=G.OUTER, road=unary_union([street, view, green]), pavement=False, z=FAR, hole=NEAR.buffer(-.05), levels=level, first=17, trees=trees[:16], cars=cars(), ways=W, floors=(4, 5, 5, 6), streets=street, gates=low, lamps=[(axis, float(np.ptp([p[1] for p in S_ if abs(p[0] + 24) < .1]))), (LineString([w_ + d_ * 1, w_ + d_ * 90]), 7.8)])

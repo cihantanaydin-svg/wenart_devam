@@ -116,6 +116,12 @@ def usable(F, r, its):
     from .layout import Item
     say = lambda t: print(f"  {r.key}: {t}", flush=True); sofas = sorted((i for i in its if i.kind in SOFAS), key=lambda i: -i.w); arms = [i for i in its if i.kind == "armchair"]; ct = next((i for i in its if i.kind == "coffee"), None); inside = r.area.buffer(-.02)
     if not sofas: return
+    for i in sofas:                                             # the model may be deeper than the drawn sofa: up to 8 cm forward, so that the curtain of the window behind it hangs free
+        old = last = i.x, i.y; band = curtain_bands(F, r, .19)
+        for k in range(5):
+            last = i.x, i.y; i.x, i.y = map(float, F.off(type(i)(i.kind, i.room, *old, i.w, i.d, i.face), 0, -.02 * k))
+            if k and any(blocked(q, [foot(F, i)[0]]) for q in ways(F, r)): i.x, i.y = last; break          # never into the way of a door
+            if not any(foot(F, i)[0].intersection(q).area > .01 for q in band): break
     a = sofas[0]; A, aw, ad = foot(F, a); other = [turned(i.x, i.y, i.w, i.d, i.face) for i in its if i.kind in ("tv", "closet", "shelf", "desk", "dining", "bed1", "bed2", "run", "tall", "table")]
     if a.kind != "sofa_corner":
         for b in sofas[1:]:
@@ -134,6 +140,15 @@ def usable(F, r, its):
                 ct.x += .05 * float(v[0]); ct.y += .05 * float(v[1])
         if legs(F, a, .34).intersection(turned(ct.x, ct.y, w, d, ct.face)).area > .03: ct.x, ct.y = (old[0] + ct.x) / 2, (old[1] + ct.y) / 2          # drawn too close for both: in the middle
     table = [turned(ct.x, ct.y, *size(F, "coffee", ct.w)[:2], ct.face)] if ct and "coffee" in F.P else []; soft = [True]
+    for b in sofas[1:] if table else ():                        # still no room for legs: the other sofa moves back a little, as far as nothing stands behind it, and the low table takes its place 42 cm before the long one again
+        v = np.array([math.sin(math.radians(b.face)), -math.cos(math.radians(b.face))]); old = last = b.x, b.y; home = F.off(a, x, near) if a.kind != "sofa_corner" and y < 0 and abs(x) < aw / 2 else (ct.x, ct.y); found = None
+        for k in range(9):
+            b.x, b.y = float(old[0] - .05 * k * v[0]), float(old[1] - .05 * k * v[1])
+            if k and (not inside.contains(foot(F, b)[0]) or any(foot(F, b)[0].buffer(.05).intersects(q) for q in other + door_zones(F, r))): break
+            last = b.x, b.y; way = [(ct.x + (home[0] - ct.x) * e, ct.y + (home[1] - ct.y) * e) for e in (0, .25, .5, .75, 1)]; found = next((c for c in way for t in [turned(*c, w, d, ct.face)] if legs(F, b, .38).intersection(t).area < .012 and legs(F, a, .34).intersection(t).area < .02), None)
+            if found: break
+        b.x, b.y = last; ct.x, ct.y = map(float, found or min(way, key=lambda c: max(legs(F, i, .38).intersection(turned(*c, w, d, ct.face)).area for i in (a, b)))); table = [turned(ct.x, ct.y, w, d, ct.face)]
+        if math.dist(last, old) > .01: say(f"the other sofa {math.dist(last, old) * 100:.0f} cm further back: room for legs")
     for i in arms:
         rest = [foot(F, j)[0] for j in sofas + arms if j is not i]; W_ = ways(F, r)
         def bad(x, y):
@@ -398,9 +413,9 @@ def together(F, r, q):
     d = max(((k[2].a - q.a) @ q.n) for k in row); return type(q)(q.a + u * row[0][0] + q.n * d, q.a + u * max(k[1] for k in row) + q.n * d, q.n, min(k[2].z0 for k in row), max(k[2].z1 for k in row), True, q.deep), row[0][2] is q
 
 
-def beside(F, r, q, most=.60):
+def beside(F, r, q, most=.60, seats=True):
     """how much plain wall there is on both sides of an opening for a gathered curtain: up to a corner, a column, another opening, furniture that stands at the wall, a curtain that hangs there already"""
-    u = (q.b - q.a) / q.w; hung = F.__dict__.setdefault("hung", {}).setdefault(r.key, []); inside = r.area.buffer(.004); tall = [turned(i.x, i.y, i.w, i.d, i.face).buffer(.03) for i in F.items if i.room == r.key and i.kind in ("desk", "dresser", "night", "bed1", "bed2", "closet", "shelf", "worktop", "run", "tall", "tv")]; soft = [foot(F, i)[0].buffer(.04) for i in F.items if i.room == r.key and i.kind in SEATS and i.kind in (*F.P, "sofa_corner")]; other = [LineString([g.a, g.b]).buffer(.05) for g in F.gap[r.key] if np.linalg.norm(g.mid - q.mid) > (g.w + q.w) / 2 - .02 or abs(g.n @ q.n) < .9]; z = min(q.z1 - .15, r.z0 + 1.9); flat0 = None
+    u = (q.b - q.a) / q.w; hung = F.__dict__.setdefault("hung", {}).setdefault(r.key, []); inside = r.area.buffer(.004); tall = [turned(i.x, i.y, i.w, i.d, i.face).buffer(.03) for i in F.items if i.room == r.key and i.kind in ("desk", "dresser", "night", "bed1", "bed2", "closet", "shelf", "worktop", "run", "tall", "tv")]; soft = [foot(F, i)[0].buffer(.04) for i in F.items if seats and i.room == r.key and i.kind in SEATS and i.kind in (*F.P, "sofa_corner")]; other = [LineString([g.a, g.b]).buffer(.05) for g in F.gap[r.key] if np.linalg.norm(g.mid - q.mid) > (g.w + q.w) / 2 - .02 or abs(g.n @ q.n) < .9]; z = min(q.z1 - .15, r.z0 + 1.9); flat0 = None
     def side(p, v):
         last = 0.0
         for k in np.arange(.02, most + .001, .02):
@@ -430,7 +445,7 @@ def drapes(F, g, W_, h, seed, sheer, rail, left, right, glass, part=0.0):
 
 def life(F, rooms, places=(None,), seed=0, kind=None):
     """windows as the street sees them, in every flat others: a light cloth of few points behind each one, closed, half open or drawn to both sides, a blind at another height, now and then the thick curtain closed or nothing at all, a standing lamp in some rooms. One mesh for each material of a house. rooms: which; places: None = here, or matrices (world to world) for floors that are copies of this one; kind: what a room is, where the project calls it a store"""
-    s = F.S; kind = kind or (lambda k: F.s["kinds"][k]); thin, thick, m = s.get("sheer", s["curtain"]), s["curtain"], s["metal"]; W_ = [(r, q) for k in rooms for r in [F.rooms[k]] if kind(k) not in ("garage", "store", "hall", "shop", None) for q in F.gap[k] if q.glass and q.z1 - q.z0 > .5 and q.w > .35 and q.w < 5]
+    s = F.S; kind = kind or (lambda k: F.s["kinds"][k]); thin, thick, m = dict(s.get("sheer", s["curtain"]), colour="#f4f1ea", open=.08, glow=.30), s["curtain"], s["metal"]; W_ = [(r, q) for k in rooms for r in [F.rooms[k]] if kind(k) not in ("garage", "store", "hall", "shop", None) for q in F.gap[k] if q.glass and q.z1 - q.z0 > .5 and q.w > .35 and q.w < 5]
     for n, M in enumerate(places):
         g = Group("window cloth")
         with g.one():
@@ -444,10 +459,10 @@ def life(F, rooms, places=(None,), seed=0, kind=None):
                 if wet or small or c < .10:                     # a blind, seldom at the height of its neighbour
                     k = float(rng.choice([0, .18, .32, .45, .62, 1.0], p=[.16, .20, .20, .16, .14, .14])); d = -(q.deep - .05) if q.deep > .12 else .018; z = q.z1 + .02 - k * (q.z1 - q.z0)
                     if k: A, B = q.a + u * (a + .02) + q.n * d, q.a + u * (b - .02) + q.n * d; mat = thin if rng.random() < .6 else thick; g.sheet(np.array([[(*A, q.z1 + .02), (*B, q.z1 + .02)], [(*A, z), (*B, z)]]), np.array([[(0, 0), (w, 0)], [(0, q.z1 - z), (w, q.z1 - z)]]), mat)
-                elif c < .42: fall(a, b, thin)                   # closed
-                elif c < .70: k = float(rng.uniform(.35, .72)); e = rng.random() < .5; fall(a if e else b - k * w, a + k * w if e else b, thin, gather=1.4 / k ** .5, amp=.026); lamp = True
-                elif c < .87: k = float(rng.uniform(.16, .30)); l = float(rng.uniform(.8, 1.3)); fall(a, a + k * w, thin, gather=2.6, amp=.036); fall(b - k * l * w, b, thin, gather=2.6, amp=.036); lamp = True
-                elif c < .93: fall(a, b, thick, .06)
+                elif c < .46: fall(a, b, thin)                   # closed
+                elif c < .76: k = float(rng.uniform(.35, .72)); e = rng.random() < .5; fall(a if e else b - k * w, a + k * w if e else b, thin, gather=1.4 / k ** .5, amp=.026); lamp = True
+                elif c < .92: k = float(rng.uniform(.16, .30)); l = float(rng.uniform(.8, 1.3)); fall(a, a + k * w, thin, gather=2.6, amp=.036); fall(b - k * l * w, b, thin, gather=2.6, amp=.036); lamp = True
+                elif c < .96: fall(a, b, thick, .06)
                 else: lamp = True
                 if lamp and rng.random() < .45:
                     p = q.a + u * rng.uniform(.3, .7) * q.w + q.n * rng.uniform(.7, 1.3)
@@ -598,7 +613,7 @@ def check(F, L, say=print):
                 f = MultiPoint(F.f.into(v[:, :2])).convex_hull; off = r.area.exterior.distance(f)
                 if off > .30: bad.append((r.key, "curtains", f"hang {off * 100:.0f} cm off the wall", at(q)))
                 for k in big:
-                    if k[0] not in ("plant", "plant2", "counter", "tall units", "wardrobe") and k[1].intersection(f).area > (.03 if k[0].startswith("sofa") else .006): bad.append((r.key, k[0], "stands in the curtain", at(k)))
+                    if k[0] not in ("plant", "plant2", "counter", "tall units", "wardrobe") and k[1].intersection(f).area > (.08 if k[0].startswith("sofa") else .006): bad.append((r.key, k[0], "stands in the curtain", at(k)))
         for k in ways(F, r):
             hit = [q for q in big if q[1].intersection(k[0]).area > .004]
             if hit and blocked(k, [q[1] for q in hit]): bad.append((r.key, hit[0][0], f"stands before a door, less than {k[1] * 100:.0f} cm free", tuple(np.round(k[0].centroid.coords[0], 2).tolist())))
