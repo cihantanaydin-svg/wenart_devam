@@ -101,6 +101,11 @@ def publish(p):
         os.makedirs(f"{R}/{d}")
         for f in sorted(glob.glob(f"{M.OUT}/{d}/*.png")): Image.open(f).convert("RGB").save(f"{R}/{d}/{os.path.basename(f)[:-4]}.jpg", "JPEG", quality=85, optimize=True)
     for f in (f"{p}.blend", f"{p}.glb"): shutil.copy(f"{M.OUT}/{f}", R)
+    o = ["# Results", "", "One folder per project: `clay/` all pictures, `overlays/` the model laid over every sheet, the Blender file and the .glb. Every page starts with what is still wrong.", ""]
+    for q in sorted(os.path.basename(f) for f in glob.glob(f"{root}/results/*") if os.path.isdir(f)):
+        L = lambda t, u: f"[{t}]({u})"; o += [f"## {open(f'{root}/projects/{q}/page.md').readline()[2:].strip()}", "", " · ".join((L("page", f"../projects/{q}/page.md"), L("pictures", f"{q}/clay"), L("overlays", f"{q}/overlays"), L(".blend", f"{q}/{q}.blend"), L(".glb", f"{q}/{q}.glb"), L("drawing", f"../drawings/{q}"))), "",
+                                                  f'<img src="{q}/clay/{os.path.basename(sorted(glob.glob(f"{root}/results/{q}/clay/*.jpg"))[0])}" width="800">', ""]
+    open(f"{root}/results/README.md", "w").write("\n".join(o))
     print(f"{R}: {sum(os.path.getsize(f) for f in glob.glob(R + '/**/*.*', recursive=True)) / 1e6:.0f} MB")
 
 
