@@ -7,5 +7,5 @@ VIEWS = {
     "yard": dict(eye=on(48.4, -4.2), to=at(46.8, 40.0, 0), lens=21, shift=.30, day=100, hour=15.0, ev=.35, bright=-.25, lamps=True),          # in the gate to the 24 m road: tower C behind the car park
     "living": dict(eye=at(3.9, 3.35, 14.9), to=at(1.3, -.6, 14.9), lens=20, shift=-.09, hour=17.0, ev=4.3, white=4900, lamps=True, dim=.45, room="floor3/west_salon"),
     "kitchen": dict(eye=at(2.2, 4.98, 14.9), to=at(-.62, 6.83, 14.9), lens=20, shift=-.06, hour=18.0, ev=4.3, white=4900, lamps=True, dim=.45, room="floor3/west_mutfak"),
-    "bath": dict(eye=at(5.79, 5.07, 14.75), to=at(6.57, 5.69, 14.75), lens=17.5, ratio=1.2, shift=-.10, hour=15.0, ev=6.0, white=4500, lamps=True, more=2, room="floor3/west_banyo"),
+    "bath": dict(eye=at(5.8, 5.0, 14.75), to=at(7.20, 6.43, 14.75), lens=20, shift=-0.15, hour=15.0, ev=6.0, white=4500, lamps=True, more=2, room="floor3/west_banyo"),
 }
