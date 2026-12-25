@@ -239,6 +239,16 @@ def framed(sheet, layer, lo=0.55, hi=1.95, plaster=0.025, thick=(0.08, 0.36)):
     return out
 
 
+def loose(walls, openings, reach=0.04, least=0.9):
+    """door openings [outline] that do not end at a wall on both sides: a slit is left beside the frame, or the door stands beside its wall. -> [(outline, share of wall at both ends)]"""
+    W = walls if hasattr(walls, "geom_type") else unary_union(polys(walls)); out = []
+    for g in openings:
+        x0, y0, x1, y1 = g.bounds; f = lambda a, b, c, d: round(float((W & sbox(a, b, c, d)).area / max((c - a) * (d - b), 1e-9)), 2)
+        e = (f(x0, y0 - reach, x1, y0 - .005), f(x0, y1 + .005, x1, y1 + reach)) if y1 - y0 > x1 - x0 else (f(x0 - reach, y0, x0 - .005, y1), f(x1 + .005, y0, x1 + reach, y1))
+        if min(e) < least: out.append((g, e))
+    return out
+
+
 def opening(walls, frame, point, most=3.0, plaster=0.025):
     """one door or window opening, named by a point in it: the free width between the walls on both sides, the thickness from the drawn frame lines
     (they run across the wall and stand out by the plaster on both faces). For openings that start at a cross wall, where `gaps` sees no wall end"""
@@ -298,7 +308,8 @@ def swings(sheet, arcs, leaves, jambs, near=0.03):
         _, _, q, n, t = max(best, key=lambda v: v[:2])
         if not t:
             out.append((e.handle, None, r)); continue
-        lo, hi = collections.Counter(t).most_common(1)[0][0]; out.append((e.handle, Polygon([c + n * lo, q + n * lo, q + n * hi, c + n * hi]), r))
+        far = -np.sign(((a if q is b else b) - c) @ n); N = collections.Counter(t); lo, hi = max(N, key=lambda k: (N[k], far * sum(k)))      # two pairs of jambs (a wall that was moved): the leaf hangs on the side it opens to
+        out.append((e.handle, Polygon([c + n * lo, q + n * lo, q + n * hi, c + n * hi]), r))
     return out
 
 

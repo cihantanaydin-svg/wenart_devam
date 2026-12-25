@@ -42,7 +42,7 @@ def world(kind):
     if kind == "site": return w
     if kind == "far":                                           # from afar the 3 cm grooves of the parapets break up into dots: closed for these pictures
         from dataclasses import replace
-        ring = B.TOPF - B.TOPF.buffer(-.10, join_style=2); fill = {b: M.PLACE[b].solid(S.prism(ring - box(12.4, 5.9, 18.9, 8.7) if b == "A" else ring, B.ROOF - B.SLAB, B.ROOF + B.EDGE)) for b in "AB"}
+        ring = B.OUT_ - B.TOPF.buffer(-.10, join_style=2); fill = {b: M.PLACE[b].solid(S.prism(ring - box(12.4, 5.9, 18.9, 8.7) if b == "A" else ring, B.ROOF - B.SLAB, B.ROOF + B.EDGE - B.CAP)) for b in "AB"}
         mend = lambda p: replace(p, solid=p.solid + (fill[p.group[-1]] if p.name == "parapet" else fill[p.group[-1]] ^ M.PLACE[p.group[-1]].solid(S.prism(box(-9, -9, 40, 40), 0, B.ROOF)))) if p.storey == "7 attic" and p.name in ("parapet", "roof slab", "floor slab") else p
         return shots.sub(w, [mend(p) for p in w.parts])
     if kind[:2] in ("aa", "bb"): b = kind[2]; return shots.cut(near(w, b), at(b, M.CUT_BB, M.CUT_AA, 0), d(b, 0, -1) if kind[0] == "a" else d(b, -1, 0))

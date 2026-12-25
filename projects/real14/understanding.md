@@ -24,8 +24,8 @@ World z = survey levels.
 - *Facades are older than the plans.* Ground floor: four windows and two doors stand elsewhere, two windows and a door are missing. Upper floors: the east windows stand 20 to 33 cm further north on the plans, the fire stair is 1.15 m longer. Plan = place and width, facade = height and sashes.
 - *Roof of A over the stair hall.* The roof plan shows the slab +24.00 free, with aerial and skylight (copied from B). Sections A-A and B-B and all four facades carry the gable roof over it, and the slope clears the slab by 28 cm. Taken: roof over all.
 - *Roof slope.* Written 35 %, drawn 29 % on six sheets. Drawn, because the ridge +25.50 is written.
-- *Fire stair.* Block B writes +-0.00 behind the fire door, the 16 risers start at +0.50: three steps inside. The openings lie beside the half landings on the plans and at the height of the flat windows on the facades; there the landing
-  would cut them in two. They belong to the landings, half a storey lower.
+- *Fire stair.* Block B writes +-0.00 behind the fire door, the 16 risers start at +0.50: three steps inside. The openings: place of the plans, height of the facade;
+  the half landing passes behind them.
 - *Shelter.* The stair note 18 x 15.52 = 2.79 m, the floor -2.50 and the yard (+0.51 at the stair head) fit together only when -2.50 counts from the +-0.00 of block B (+0.15).
 - *Inner stair of A.* The plan puts the living room door of floor 6 behind its upper steps, section A-A beside them: section.
 - *Top of the fire stair of A.* The attic plan draws 20 cm walls round it and writes +24.50; no facade shows anything over the parapet and a bedroom window looks out over it. Taken: open to the sky, walls as high as the parapet.
