@@ -209,7 +209,7 @@ def tiles(n, k):
     if k.get("check"): a_ = n.div(n.add(n.floor(n.div(u, w)), n.floor(n.div(v, h))), 2.0); c = n.mix(n.math("GREATER_THAN", n.frac(a_), .25), c, _dyed(n, c, k["check"], k.get("depth_", .8)) if k.get("stone") else _stone(n, k["check"], n.xy(n.add(lx, n.mul(r[0], 9.0)), n.add(ly, n.mul(r[1], 9.0))))[0] if isinstance(k["check"], dict) else k["check"])
     for i_, q_ in enumerate(k.get("mixed", [])): c = n.mix(n.math("LESS_THAN", r[1], 1 - (i_ + 1) / (len(k["mixed"]) + 1)), c, _dyed(n, c, q_, .8) if k.get("stone") else q_)
     c = n.tone(c, k.get("sat", 1.0), n.add(k.get("val", 1.0) * (1 - differ / 2), n.mul(r[2], differ))); c = n.mix(flat, k.get("grout", "#b9b4ab"), c); g = n.add(n.mul(g, flat), n.mul(n.sub(1.0, flat), .9))
-    b = n.add(n.mul(n.step(e, jw / 2, jw / 2 + .0022), k.get("depth", .0012)), n.mul(n.add(n.mul(n.sub(r[0], .5), lx), n.mul(n.sub(r[1], .5), ly)), k.get("tilt", .003)))
+    b = n.add(n.mul(n.step(e, jw / 2, jw / 2 + .0022), k.get("deep", .0012)), n.mul(n.add(n.mul(n.sub(r[0], .5), lx), n.mul(n.sub(r[1], .5), ly)), k.get("tilt", .003)))
     if k.get("hand"): b = n.add(b, n.mul(n.noise(n.xy(n.add(lx, n.mul(r[0], 50)), n.add(ly, n.mul(r[1], 50))), 14.0, 2.0), .004 * k["hand"]))          # hand made: every tile waves a little
     n.end(Base_Color=c, Roughness=g, Specular_IOR_Level=.5, Normal=n.bump(b, 1.0, 1.0, nm))
 
