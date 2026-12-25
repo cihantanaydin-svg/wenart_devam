@@ -63,7 +63,7 @@ stuff:
   stone:   {kind: photo, tex: clay_plaster, dye: "#d2c2a3", depth: 1.1, relief: .12, gloss: .50}
   curtain: {kind: veil, colour: "#e2d5bd", glow: .35}
   sheer:   {kind: veil, colour: "#fbf6ea", glow: .6, open: .42}
-  rug:     {kind: yarn, colour: "#c6ae82", mark: "#8f5630"}
+  rug:     {kind: yarn, colour: "#bfa678", mark: "#8a4f2a"}
   towel:   {kind: cloth, tex: terry_cloth, dye: "#e6dcc8", relief: 1.8}
   linen:   {kind: cloth, tex: rough_linen, dye: "#ddd0b8", relief: 1.3, crease: .4}
   wool:    {kind: cloth, tex: hessian_230, scale: .55, dye: "#87896c", relief: 1.4}
@@ -103,7 +103,7 @@ pieces:
   sideboard: {id: B075YQ8Q3T, w: 1.5, dye: [{colour: "#987853", cloth: false, depth: .9}]}
   console:  {id: B07HSBHY2P, w: 1.2, dye: [{colour: "#987853", cloth: false, depth: .9}]}
   night:    {id: B01D3C7Z4A, own: true, dye: [{colour: "#987853", cloth: false, depth: .9}]}
-  tablelamp: {id: B07374P6MR, own: true, dye: [{under: .26, colour: "#7d8a70", depth: .3, cloth: false}, {colour: "#efe3cb", depth: .4}]}
+  tablelamp: {id: B07374P6MR, own: true, shade: .49, dye: [{under: .26, colour: "#7d8a70", depth: .3, cloth: false}, {colour: "#efe3cb", depth: .4}]}
   desk:     {id: B01DA8QZFM, dye: [{colour: "#987853", cloth: false, depth: .9}]}
   deskchair: {id: B0857JWWVP, dye: [{colour: "#66533a", cloth: false, depth: .4}]}
   bench:    {id: "bk:c17dd78c-5628-4b68-9c06-4d43a89ee5c8", dye: [{colour: "#987853", depth: .9, cloth: false}]}
@@ -120,7 +120,7 @@ decor:
   fruit:    "#e3b62f"
   cushions: [{mat: stripe, size: [.50, .50]}, {mat: accent, size: [.50, .34]}, {mat: wool, size: [.44, .44]}, {mat: linen, size: [.50, .50]}]
   curtains: {side: .30, over: .16, sheer: true, stack: .26}
-  runner:   {how: flat, colour: "#c6ae82", ink: "#8f5630", mark: kelim, wide: .80, long: 2.7}
+  runner:   {how: flat, colour: "#bfa678", ink: "#8a4f2a", mark: kelim, wide: .80, long: 2.7}
   books:    ["#e3d3b6", "#a8714d", "#7f8c74", "#c9ac7c", "#f0e6d4"]
   pictures: {size: [.56, .76], kinds: [leaf, "photo:spiaggia_di_mondello:120:oil", leaf, horizon], frame: wood}
   stems:    olive

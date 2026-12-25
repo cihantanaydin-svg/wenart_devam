@@ -5,7 +5,7 @@ about:
   woods: reclaimed oak only, brown and a little grey, the same at floor, tops and doors of cabinets
   metal: black steel everywhere; the tap too
   full: few big heavy things with air between them; books, one big black and white photograph, one plant as tall as a person
-  never: ["pastel colours", "white lacquer", "floral patterns", "delicate legs", "gold or brass", "high gloss, but for glazed brick tiles", "frilly curtains", "many small ornaments", "more than one brick", "everything brown: grey and black must hold it"]
+  never: ["pastel colours", "white lacquer", "floral patterns", "delicate legs", "gold or brass", "high gloss, but for glazed brick tiles", "frilly curtains", "many small ornaments", "two kinds of brick (in the kitchen it is painted white)", "everything brown: grey and black must hold it"]
 finishes:
   # ---- outside: the walls are plaster on the sheets and stay plaster, bare cement
   out/wall:       {kind: photo, tex: plastered_wall_03, to: "#a09c94", much: .15, sat: .45, val: 1.42, gloss: .06, relief: 1.2}          # bare cement plaster, one sees the trowel
@@ -116,6 +116,7 @@ pieces:
   pendant:  {id: B0716WM8TJ, dye: [{colour: "#1f2021", cloth: false, depth: .5}], drop: .72, stem: .32, bulbs: [[0, 0, .10]], watt: 15, kelvin: 2700}
   pendant_hall: {id: B0716YRXBG, drop: .50, stem: .30, bulbs: [[0, 0, .06]], watt: 9, kelvin: 2700}
 decor:
+  dusk: 2.5          # opaque lamps and dark walls: more light in the evening pictures
   rug:      {how: tuft, art: B0723DD7Z6, in: .36}
   rug_bed_art: B072PW7DW9
   panels:   {bed: {how: boards, where: head, mat: brick, wide: 99, high: 9, gap: 0.0}, living: {how: none}}

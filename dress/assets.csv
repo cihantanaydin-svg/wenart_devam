@@ -1,4 +1,5 @@
 id,source,author,licence,commercial
+ArmChair_01,https://polyhaven.com/a/ArmChair_01,Kirill Sannikov,CC0,yes
 B01D3C7Z4A,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
 B01DA8QZFM,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
 B01DN7NFRG,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
@@ -40,6 +41,7 @@ B075YQ46KX,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthie
 B075YQ8Q3T,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
 B075Z8KXB6,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
 B075Z8KXDK,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
+B076MZTKK6,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
 B076NNYB3P,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
 B07B4D84F8,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
 B07B4DB8K9,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
@@ -52,11 +54,13 @@ B07B78LXZJ,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthie
 B07B7B94D8,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
 B07B7BGYVB,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
 B07B7BJK89,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
+B07B7DKRW4,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
 B07B7DL3GX,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
 B07B7GXKCN,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
 B07B7J5XSQ,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
 B07B874GDK,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
 B07BW8P2F7,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
+B07DBB7FVP,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
 B07DBCYRJJ,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
 B07DBDV67C,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
 B07DBDZC9N,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
@@ -77,6 +81,7 @@ B07HSKW3D6,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthie
 B07HSLVMP2,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
 B07HZ65QC6,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
 B07JGY5LML,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
+B07JNRNTYJ,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
 B07K6N3XKZ,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
 B07K7K4CJB,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
 B07K7LVGHH,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
@@ -103,30 +108,43 @@ B0861YKM8S,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthie
 B08C2NYN5Y,https://amazon-berkeley-objects.s3.amazonaws.com,"Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)",CC-BY 4.0,yes
 Chandelier_01,https://polyhaven.com/a/Chandelier_01,Kirill Sannikov,CC0,yes
 Chandelier_02,https://polyhaven.com/a/Chandelier_02,Kirill Sannikov,CC0,yes
+Chandelier_03,https://polyhaven.com/a/Chandelier_03,Kirill Sannikov,CC0,yes
 ClassicConsole_01,https://polyhaven.com/a/ClassicConsole_01,Kirill Sannikov,CC0,yes
+CoffeeTable_01,https://polyhaven.com/a/CoffeeTable_01,Fernando Quinn,CC0,yes
+Sofa_01,https://polyhaven.com/a/Sofa_01,Kirill Sannikov,CC0,yes
 anthurium_botany_01,https://polyhaven.com/a/anthurium_botany_01,"Rob Tuytel, Rico Cilliers",CC0,yes
 asphalt_04,https://polyhaven.com/a/asphalt_04,"Jenelle van Heerden, Sergej Majboroda",CC0,yes
 autumn_field,https://polyhaven.com/a/autumn_field,Sergej Majboroda,CC0,yes
 autumn_field_puresky,https://polyhaven.com/a/autumn_field_puresky,"Jarod Guest, Sergej Majboroda",CC0,yes
+bk:00095471-7336-44a8-a0ce-8c942140e23b,https://www.blenderkit.com/asset-gallery-detail/ad2bfd6b-cfd8-4d0c-ad8a-b441d927c7cc/,CHEN Mohu,BlenderKit royalty free,yes
 bk:015459f9-cf1d-4005-b72b-4cbcb7b0076b,https://www.blenderkit.com/asset-gallery-detail/7b5beb01-c0c6-4b66-9bcc-df6508e3b4c0/,Blaž Mraz,BlenderKit royalty free,yes
+bk:0318dd1e-63f5-44ae-9c7f-5b1c87f1bfc2,https://www.blenderkit.com/asset-gallery-detail/30cf8837-1538-41f9-9fb7-1a3a8df7f424/,Zainab Syed,BlenderKit royalty free,yes
 bk:171f44cf-e635-46d5-9a2e-ad33a5b6da3c,https://www.blenderkit.com/asset-gallery-detail/40c4fd14-0731-4719-8e42-844ae3c67425/,Rohma Ansari,BlenderKit royalty free,yes
 bk:19f02d7d-b343-46f5-864c-6d77cfe49bf0,https://www.blenderkit.com/asset-gallery-detail/e53b84a1-70f8-4b78-8983-fa8061bd2433/,Patrik,BlenderKit royalty free,yes
+bk:24a1fa3e-7ac7-4c49-8d68-20c7434db1dc,https://www.blenderkit.com/asset-gallery-detail/0b46bf50-509f-471b-a5e2-88e7abf26a34/,Johnrey Lingad,BlenderKit royalty free,yes
 bk:24c65eb4-765b-43f3-a171-266521dd06b1,https://www.blenderkit.com/asset-gallery-detail/d0733feb-da31-4b32-9e3b-72bf55580f5b/,Robert Restu Pambudi,BlenderKit royalty free,yes
 bk:35377d28-f2ea-48bf-820c-f294714a2f52,https://www.blenderkit.com/asset-gallery-detail/42f538d4-32a3-4e10-bf66-8042e993b05a/,Filipe Lopes,BlenderKit royalty free,yes
 bk:411ec107-f775-483a-848b-2aedfa9f2f25,https://www.blenderkit.com/asset-gallery-detail/be3e8ac0-91e4-4fc9-b8d3-ead1ecb41d8a/,Jan Hecl,BlenderKit royalty free,yes
+bk:58d7cdfc-7924-49dd-81f2-4bb0fa3a7a50,https://www.blenderkit.com/asset-gallery-detail/e78ed810-a770-4f03-adc4-e28e3a3de90e/,Vasilij GoodCat Kotenko,BlenderKit royalty free,yes
 bk:64891ea0-aa3e-4bc5-b90b-232fceb82a1a,https://www.blenderkit.com/asset-gallery-detail/b8870f0b-60c6-4093-9e84-27db8bd9fcb8/,Tedd Šámal,BlenderKit royalty free,yes
 bk:6a309e38-2fd3-4a34-894c-ad4917aed72e,https://www.blenderkit.com/asset-gallery-detail/5fd98ec6-8427-47d2-9a06-e35b17d24752/,Lucas Paludo,BlenderKit royalty free,yes
+bk:7e592e9e-e555-4845-b7e3-936fe9e6a73b,https://www.blenderkit.com/asset-gallery-detail/8f9a1a14-2c6a-428d-99e0-a5ebd1d75ec8/,Grisha Yakubik,BlenderKit royalty free,yes
 bk:918cc222-0acc-4e8e-b8e6-c75e8f47a258,https://www.blenderkit.com/asset-gallery-detail/6838109f-27b2-4212-a585-584ff0a06482/,Ken Xie,BlenderKit royalty free,yes
 bk:a01885a6-6725-41e9-8549-81351556e8ec,https://www.blenderkit.com/asset-gallery-detail/eaed324a-c544-45c3-8f78-da8458b9eb18/,Francisco G. Gonzalez Achá,BlenderKit royalty free,yes
+bk:a24382da-3ead-452d-9132-54e8b13e7de7,https://www.blenderkit.com/asset-gallery-detail/4030e8c5-64f6-4e74-8823-e59bf4103cb3/,Dennis Hafemann,BlenderKit royalty free,yes
 bk:ba30e5f8-c79a-422a-871d-6d831e847c72,https://www.blenderkit.com/asset-gallery-detail/2efcf8f9-3595-46e1-bfaa-d3961388b7f1/,Jan Hecl,BlenderKit royalty free,yes
 bk:bb6cbde4-f40e-4b9d-94c5-68af66482616,https://www.blenderkit.com/asset-gallery-detail/866184d2-6e7d-4450-9087-3fcf0d645981/,Duy Ngo,BlenderKit royalty free,yes
 bk:c17dd78c-5628-4b68-9c06-4d43a89ee5c8,https://www.blenderkit.com/asset-gallery-detail/aba43a85-1442-4e6e-962f-649cd2f36a8f/,Valics Lehel,BlenderKit royalty free,yes
+bk:c415b341-be92-44fa-b38a-0a8fce2b887a,https://www.blenderkit.com/asset-gallery-detail/0628eb7a-746d-4b43-98a1-47c73454b669/,J Slavinska,BlenderKit royalty free,yes
 bk:d3d94329-838b-46c3-9cc1-1e07c4c7b705,https://www.blenderkit.com/asset-gallery-detail/174f4548-4b18-43b3-adf3-367cd146d913/,Pierre-Louis Baril,BlenderKit royalty free,yes
+bk:d76686e3-4201-4dca-a111-310a8f7b6ffa,https://www.blenderkit.com/asset-gallery-detail/a1b29ce1-154d-406d-99e9-1946da890cb7/,Feel 3D Together,BlenderKit royalty free,yes
+bk:d90a729f-7e97-41e5-a9c3-650381f3d06a,https://www.blenderkit.com/asset-gallery-detail/3e249bdd-9a50-4df6-8d40-1c9272bf7e1b/,The Doctor By Design,CC0,yes
 bk:deb8e383-81a4-4cb3-8bdd-e30a928a9dcf,https://www.blenderkit.com/asset-gallery-detail/af41034d-e118-449f-9037-34027260c2f3/,Vadym Halitskyi,BlenderKit royalty free,yes
 bk:e29f950e-4ff4-4e29-8cac-7400d715e500,https://www.blenderkit.com/asset-gallery-detail/dd19fe78-057a-43b9-840e-843c290bcd5a/,Jerry Aldrich,BlenderKit royalty free,yes
 bk:ed168e45-49c1-4e94-9338-ab2e961413c0,https://www.blenderkit.com/asset-gallery-detail/09240878-8724-4355-bbbc-388bbd633290/,King Luter,BlenderKit royalty free,yes
 bk:f07fab1d-d13a-4014-a231-29a4e80dca79,https://www.blenderkit.com/asset-gallery-detail/6c3a7bfe-17e4-4a3d-bb73-70521f630a1d/,Abdelrahman Mohamed,BlenderKit royalty free,yes
 bk:f4b2d997-012e-4d11-bb7b-83abc3af4230,https://www.blenderkit.com/asset-gallery-detail/dbbf79c3-a070-4592-87a2-322555c92c5a/,Lucas Paludo,BlenderKit royalty free,yes
+bk:f91ad3e9-a3c3-46f4-b54e-7562cc1f3500,https://www.blenderkit.com/asset-gallery-detail/9b3cd2a4-cd18-4b7f-8d0d-888001dfa5f8/,Samuel Slávik,BlenderKit royalty free,yes
 black_oak_veneer,https://polyhaven.com/a/black_oak_veneer,Jenelle van Heerden,CC0,yes
 brown_leather,https://polyhaven.com/a/brown_leather,Rob Tuytel,CC0,yes
 brushed_concrete_2,https://polyhaven.com/a/brushed_concrete_2,"Dario Barresi, Dimitrios Savva",CC0,yes
@@ -145,6 +163,7 @@ covered_car,https://polyhaven.com/a/covered_car,MP,CC0,yes
 crepe_satin,https://polyhaven.com/a/crepe_satin,"colormass, Rico Cilliers",CC0,yes
 derelict_airfield_01,https://polyhaven.com/a/derelict_airfield_01,Alexander Scholten,CC0,yes
 drakensberg_solitary_mountain_puresky,https://polyhaven.com/a/drakensberg_solitary_mountain_puresky,"Dimitrios Savva, Jarod Guest",CC0,yes
+evening_meadow,https://polyhaven.com/a/evening_meadow,Alexander Scholten,CC0,yes
 fabric_pattern_05,https://polyhaven.com/a/fabric_pattern_05,Rob Tuytel,CC0,yes
 floral_jacquard,https://polyhaven.com/a/floral_jacquard,"colormass, Rico Cilliers",CC0,yes
 gravel_floor,https://polyhaven.com/a/gravel_floor,"Jenelle van Heerden, Matterfield",CC0,yes
@@ -195,6 +214,7 @@ teak_veneer,https://polyhaven.com/a/teak_veneer,Jenelle van Heerden,CC0,yes
 terry_cloth,https://polyhaven.com/a/terry_cloth,"colormass, Rico Cilliers",CC0,yes
 tree_small_02,https://polyhaven.com/a/tree_small_02,Rico Cilliers,CC0,yes
 velour_velvet,https://polyhaven.com/a/velour_velvet,"colormass, Rico Cilliers",CC0,yes
+venice_sunset,https://polyhaven.com/a/venice_sunset,Greg Zaal,CC0,yes
 waffle_pique_cotton,https://polyhaven.com/a/waffle_pique_cotton,"colormass, Rico Cilliers",CC0,yes
 walnut_veneer,https://polyhaven.com/a/walnut_veneer,Jenelle van Heerden,CC0,yes
 walnut_veneer_02,https://polyhaven.com/a/walnut_veneer_02,Jenelle van Heerden,CC0,yes

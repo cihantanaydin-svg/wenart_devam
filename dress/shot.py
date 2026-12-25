@@ -31,10 +31,11 @@ def meter(sc, q, out):
     import glob, math, numpy as np
     try: import OpenImageIO as oiio
     except ImportError: sys.path += glob.glob(bpy.utils.resource_path("LOCAL") + "/python/lib/python3*/site-packages"); import OpenImageIO as oiio          # Blender as a Python module keeps it beside itself
-    r = sc.render; vl = bpy.context.view_layer; im = r.image_settings; keep = r.resolution_x, r.resolution_y, sc.cycles.samples, r.filepath, sc.cycles.adaptive_threshold; spec = set(); green = {m for c in bpy.data.collections if c.name.startswith("garden") for o in c.all_objects for m in getattr(o.data, "materials", ()) or ()}
+    r = sc.render; vl = bpy.context.view_layer; im = r.image_settings; keep = r.resolution_x, r.resolution_y, sc.cycles.samples, r.filepath, sc.cycles.adaptive_threshold; spec, none = set(), set(); green = {m for c in bpy.data.collections if c.name.startswith("garden") for o in c.all_objects for m in getattr(o.data, "materials", ()) or ()}
     for k, m in enumerate(bpy.data.materials):
-        m.pass_index = k + 1 if m.get("spec") else 0
+        m.pass_index = k + 1
         if m.get("light") and m not in green: spec.add(k + 1)
+        if any(f'"kind": "{w}"' in (m.get("spec") or "") for w in ("glass", "glow", "mirror", "metal", "clear", "frosted", "water", "paper", "veil", "unseen")): none.add(k + 1)
     def snap(held, samples):
         """a small linear picture with its passes; held: how far the windows are held down"""
         r.resolution_x, r.resolution_y, sc.cycles.samples, sc.cycles.adaptive_threshold = 480, round(480 * q["ratio"]), samples, .002; im.media_type = "MULTI_LAYER_IMAGE"; im.file_format = "OPEN_EXR_MULTILAYER"; im.color_depth = "32"; r.filepath = f"{out}/meter.exr"; vl.use_pass_material_index = vl.cycles.denoising_store_passes = True
@@ -48,10 +49,13 @@ def meter(sc, q, out):
     alb = np.stack([at(("Denoising Albedo",), "." + c) for c in "RGB"], -1); f = np.isin(np.round(idx), list(spec)) & (np.abs(idx - np.round(idx)) < .01) & (alb.min(-1) > .03); E = [np.c_[px[f] / alb[f], alb[f].mean(-1)]]          # light = what the wall shows / the colour of the wall
     if sum(map(len, E)) < 400: print("@ meter: no wall to measure", flush=True); return None
     E = np.vstack(E); l = E[:, :3] @ [.2126, .7152, .0722]; inside = q.get("inside"); cut = np.percentile(l, (15, 85) if inside else (55, 95)); f = (l >= cut[0]) & (l <= cut[1]); c = np.median(E[f, :3], 0); lum = float(np.median(l[f])); dark = float(np.median(E[:, 3])); want = (.66 if inside else 1.53) / .8 * (min(1, dark / .8) ** .62 if inside else 1); ev = math.log2(want / lum); ev = min(ev, 1.6 + .3 * (ev - 1.6)) if not inside else ev; ev += q.get("bright", 0)          # a court in the shade stays a little darker than one in the sun
-    white = (c / c.max()) ** (.70 if inside else .45) * (np.array([.975, 1, 1.045]) if inside else 1); nd = q.get("nd", 1.0); n_ = 0
+    nd = q.get("nd", 1.0); n_ = 0; free = np.ones(idx.shape, bool)
     if inside and not q.get("held"):                           # a second look with the windows at half: what became darker is the view through them, and by how much tells how many faces of glass are in the way
-        C = snap(.5, 32); lum_ = lambda a: a @ [.2126, .7152, .0722]; a, b = lum_(px), lum_(np.stack([at(("Combined",), "." + c) for c in "RGB"], -1)); m = b < .6 * a; n_ = int(m.sum())
+        C = snap(.5, 32); lum_ = lambda a: a @ [.2126, .7152, .0722]; a, b = lum_(px), lum_(np.stack([at(("Combined",), "." + c) for c in "RGB"], -1)); m = b < .6 * a; n_ = int(m.sum()); free = ~m
         if n_ > 300: faces = float(np.median(np.log2(a[m] / np.maximum(b[m], 1e-6)))); eff = float(np.clip(.42 / (np.percentile(a[m], 45) * 2 ** ev), .004, 1)); nd = eff ** (1 / max(faces, 2))          # one pane has two faces; a sheer before it hides that
+    if inside:                                                 # the colour of the light comes from everything in the picture that is not too coloured itself: a brick wall beside a lamp says nothing about the daylight on the bed
+        g = free & (np.round(idx) > 0) & ~np.isin(np.round(idx), list(none)) & (alb.min(-1) > .05) & (alb.mean(-1) < .92) & (alb.max(-1) - alb.min(-1) < .5 * alb.max(-1)); e = px[g] / alb[g]; k = e @ [.2126, .7152, .0722]; a_, b_ = np.percentile(k, (15, 85)); g = (k > a_) & (k < b_) & (k > 0); c = np.median(e[g] / k[g][:, None], 0)
+    white = (c / c.max()) ** (.70 if inside else .45) * (np.array([.975, 1, 1.045]) if inside else 1)
     print(f"@ meter {q['world']}: light {lum:.3f}, colour {np.round(c / c.max(), 2).tolist()}, exposure {ev:.2f} (written {q['ev']}), window {nd:.2f}, {len(E)} wall pixels, {n_} through glass", flush=True); return ev, white.tolist(), nd, n_
 
 

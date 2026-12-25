@@ -112,6 +112,7 @@ pieces:
   pendant:  {shade: paper, size: .80, drop: .40}
   pendant_hall: {shade: paper, size: .40, drop: .35}
 decor:
+  dusk: 1.5
   rug:      {how: loop, in: .30}
   rug_bed_how: loop
   panels:   {bed: {how: slats, where: head, mat: wood, batten: .030, step: .042, high: 1.16}, living: {how: none}}
