@@ -39,12 +39,12 @@ finishes:
   in/door:        {kind: lacquer, colour: "#f3eee3", gloss: .5}
   # ---- inside: the mouldings are a tone lighter than the wall they stand on
   "*/wall":       {kind: paint, colour: "#e6dfd0", gloss: .16}
-  "dining/wall":  {kind: paint, colour: "#a3ab98", gloss: .16}
+  "dining/wall":  {kind: paint, colour: "#98a18e", gloss: .16}
   "bed/wall":     {kind: paint, colour: "#cdcfc1", gloss: .16}
   "*/ceiling":    {kind: paint, colour: "#f8f5ee", gloss: .05}
   "*/reveal":     {kind: paint, colour: "#f3eee3", gloss: .3}
   "*/sill":       {kind: stone, how: marble, gloss: .8}
-  "*/parquet":    {kind: boards, wood: oak_veneer_01, wide: .10, long: .60, lay: herringbone, dye: "#8a6844", depth: 1.1, gloss: .50, differ: .24, vary: .4}
+  "*/parquet":    {kind: boards, wood: oak_veneer_01, wide: .10, long: .60, lay: herringbone, dye: "#785a3c", depth: 1.1, gloss: .50, differ: .24, vary: .4}
   "*/ceramic":    {kind: tiles, size: [.40, .40], lay: diagonal, cut: {how: marble, colour: "#efece5", vein: "#9a958c"}, check: {how: marble, colour: "#2c2d2c", vein: "#a9a294"}, gloss: .84, joint: .0015, grout: "#cfc8b9", differ: .03}
   "bath/ceramic": {kind: tiles, size: [.20, .20], lay: diagonal, cut: {how: marble, colour: "#efece5", vein: "#9a958c"}, check: {how: marble, colour: "#2c2d2c", vein: "#a9a294"}, gloss: .84, joint: .0015, grout: "#cfc8b9", differ: .03}
   "*/concrete":   {kind: photo, tex: brushed_concrete_2, to: "#b8ac97", much: .6, gloss: .3}
@@ -65,15 +65,15 @@ stuff:
   trim:    {kind: lacquer, colour: "#f3eee3", gloss: .42}
   switch:  {kind: metal, colour: "#b08d55", gloss: .6}
   stone:   {kind: stone, how: marble, colour: "#f0eeea", vein: "#85868a", gloss: .86}
-  curtain: {kind: cloth, tex: velour_velvet, dye: "#56644f", relief: .5, sheen: .5}
+  curtain: {kind: cloth, tex: velour_velvet, dye: "#5e6055", relief: .5, sheen: .3}
   sheer:   {kind: veil, colour: "#fbf7ee", glow: .55, open: .36}
-  rug:     {kind: yarn, colour: "#7d3a2e", mark: "#c8b48a", sat: .72, val: .85}
+  rug:     {kind: yarn, colour: "#7d3a2e", mark: "#c8b48a", sat: .85, val: .60}
   towel:   {kind: cloth, tex: terry_cloth, dye: "#f1ece2", relief: 1.8}
   linen:   {kind: cloth, tex: rough_linen, dye: "#d9cdb5", relief: .9, crease: .2}
   velvet:  {kind: cloth, tex: velour_velvet, dye: "#2f4439", relief: .6, sheen: .8}
   wool:    {kind: cloth, tex: velour_velvet, dye: "#2f4439", relief: .6, sheen: .8}
   knit:    {kind: cloth, tex: quatrefoil_jacquard_fabric, dye: "#cdbf9f", relief: 1.0}
-  accent:  {kind: cloth, tex: floral_jacquard, dye: "#833f33", relief: .25, sheen: .4}
+  accent:  {kind: cloth, tex: floral_jacquard, dye: "#52241d", relief: .25, sheen: .3}
   sheet:   {kind: cloth, tex: crepe_satin, dye: "#f4efe5", relief: .4, crease: .2}
   duvet:   {kind: cloth, tex: crepe_satin, dye: "#efe9dc", relief: .5, crease: .3}
   bedcloth: {kind: cloth, tex: velour_velvet, dye: "#cdc1a8", relief: .6, sheen: .6}
@@ -95,19 +95,19 @@ pieces:
   sofa3:    {id: B071J7Q3J4, most: .25, dye: [{colour: "#dacfb8", depth: .8}]}
   sofa2:    {id: Sofa_01, most: .25, dye: [{sat: .45, colour: "#55341f", depth: .5, cloth: false}, {colour: "#dacfb8", depth: .8}]}
   armchair: {id: ArmChair_01, most: .2, dye: [{sat: .22, colour: "#55341f", depth: .6, cloth: false}, {colour: "#2f4439", depth: .6}]}
-  coffee:   {id: CoffeeTable_01, most: .4, dye: [{colour: "#55341f", depth: .6, cloth: false}]}
-  side:     {id: "bk:d76686e3-4201-4dca-a111-310a8f7b6ffa", own: true, dye: [{sat: .5, colour: "#6a4227", depth: .6, cloth: false}]}
+  coffee:   {id: CoffeeTable_01, most: .4, dye: [{colour: "#8a5733", depth: .45, cloth: false}]}
+  side:     {id: side_table_tall_01, own: true, dye: [{colour: "#55341f", depth: .6, cloth: false}]}
   floorlamp: {id: B07DBHPK4G, own: true, dye: [{under: 1.27, colour: "#b08d55", depth: .4, cloth: false}, {colour: "#efe5cf", depth: .5}]}
   plant:    {id: anthurium_botany_01, part: [01_b], high: .55, planter: {r: .18, high: .30, form: belly, mat: pot}}
-  plant2:   {id: "bk:f91ad3e9-a3c3-46f4-b54e-7562cc1f3500", part: [Plane], high: 1.55, planter: {r: .20, high: .38, form: belly, mat: pot}}
-  table:    {id: "bk:d90a729f-7e97-41e5-a9c3-650381f3d06a", most: .25, dye: [{colour: "#55341f", cloth: false, depth: .6}]}
+  plant2:   {id: "bk:f91ad3e9-a3c3-46f4-b54e-7562cc1f3500", part: [Plane], high: 1.55, planter: {r: .20, high: .38, form: belly, mat: pot2}}
+  table:    {id: "bk:a485a08c-b97a-4f9f-97f2-e2a5170ce69b", most: .25, dye: [{colour: "#55341f", cloth: false, depth: .6}]}
   chair:    {id: B07B78LXZJ, dye: [{sat: .22, colour: "#55341f", depth: .6, cloth: false}, {colour: "#ddd3bd", depth: .8}]}
   table_small: {id: round_wooden_table_01, most: .30, dye: [{colour: "#55341f", cloth: false, depth: .6}]}
   sideboard: {id: "bk:58d7cdfc-7924-49dd-81f2-4bb0fa3a7a50", w: 1.15}
   console:  {id: ClassicConsole_01, w: 1.3, most: .25, dye: [{colour: "#55341f", cloth: false, depth: .6}]}
   night:    {id: B07DBB7FVP, own: true, dye: [{colour: "#55341f", cloth: false, depth: .6}]}
   tablelamp: {id: B07DBDV67C, own: true, shade: .50, dye: [{under: .33, colour: "#b08d55", depth: .5, cloth: false}]}
-  desk:     {id: B07B7DKRW4, most: .2, dye: [{sat: .3, colour: "#b08d55", cloth: false, depth: .5}, {colour: "#55341f", cloth: false, depth: .5}]}
+  desk:     {id: B07B7DKRW4, most: .2, dye: [{colour: "#55341f", cloth: false, depth: .4}]}
   deskchair: {id: B07B78LXZJ, dye: [{sat: .22, colour: "#55341f", depth: .6, cloth: false}, {colour: "#ddd3bd", depth: .8}]}
   officechair: {id: B01DN7NFRG}
   pendant_table: {id: Chandelier_01, drop: .95, count: 1, stem: .55, bulbs: [[0, 0, .30]], watt: 16}
@@ -121,7 +121,7 @@ decor:
   panels:   {all: {how: frames, mat: trim, wide: 1.05, low: .82, gap: .22}}
   casing:   {wide: .09, thick: .018, mat: trim, cap: true}
   skirting: {high: .14, thick: .018, mat: trim}
-  bed:      {frame: soft, mat: bedcloth, head: 1.30, fields: 4, duvet: [duvet, sheet], accent: [accent, velvet, knit], throw_mat: [velvet, knit, accent], pillows: [[sheet, .70, .50], [knit, .60, .46]]}
+  bed:      {frame: soft, mat: bedcloth, head: 1.30, fields: 1, duvet: [duvet, sheet], accent: [accent, velvet, knit], throw_mat: [velvet, knit, accent], pillows: [[sheet, .70, .50], [knit, .60, .46]]}
   kitchen:  {fronts: frame, pull: knob, top: .03, oven_under: true, upper_mat: upper, tall_mat: upper, shelf: false}
   closet:   {how: frame, pull: knob}
   fronts:   frame

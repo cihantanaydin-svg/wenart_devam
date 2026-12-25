@@ -17,3 +17,70 @@ numbers and pages stand in the `manifest.json` files under `assets/references/<r
 | facade | white render or pale wood, dark thin roof edge, wood at doors and deck, real clouds, trees taller than the eaves behind the house |
 
 What the photos never have: beige walls, five kinds of wood, shiny floors, an empty wall over a long sofa, everything new and straight.
+
+## Industrial
+Looked at: 67 places filled with 65 single photos of Unsplash (images.unsplash.com, normal Unsplash licence, free for commercial use), picked out of about 560: living 10, dining 8, kitchen 9, bedroom 8, bathroom 8, hall 8, terrace 7, facade 9. Two photos serve in two rooms. Address, licence and what each one shows stand in the `manifest.json` files under `/home/user/work/refs/industrial/<room>/`. Pictures by makers of 3D rooms on Unsplash (many "living room" photos with numbers from 1615.. to 1618..) are renders and were left out. Not enough purely industrial homes could be found, so dining takes 3 cafes and 2 rooms of other styles, the hall takes offices, bedroom, bathroom and terrace take modern houses and hotels: use those for light and composition, not for furniture.
+
+| room | what makes it good |
+|---|---|
+| living | brick on at least one wall, brown rather than red (measured #8a5f3f to #b8aea4), the rest white or grey plaster; **one** tufted or square leather sofa, cognac to oxblood (#755c57 to #ba8d64), the other seats charcoal; a low table of old wood on black steel; dark brown or honey planks, a worn grey rug or a hide; steel windows without sheers; a plant as tall as a person; a bare bulb or a black dome; cushions two or three, in charcoal and oatmeal |
+| dining | thick plank table on black steel legs, chairs of leather or pressed steel, black enamel lamps with wire cages hung low (5 of 8), grey floor or old planks; on the table one vase with bare branches and a bowl, nothing more |
+| kitchen | black fronts, a wood top 4 to 5 cm thick, white brick tiles with dark joints or brick under white paint, black swan neck tap, black oven, steel hood; pans, jars and plates stand out ready; the room itself stays bright (brightest room of the set, 157 of 255 in the middle) |
+| bedroom | a grey or brick wall behind a black bed, white and grey linen, one charcoal throw across the foot, one leather or striped cushion; night tables of black steel with a wood drawer, a small steel lamp that throws warm light on the wall; raw concrete ceiling |
+| bathroom | grey stone or white brick tiles with dark joints, wood under a concrete or stone top, taps out of the wall in black, black framed mirror, white tub, small lamps in cages, charcoal towels rolled or hung |
+| hall | concrete or grey plaster, black steel frames and rails, thick wood treads, black dome lamps in a row, a long view, almost no furniture |
+| terrace | black steel frames, grey slabs, old brown wood, thick grey cushions, many plants in rust or clay coloured pots, warm small lamps |
+| facade | dark metal, dark long brick or bare cement, black window frames, thin dark roof edge, one warm wood or brick part, trees higher than the house |
+
+Measured (middle of the brightness from 0 to 255): living 128, dining 119, kitchen 157, bedroom 142, bathroom 134, hall 121, terrace 127, facade 117: clearly darker than Scandinavian, but never black. In every room 10 to 25 % of the picture is nearly black (#1c1916 to #262321), 30 to 50 % is a warm grey (#8f8b85 to #cac7c5), wood and leather together only 5 to 20 %. Walls: grey plaster 146 to 198, concrete ceiling #aba8a4, brick 101 to 175, concrete floor #5e5e5c to #949599. Light: large windows with thin black bars, hard sun on the floor, small warm lamps in a cool shell.
+
+What the photos never have: pastel colours, white lacquer, gold, patterns with flowers, thin elegant legs, sheers with frills, a row of small ornaments, two kinds of brick in one room, a room that is only brown (grey and black always hold it), a plant smaller than a chair standing alone, brick on the beam with plaster below it.
+
+What it means here: the walls outside are plaster on the sheets and stay plaster, so the facade is bare cement with trowel clouds, dark surrounds, board marked concrete under the eaves, black steel and rusted pots. Inside: aged brick in the living room and behind the bed, the same idea under white paint in the kitchen, cement plaster elsewhere, formwork concrete on the ceilings of living, dining and bedrooms.
+
+Sources: Unsplash (https://unsplash.com/license), single photos by address `https://images.unsplash.com/photo-<number>`. Commercial use: yes. The photos are only looked at.
+
+## Japandi
+Looked at: 70 photos of Unsplash (normal Unsplash licence, free for commercial use, single addresses under images.unsplash.com): living 10, dining 8, kitchen 8, bedroom 10, bathroom 9, hall 8, terrace 8, facade 9. Numbers,
+addresses and what each one shows stand in the `manifest.json` files under `/home/user/work/refs/japandi/<room>/` (not in git). About a third is pure Japandi (living 1622866306950, dining 1577140917170, bedroom 1617325247661 and 1600566753051, bath 1507652313519, hall 1597072689227, terrace 1560750588 and
+1617850687395). The rest are modern timber, Scandinavian or hotel rooms, kept for light, materials and composition; dining, kitchen and facade are the weakest sets. Pictures that looked computer made were left out, even good ones.
+
+| room | what makes it good |
+|---|---|
+| living | walls are plain and one step darker than white (grey-warm, red only 6 above blue of 255); the sofa is low, long and heavy, mushroom, greige or cream, on a dark or timber base; beside it chairs one can see through: timber sling, paper cord, black frame; low round tables in black wood or stone; a jute or wool rug without pattern or with broad quiet stripes, larger than the group; one large pale picture or an empty wall; bare or dry branches in a clay jar; one dark linen throw |
+| dining | a thick timber or black table with rounded corners, chairs of one kind with a curved back or spindles, one lamp low over it, one jar with branches and one bowl, wall behind empty |
+| kitchen | flat fronts without handles, oak or greige or black, often two of them; dark or stone top with a sharp edge; black tap and oven; nothing on the wall cabinets; two or three things on the top (jar, board, bowls); a big window does the lighting; oak or stone floor |
+| bedroom | a low platform or a bed on a plinth; behind it a timber panel, or lime plaster with nothing on it; washed linen in white, stone and grey that lies crumpled; one deeper throw; a night table as low as the mattress; one small warm lamp or black pendant; curtains to the floor on a track one does not see |
+| bathroom | large quiet tiles or plaster, grey-warm, joints in the same tone; oak drawers that hang free under a stone top; bowl basin; black taps out of the wall; round or plain mirror; warm lamp against a rather dark room; dark or rolled towels; one plant |
+| hall | lime plaster, a floating shelf or a low slatted cabinet, one chair, two things on it, much bare wall, a thin dark skirting |
+| terrace | grey-brown or dark deck, low timber chairs with grey or linen pads, round concrete or clay pots, dark green pool, dense leaves before a clay wall |
+| facade | timber boards or clay-coloured stone beside black, thin dark roof edge, deep eaves with timber underneath, black frames, few plants of one kind, one old tree |
+
+Measured (k-means on small copies, light 0 to 255, middle of each set; in brackets our 95 Scandinavian photos): mean light of the picture living 168 (154), dining 144 (162), bedroom 150 (153), bath 137 (159), terrace 123 (142), facade 98 (115). So Japandi is darker than Scandinavian at the table, in the bath and outside, not in the living room. Largest wall colour: living 209, dining 192, kitchen 197, bedroom 164, bath 158. Share of nearly black in the facades 39 % (20 %).
+Wood as it looks in the photo: #8b6e53 (living), #846448 (dining), #a07b5c (kitchen), #705440 (bedroom): brown with red about 1.7 times blue, not orange.
+
+What the photos hardly ever have: snow white walls, red or orange wood, more than two woods, chrome beside black, shiny vases, small patterns, many small pictures, curtain rods with rings, high headboards with buttons, more than two cushions at one end of a sofa, a table full of things.
+
+What this means for us (tried on the villa): 1. a plaster with trowel marks (`clay_plaster`, dyed) says more than any beige paint. 2. Slats behind the bed only to 1.16 m, with one wide picture on the plaster above; the full wall of slats was loud and orange. 3. One big paper lamp over the table, not two. 4. Slim track (`rail: trim`) instead of rod and rings. 5. Clay jars matt (`kind: paint` with grain); `ceramic` always shines. 6. Library cloth and wood come out about 1.3 to 1.5 times lighter than the dye that is written, so write them darker.
+
+## Mediterranean
+Looked at: 53 photos of Unsplash (normal Unsplash licence, free for commercial use; one of them stands in two rooms): living 7, dining 5, kitchen 8, bedroom 8, bathroom 4, hall 5, terrace 9, facade 8. They lie in `/home/user/work/refs/mediterranean/<room>/`, each folder with a `manifest.json` (address, licence, what it shows). There is no search page we can reach, so about 400 addresses were tried from memory. Terrace, facade and most bedrooms are really Mediterranean. Living, dining, bathroom and hall gave fewer than 8, and 16 of all photos are of neighbouring styles (marked `neighbour` in the manifest, used only for light, plaster, rattan and composition). Photos that looked like renders were left out, except one hall picture (1567016376408), kept for its light and marked as doubtful.
+
+| room | what makes it good |
+|---|---|
+| living | a rough lime wall that shows the hand of the plasterer, cream to warm grey (`#cfc8be`, `#bfb8ab`, `#b9a595` where the light is weak), never flat white; one dark rattan or wicker chair that stands free; loose pale linen on the sofa; a flat woven rug with stripes or a line pattern; terracotta pots with one olive, palm or cactus; one rust coloured cushion, the rest is linen |
+| dining | a heavy table of red brown or grey brown wood (`#4c3523` to `#736552`), its boards visible, open to the garden; wood or rush chairs, outside painted white or sea green and worn; one bowl with fruit or one jug with branches, nothing else; pale floor, sun on it |
+| kitchen | framed fronts, cream or sage, small round knobs; small hand made glazed tiles in white, each a little different; thick wood boards as shelves; red clay or orange pots, boards and jugs standing ready; warm wall `#e3d0bd` |
+| bedroom | plaster behind the bed, cream or ochre, lit from the side; black iron bed, dark carved wood or a low box of old wood (`#866e4e`, `#624f38`); white creased linen, one rust, striped or olive piece on it; striped or rush rug; lantern or small lamp at the wall; thin linen curtain down to the floor |
+| bathroom | rough wall or small glazed tiles, stone top or stone tub, wood beside it, one green plant or dry branch, round or old wood mirror, warm light |
+| hall | arches one behind the other, terracotta or stone underfoot, a chest or table in old wood, a clay vessel with dry branches, black iron |
+| terrace | white wall with soft edges, terracotta or pale stone paving, chairs of cane or weathered wood with thick cream cushions, clay pots in groups, pool blue green |
+| facade | lime render, white (`#dbdadb` in the shade, almost pure white in the sun) or ochre (`#bc6a44` in the lanes), clay tiles, brown wood or sea green and blue at doors and windows, black iron, clay pots, pine, palm or bougainvillea, a clear blue sky |
+
+Measured (k-means over each photo): the largest colours are cream and warm grey, then brown wood; terracotta takes at most a tenth of an inside picture; the only cool colours are sky, pool and painted wood. In good rooms the sun enters low and draws the window on wall or floor.
+
+What the photos never have: cold or shiny white walls, chrome, high gloss, orange pine, straight machine edges on plaster, more than one strong colour in a room, thin modern legs, a full set of matching furniture, blue and white souvenirs.
+
+What the kit needs for it: inside walls from the photographed plaster `clay_plaster` dyed cream (painted walls look flat); the same photo dyed terracotta gives the floor tiles (`differ: .40`, no `mixed` together with `stone`: it turns the tiles almost white); worktops from the same plaster, because our own travertine reads as pale wood; rust cloth needs little blue (`#98603a`), or it turns pink in the light of the rooms.
+
+Sources (`images.unsplash.com/photo-<number>`): living 1519642918688, 1560750588, 1533044309907, 1616940844649, 1585128792020, 1552242718, 1540574163026; dining 1604578762246, 1519643381401, 1601581875309, 1537047902294, 1487015307662; kitchen 1609347744403, 1556912167, 1556912173, 1556909172, 1556909212, 1586208958839, 1574739782594, 1590794056226; bedroom 1559841644, 1617325247661, 1616627561950, 1613553474179, 1530629013299, 1583845112203, 1499916078039, 1582719478250; bathroom 1507652313519, 1560448075, 1552321554, 1584622650111; hall 1573052905904, 1533105079780, 1556020685, 1513161455079, 1567016376408; terrace 1469796466635, 1532323544230, 1601581875309, 1586611292717, 1572331165267, 1445019980597, 1543489822, 1575517111478, 1566073771259; facade 1416331108676, 1523217582562, 1515859005217, 1504512485720, 1512917774080, 1564501049412, 1535827841776, 1580587771525. The full addresses stand in the manifests.
