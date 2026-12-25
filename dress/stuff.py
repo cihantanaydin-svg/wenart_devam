@@ -97,6 +97,9 @@ class Net:
 
 
 # ------------------------------------------------------------------ helpers
+UPRIGHT = {"oak_veneer_01", "walnut_veneer", "white_oak_veneer", "wood_floor", "kitchen_wood", "synthetic_wood", "plank_flooring_04", "wood_planks_grey", "wood_table_001", "laminate_floor_03", "japanese_cedar_planks", "sapele_veneer"}     # photos in which the grain runs upwards; in all others it runs to the right
+
+
 def _maps(n, tex, u, v, turn=False, res="2k", scale=1.0):
     """a photographed surface at its real size -> colour, roughness, normal map (sockets)"""
     m = A.haven(tex, res); su, sv = (s * scale for s in m["size"]); q = n.xy(n.div(v, sv), n.div(u, su)) if turn else n.xy(n.div(u, su), n.div(v, sv)); out = {k: n.image(m[k], q, data=k != "color") for k in ("color", "rough", "normal", "height", "metal") if k in m}; return out
@@ -160,25 +163,27 @@ def paint(n, k):
 
 
 def render(n, k):
-    """outside render: mineral grain one can see from near, faint weather from far"""
-    p = n.node("ShaderNodeTexCoord", 3); g = n.noise(p, k.get("grain", 160.0), 4.0, .65); far = n.noise(p, .35, 3.0); fine = n.noise(p, 2.2, 4.0); u, v = n.uv()
-    c = n.tone(n.node("ShaderNodeRGB", at={}), 1, 1); c.node.inputs["Color"].default_value = rgb(k["colour"]); [n.t.nodes.remove(l.from_node) for l in list(c.node.inputs["Color"].links)]; c.node.inputs["Color"].default_value = rgb(k["colour"])
-    n.put(c.node, "Value", n.add(1 - .05 * k.get("weather", 1.0), n.mul(n.add(n.mul(far, .6), n.mul(fine, .4)), .10 * k.get("weather", 1.0))))
-    n.end(Base_Color=c, Roughness=.92, Specular_IOR_Level=.25, Normal=n.bump(g, 1.0, .0011 * k.get("relief", 1.0), n.bevel(k.get("edge", .008))))
+    """outside render: mineral grain one can see from near; the weather where it really works: a darker foot, thin runs below edges, an uneven coat"""
+    p = n.node("ShaderNodeTexCoord", 3); w = k.get("weather", 1.0); g = n.noise(p, k.get("grain", 160.0), 4.0, .65); far = n.noise(p, .35, 3.0); fine = n.noise(p, 2.2, 4.0); u, v = n.uv(); z = n.split(n.node("ShaderNodeNewGeometry", 0))[2]
+    runs = n.noise(n.xy(n.mul(u, 9.0), n.mul(v, .35)), 1.0, 3.0, .6); foot = n.mul(n.step(n.add(z, n.mul(n.sub(fine, .5), .5)), .05, .55, 1.0, 0.0), .13 * w)
+    val = n.sub(n.sub(n.add(1 - .06 * w, n.mul(n.add(n.mul(far, .55), n.mul(fine, .45)), .12 * w)), foot), n.mul(n.step(runs, .60, .82), .045 * w)); q = n.node("ShaderNodeRGB"); q.default_value = rgb(k["colour"]); c = n.tone(q, n.add(1.0, n.mul(foot, 1.5)), val)
+    n.end(Base_Color=c, Roughness=.92, Specular_IOR_Level=.25, Normal=n.bump(n.add(n.mul(g, .0011 * k.get("relief", 1.0)), n.mul(fine, .0016 * k.get("relief", 1.0))), 1.0, 1.0, n.bevel(k.get("edge", .0025))))
 
 
 def boards(n, k):
     """a floor of real planks: each board shows its own piece of the wood"""
     u, v = n.uv(); w, l = k.get("wide", .18), k.get("long", 2.2); r, lx, ly, e = grid(n, u, v, l, w, loose=True); m = A.haven(k["wood"], k.get("res", "2k"))["size"]
-    M = _maps(n, k["wood"], n.add(lx, n.mul(r[0], 7.0)), n.add(ly, n.mul(r[1], 5.0)), turn=k.get("turn", True), res=k.get("res", "2k"))
+    M = _maps(n, k["wood"], n.add(lx, n.mul(r[0], 7.0)), n.add(ly, n.mul(r[1], 5.0)), turn=k.get("turn", k["wood"] in UPRIGHT), res=k.get("res", "2k"))
     c = n.tone(_tint(n, M["color"], k), k.get("sat", 1.0), n.add(k.get("val", 1.0) * (1 - k.get("differ", .22) / 2), n.mul(r[2], k.get("differ", .22)))) ; j = n.step(e, 0.0, k.get("joint", .0012)); c = n.mix(j, k.get("gap", "#3a2f25"), c)
+    if k.get("screw"):                                         # two screws over every joist
+        q = n.math("ABSOLUTE", n.sub(n.mul(n.frac(n.div(n.add(lx, .03), k["screw"])), k["screw"]), .03)); y_ = n.low(n.math("ABSOLUTE", n.sub(ly, .025)), n.math("ABSOLUTE", n.sub(ly, w - .025))); d_ = n.math("SQRT", n.add(n.mul(q, q), n.mul(y_, y_))); c = n.mix(n.step(d_, .0028, .0042), "#4c4843", c)
     h = n.add(n.mul(n.step(e, 0.0, .003), k.get("bevel", .0009)), n.mul(n.add(n.mul(n.sub(r[0], .5), lx), n.mul(n.sub(r[1], .5), n.mul(ly, 4.0))), .0011))
     n.end(Base_Color=c, Roughness=_gloss(n, M.get("rough"), dict(k, gloss=k.get("gloss", .45))), Specular_IOR_Level=.45, Coat_Weight=k.get("oil", .0), Coat_Roughness=.25, Normal=n.bump(h, 1.0, 1.0, _normal(n, M, dict(relief=k.get("relief", .35)))))
 
 
 def tiles(n, k):
     """tiles with joints. size: [wide, high]; stone: a photographed surface, each tile its own piece; or one colour"""
-    u, v = n.uv(); w, h = k["size"]; r, lx, ly, e = grid(n, u, v, w, h, k.get("shift", 0.0)); jw = k.get("joint", .002); flat = n.step(e, jw / 2, jw / 2 + .0006); differ = k.get("differ", .05)
+    u, v = n.uv(); v = n.sub(v, k.get("start", 0.0)); w, h = k["size"]; r, lx, ly, e = grid(n, u, v, w, h, k.get("shift", 0.0)); jw = k.get("joint", .002); flat = n.step(e, jw / 2, jw / 2 + .0006); differ = k.get("differ", .05)
     if k.get("stone"):
         M = _maps(n, k["stone"], n.add(lx, n.mul(r[0], 9.0)), n.add(ly, n.mul(r[1], 9.0)), res=k.get("res", "2k"), scale=k.get("scale", 1.0)); c = _tint(n, M["color"], k); g = _gloss(n, M.get("rough"), dict(k, gloss=k.get("gloss", .6))); nm = _normal(n, M, dict(relief=k.get("relief", .3)))
     else:
@@ -204,7 +209,7 @@ def photo(n, k):
 def wood(n, k):
     """wood of furniture and doors: grain along x of the map; oiled or lacquered"""
     u, v = n.uv(); o = n.node("ShaderNodeObjectInfo", "Random"); q = n.node("ShaderNodeUVMap", at=dict(uv_map="piece")); s = n.split(q)
-    M = _maps(n, k["wood"], n.add(u, n.mul(s[0], 3.7)), n.add(v, n.mul(s[1], 2.9)), turn=k.get("turn", True), res=k.get("res", "2k"), scale=k.get("scale", 1.0)); c = n.tone(_tint(n, M["color"], k), k.get("sat", 1.0), n.add(.95 * k.get("val", 1.0), n.mul(s[0], .1)))
+    M = _maps(n, k["wood"], n.add(u, n.mul(s[0], 3.7)), n.add(v, n.mul(s[1], 2.9)), turn=k.get("turn", k["wood"] in UPRIGHT), res=k.get("res", "2k"), scale=k.get("scale", 1.0)); c = n.tone(_tint(n, M["color"], k), k.get("sat", 1.0), n.add(.95 * k.get("val", 1.0), n.mul(s[0], .1)))
     nm = _normal(n, M, dict(relief=k.get("relief", .25))); e = n.bevel(k.get("edge", .0015))
     n.end(Base_Color=c, Roughness=_gloss(n, M.get("rough"), dict(k, gloss=k.get("gloss", .45))), Specular_IOR_Level=.45, Coat_Weight=k.get("coat", 0.0), Coat_Roughness=.15, Normal=n.bump(M["height"], .4, .0004, e) if "height" in M else e)
 
@@ -229,7 +234,8 @@ def ceramic(n, k): n.end(Base_Color=k.get("colour", "#f4f2ee"), Roughness=1 - k.
 def glass(n, k):
     """window glass: light and shadow go straight through, the pane mirrors like a real one (two faces, 4 % each at right angles)"""
     back = n.node("ShaderNodeNewGeometry", None).outputs["Backfacing"]; f = n.node("ShaderNodeFresnel", IOR=n.add(n.mul(back, 1 / 1.5 - 1.5), 1.5)); lp = n.node("ShaderNodeLightPath", None)          # from behind too: the light is not bent here, so it must not be trapped in the pane
-    t = n.node("ShaderNodeBsdfTransparent", Color=rgb(k.get("colour", "#f3f7f5"))); g = n.node("ShaderNodeBsdfGlossy", Color=(1, 1, 1, 1), Roughness=k.get("rough", 0.0))
+    q = n.node("ShaderNodeRGB"); q.default_value = rgb(k.get("colour", "#f3f7f5")); nd = n.node("ShaderNodeValue"); nd.default_value = 1.0; nd.node.name = "view"          # set per view in dress/shot.py: only what the camera sees through the pane, not the light that comes in
+    t = n.node("ShaderNodeBsdfTransparent", Color=n.tone(q, 1.0, n.add(1.0, n.mul(lp.outputs["Is Camera Ray"], n.sub(nd, 1.0))))); g = n.node("ShaderNodeBsdfGlossy", Color=(1, 1, 1, 1), Roughness=k.get("rough", 0.0))
     see = n.math("MAXIMUM", lp.outputs["Is Shadow Ray"], lp.outputs["Is Diffuse Ray"]); m = n.node("ShaderNodeMixShader", None); n.put(m, 0, n.mul(f, n.sub(1.0, see))); n.put(m, 1, t); n.put(m, 2, g); n.close(m.outputs[0])
 
 

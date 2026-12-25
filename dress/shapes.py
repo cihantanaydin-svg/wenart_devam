@@ -109,12 +109,13 @@ def dye(obs, rules, height=None):
         if b is None: continue
         s = b.inputs["Base Color"]; src = s.links[0].from_socket if s.is_linked else None
         if src is None: src = n.node("ShaderNodeRGB"); src.default_value = s.default_value
-        grey = n.t.nodes.new("ShaderNodeRGBToBW"); n.t.links.new(src, grey.inputs[0]); z = n.split(n.node("ShaderNodeNewGeometry", 0))[2]; hsv = n.t.nodes.new("ShaderNodeSeparateColor"); hsv.mode = "HSV"; n.t.links.new(src, hsv.inputs[0]); c = src
+        grey = n.t.nodes.new("ShaderNodeRGBToBW"); n.t.links.new(src, grey.inputs[0]); z = n.node("ShaderNodeAttribute", 2, at=dict(attribute_name="up")); hsv = n.t.nodes.new("ShaderNodeSeparateColor"); hsv.mode = "HSV"; n.t.links.new(src, hsv.inputs[0]); c = src
         for r in reversed(rules):
             f = 1.0
-            if "over" in r: f = n.mul(f, n.math("GREATER_THAN", z, (height or 0) + r["over"]))
-            if "under" in r: f = n.mul(f, n.math("LESS_THAN", z, (height or 0) + r["under"]))
+            if "over" in r: f = n.mul(f, n.math("GREATER_THAN", z, r["over"]))
+            if "under" in r: f = n.mul(f, n.math("LESS_THAN", z, r["under"]))
             if "sat" in r: f = n.mul(f, n.step(hsv.outputs[1], r["sat"] - .06, r["sat"] + .06))
+            if "hue" in r: f = n.mul(f, n.mul(n.math("GREATER_THAN", hsv.outputs[0], r["hue"][0]), n.math("LESS_THAN", hsv.outputs[0], r["hue"][1])))
             if "grey" in r: f = n.mul(f, n.step(hsv.outputs[1], r["grey"] - .06, r["grey"] + .06, 1.0, 0.0))
             rel = n.div(grey.outputs[0], max(stuff.mean(src, r.get("sat"), r.get("grey")), .01)); k = n.math("POWER", n.math("MAXIMUM", rel, .02), r.get("depth", .8)); q = n.t.nodes.new("ShaderNodeCombineColor"); [n.put(q, i, n.mul(k, stuff.rgb(r["colour"])[i])) for i in range(3)]; c = n.mix(f, c, q.outputs[0])
         n.t.links.new(c, s)

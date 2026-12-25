@@ -7,5 +7,6 @@
 | 2026-12-25 06:05 | nmxa7wfdiy1rg2 | GeForce RTX 4090 | 3 | 0.05 | real07 Scandinavian, first round |
 | 2026-12-25 06:09 | p6dhipwrmppxyo | GeForce RTX 4090 | 14 | 0.21 | real07 Scandinavian, first round |
 | 2026-12-25 06:26 | 1c3qr3dt59xfjq | GeForce RTX 4090 | 9 | 0.14 | real07 Scandinavian, pictures for the first review |
+| 2026-12-25 06:48 | sceqtsgjw67n6i | GeForce RTX 4090 | 60 | 0.89 | real07 Scandinavian, round 2 (running, worst case) |
 
-Together 0.59 USD of 100.
+Together 1.48 USD of 100.

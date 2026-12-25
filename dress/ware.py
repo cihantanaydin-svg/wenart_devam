@@ -91,11 +91,13 @@ def shower(g, w, d, s, glass=("front",), door=.0, tray=True, h=2.0, head="round"
     """w along the back wall, d out of it. glass: which open sides carry a pane: front, left, right"""
     t = s.get("frame", s["tap"]); X = w / 2
     if tray: g.loft(pebble(outline(w - .004, d - .004, .012, 4) + (0, -d / 2), .0, .028, .006), s.get("tray", dict(kind="lacquer", colour="#eceae4", gloss=.35))); g.block((-X + .06, -.075, .0275), (X - .06, -.035, .0295), t, .0008)
-    gl = dict(kind="glass", colour="#eef5f2")
+    gl = dict(kind="glass", colour="#fafdfb"); edge = dict(kind="tinted", colour="#a9cbbb")
     for k in glass:
         if k == "front": a, b = (-X + door, -d + .010), (X - .012, -d + .018)
         else: x = -X if k == "left" else X - .008; a, b = (x, -d + .010), (x + .008, -.012)
-        g.block((a[0], a[1], .03), (b[0], b[1], h), gl, 0); g.block((a[0] - .001, a[1] - .001, .028), (b[0] + .001, b[1] + .001, .036), t, .0005); g.block((a[0] - .001, a[1] - .001, h - .004), (b[0] + .001, b[1] + .001, h + .006), t, .0005)
+        g.block((a[0], a[1], .03), (b[0], b[1], h), gl, 0); g.block((a[0] - .002, a[1] - .002, .026), (b[0] + .002, b[1] + .002, .042), t, .001); g.block((a[0], a[1], h), (b[0], b[1], h + .002), edge, 0)          # clear pane, green only at its edge, a rail at the foot, clamps at the wall
+        if k == "front": g.block((a[0], a[1], .03), (a[0] + .002, b[1], h), edge, 0); [g.block((b[0] - .05, a[1] - .008, z), (b[0] + .012, b[1] + .008, z + .05), t, .002) for z in (.28, h - .30)]
+        else: g.block((a[0], a[1], .03), (b[0], a[1] + .002, h), edge, 0); [g.block((a[0] - .008, b[1] - .05, z), (b[0] + .008, b[1] + .012, z + .05), t, .002) for z in (.28, h - .30)]
     m = s["tap"]; x = 0; z = 1.10; g.block((x - .13, -.045, z - .018), (x + .13, -.008, z + .018), m, .008); [g.tube([(x + e * .13, -.027, z), (x + e * .175, -.027, z)], .019, m, n=32) for e in (-1, 1)]; g.tube([(x, -.03, z + .015), (x, -.045, z + .10), (x, -.045, 2.12), (x, -.06, 2.16), (x, -.36, 2.16), (x, -.38, 2.145), (x, -.38, 2.11)], .009, m, soft=2)
     if head == "round": g.lathe([(.012, .012), (.02, .006), (.124, .004), (.125, 0), (.124, -.004), (.0005, -.004)], m, at=(x, -.38, 2.105))
     else: g.block((x - .125, -.505, 2.10), (x + .125, -.255, 2.108), m, .002)
@@ -104,14 +106,19 @@ def shower(g, w, d, s, glass=("front",), door=.0, tray=True, h=2.0, head="round"
 
 def tub(g, o, s, h=.56, rim=.035, deep=.42, skirt=None):
     """a bath with any outline (points round its middle): shell with a soft rim, apron down to the floor"""
-    o = np.asarray(o); w = np.ptp(o, axis=0); k = lambda a: 1 - 2 * a / w; R = [ring(o, 0, k(.012)), ring(o, h - .03, k(.006)), ring(o, h - .012, 1.0), ring(o, h - .003, k(.002)), ring(o, h, k(.010)), ring(o, h, k(rim - .008)), ring(o, h - .006, k(rim)), ring(o, h - .08, k(rim + .012)), ring(o, h - deep * .6, k(rim + .05)), ring(o, h - deep * .92, k(rim + .10)), ring(o, h - deep, k(rim + .19)), ring(o, h - deep - .002, .15)]; g.loft(R, dict(kind="ceramic", gloss=.88), caps=(False, True), smooth=60); g.lathe([(.0005, 0), (.03, 0), (.031, .003), (.0005, .004)], s["tap"], at=(0, 0, h - deep + .001))
+    o = np.asarray(o); w = np.ptp(o, axis=0); k = lambda a: 1 - 2 * a / w; R = [ring(o, 0, k(.012)), ring(o, h - .03, k(.006)), ring(o, h - .012, 1.0), ring(o, h - .003, k(.002)), ring(o, h, k(.010)), ring(o, h, k(rim - .008)), ring(o, h - .006, k(rim)), ring(o, h - .08, k(rim + .012)), ring(o, h - deep * .6, k(rim + .05)), ring(o, h - deep * .92, k(rim + .10)), ring(o, h - deep, k(rim + .19)), ring(o, h - deep - .002, .15)]; g.loft(R, dict(kind="ceramic", gloss=.88), caps=(False, True), smooth=60); g.lathe([(.0005, 0), (.03, 0), (.031, .003), (.0005, .004)], s["tap"], at=(0, 0, h - deep + .001)); y = o[:, 1].max() * (1 - 2 * (rim + .02) / w[1]); q = g.lathe([(.0005, .0), (.032, .0), (.034, .004), (.0005, .006)], s["tap"], at=(.10, y - .004, h - .13), n=36); q.rotation_euler = (math.radians(82), 0, 0)
+
+
+def filler(g, x, y, z, s):
+    """a bath mixer on the wall with its spout and hand shower"""
+    m = s["tap"]; g.block((x - .12, y - .05, z - .02), (x + .12, y - .012, z + .02), m, .008); [g.tube([(x + e * .12, y - .031, z), (x + e * .165, y - .031, z)], .018, m, n=28) for e in (-1, 1)]; g.tube([(x, y - .03, z - .01), (x, y - .10, z - .015), (x, y - .17, z - .03), (x, y - .175, z - .05)], .012, m, soft=2); g.block((x + .20, y - .04, z + .03), (x + .235, y, z + .07), m, .004); g.tube([(x + .217, y - .045, z + .02), (x + .217, y - .055, z + .12), (x + .217, y - .09, z + .20)], .011, m, soft=1); c = np.linspace(0, 1, 22); g.tube(np.c_[x + .217 - .19 * c, y - .045 - .03 * np.sin(c * math.pi), z + .02 - .30 * np.sin(c * math.pi) * (1 - .15 * c) - .03 * c], .006, m, n=10)
 
 
 def bottles(g, at, s, seed=0, kinds=("pump", "jar", "low")):
     """a small still life for a basin top: a pump bottle, a jar with a lid, a dish with soap"""
     r = np.random.default_rng(seed); x, y, z = at; tones = s.get("bottles", ["#7a4a22", "#e9e4d8", "#2b2b2a"])
     for i, k in enumerate(kinds):
-        p = (x + i * .085 + r.uniform(-.008, .008), y + r.uniform(-.02, .02), z)
+        p = (x + i * (.105 if len(kinds) > 1 else 0), y + (.012, -.018, .015)[i % 3], z)
         if k == "pump": a = .033; m = dict(kind="tinted", colour=tones[0]); g.lathe([(a - .003, 0), (a, .003), (a, .125), (a - .006, .137), (.013, .145), (.013, .155)], m, at=p); g.lathe([(.015, .150), (.015, .168), (.005, .170), (.005, .19)], BLACK, at=p); g.tube([(p[0], p[1], z + .19), (p[0], p[1] - .036, z + .192), (p[0], p[1] - .040, z + .186)], .0048, BLACK); g.block((p[0] - .011, p[1] - .02, z + .186), (p[0] + .011, p[1] + .012, z + .196), BLACK, .003); g.sheet(np.array([[(p[0] + (a + .0004) * math.sin(t), p[1] - (a + .0004) * math.cos(t), z + q) for t in np.linspace(-.9, .9, 14)] for q in (.03, .095)]), np.zeros((2, 14, 2)), dict(kind="lacquer", colour="#f1ede2", gloss=.15))
         elif k == "jar": g.lathe([(.036, 0), (.038, .003), (.038, .07), (.036, .073)], dict(kind="ceramic", colour=tones[1]), at=p); g.lathe([(.039, .073), (.039, .083), (.037, .086), (.0005, .086)], s["wood"], at=p)
         elif k == "low": g.lathe([(.05, 0), (.06, .006), (.064, .014), (.060, .014), (.05, .008), (.0005, .007)], dict(kind="ceramic", colour=tones[1]), at=p); g.loft([ring(q[:, :2] * .5, q[0, 2] * .7 + .008) for q in pebble(outline(.15, .09, .03, 5), 0, .035, .012)], dict(kind="wax", colour="#e7dcc4"), at=p)
@@ -132,8 +139,20 @@ def fronts(g, x0, x1, z0, z1, y, s, n=1, how="slab", mat="front", pull="bar", ro
             a, b, c, d = x0 + i * L + .0015, x0 + (i + 1) * L - .0015, z0 + j * H + .0015, z0 + (j + 1) * H - .0015; m = s[mat]
             if how == "frame" and b - a > .16 and d - c > .16: f = .058; [g.block(p, q, m, .0012) for p, q in (((a, y - .021, c), (a + f, y, d)), ((b - f, y - .021, c), (b, y, d)), ((a + f, y - .021, c), (b - f, y, c + f)), ((a + f, y - .021, d - f), (b - f, y, d)))]; g.block((a + f - .002, y - .012, c + f - .002), (b - f + .002, y - .001, d - f + .002), m, 0)
             elif how == "flute": k = max(2, int((b - a) / .024)); g.block((a, y - .010, c), (b, y, d), m, .001); [g.lathe([(.0105, 0), (.0105, d - c)], m, at=(a + (q + .5) * (b - a) / k, y - .010, c), n=12) for q in range(k)]
-            else: g.block((a, y - .020, c), (b, y, d), m, .0015, grain=2 if d - c > b - a else 0)
+            else: g.block((a, y - .020, c), (b, y, d), m, .0015, grain=2)
             if pull == "bar":
                 if row > 1 or d - c < .4: g.tube([((a + b) / 2 - min(.09, (b - a) * .3), y - .052, d - .045), ((a + b) / 2 + min(.09, (b - a) * .3), y - .052, d - .045)], .005, s["metal"], n=12); [g.tube([((a + b) / 2 + e * min(.07, (b - a) * .24), y - .052, d - .045), ((a + b) / 2 + e * min(.07, (b - a) * .24), y - .018, d - .045)], .004, s["metal"], n=10) for e in (-1, 1)]
                 else: x = b - .04 if i % 2 == 0 and n > 1 or n == 1 else a + .04; zz = (c + .75, c + .93) if d - c > 1.3 else (d - .22, d - .05) if z0 < .5 else (c + .05, c + .22); g.tube([(x, y - .052, zz[0]), (x, y - .052, zz[1])], .005, s["metal"], n=12); [g.tube([(x, y - .052, q), (x, y - .018, q)], .004, s["metal"], n=10) for q in (zz[0] + .02, zz[1] - .02)]
             elif pull == "knob": x = b - .032 if i % 2 == 0 else a + .032; g.lathe([(.006, 0), (.006, .012), (.013, .016), (.014, .022), (.0005, .027)], s["metal"], at=(x if row == 1 else (a + b) / 2, y - .02, (d - .06 if z0 < .5 else c + .06) if row == 1 else (c + d) / 2), n=24).rotation_euler = (math.pi / 2, 0, 0)
+
+
+def sconce(g, s, how="tube", on=True, watt=5, kelvin=2800):
+    """a wall lamp: a short tube that lights up and down, or a glass globe on an arm. Back at y = 0, its middle at z = 0"""
+    from .things import LUX, bulb
+    import bpy
+    m = s.get("sconce", s["metal"])
+    if how == "globe": g.lathe([(.045, 0), (.045, .012), (.02, .016)], m, n=36).rotation_euler = (math.pi / 2, 0, 0); g.tube([(0, -.01, 0), (0, -.09, 0), (0, -.095, .02)], .008, m, soft=1); r = .06; g.lathe([(max(r * math.sin(a), .001), .02 + r - r * math.cos(a)) for a in np.linspace(.3, math.pi - .001, 30)], dict(kind="glow", kelvin=kelvin, strength=.55), at=(0, -.095, 0)); L = ((0, -.095, .08),)
+    else: g.block((-.03, -.03, -.05), (.03, 0, .05), m, .003); g.lathe([(.034, -.085), (.036, -.085), (.036, .085), (.034, .085), (.034, -.085)], m, at=(0, -.066, 0), n=36); [g.lathe([(.0005, z), (.033, z)], dict(kind="glow", kelvin=kelvin, strength=2.2), at=(0, -.066, 0)) for z in (-.07, .07)]; L = ((0, -.066, -.09), (0, -.066, .09))
+    for k, q in enumerate(L):
+        l = bpy.data.lights.new(g.name + " light", "POINT" if how == "globe" else "SPOT"); l.energy = watt * LUX * (1 if how == "globe" else 3); l.shadow_soft_size = .03; l.use_temperature = True; l.temperature = kelvin; o = bpy.data.objects.new(l.name, l); g.col.objects.link(o); o.location = q; o["lamp"] = watt; g.obs.append(o)
+        if how != "globe": l.spot_size = math.radians(80); l.spot_blend = .8; o.rotation_euler = (0 if k == 0 else math.pi, 0, 0)

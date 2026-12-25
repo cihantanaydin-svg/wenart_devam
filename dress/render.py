@@ -41,12 +41,14 @@ def views(S, V, names, st, site, sty):
     sc = bpy.context.scene; note = {}; suns = {}; W = set()
     for n in names:
         v = V[n]; az, el = light.sun_at(S.LAT, v.get("day", 172), v["hour"]); k = f"{v.get('day', 172)}_{v['hour']}"
-        if k not in suns: old = set(bpy.data.objects); w = light.sky(az, el, S.NORTH, clouds=v.get("clouds", .8), haze=v.get("haze", 1.3)); w.name = "sky " + k; w.use_fake_user = True; suns[k] = (w.name, [o for o in bpy.data.objects if o not in old], [])
-        suns[k][2].append(n); c = light.camera(v["eye"], v["to"], v.get("lens", 24), v.get("shift", 0), stop=v.get("stop"), focus=v.get("focus"), level=v.get("level", True), ratio=v.get("ratio", 9 / 16)); c.name = f"cam {n}"; note[n] = dict(world=suns[k][0], ev=v.get("ev", 0), white=v.get("white"), look=v.get("look", "AgX - Medium High Contrast"), lamps=v.get("lamps", False), ratio=v.get("ratio", 9 / 16))
+        if k not in suns: old = set(bpy.data.objects); w = light.sky(az, el, S.NORTH, clouds=v.get("clouds", .8), haze=v.get("haze", 1.3), back=v.get("back", getattr(S, "BACK", None))); w.name = "sky " + k; w.use_fake_user = True; suns[k] = (w.name, [o for o in bpy.data.objects if o not in old], [])
+        suns[k][2].append(n); c = light.camera(v["eye"], v["to"], v.get("lens", 24), v.get("shift", 0), stop=v.get("stop"), focus=v.get("focus"), level=v.get("level", True), ratio=v.get("ratio", 9 / 16)); c.name = f"cam {n}"; note[n] = dict(world=suns[k][0], ev=v.get("ev", 0), white=v.get("white"), look=v.get("look", "AgX - Medium High Contrast"), lamps=v.get("lamps", False), ratio=v.get("ratio", 9 / 16), nd=v.get("nd", .42 if v.get("room") else 1.0), inside=bool(v.get("room")), more=v.get("more", 1))
     for w, obs, who in suns.values():
         for o in obs: o["only"] = ",".join(who)
     S.around([dict(V[n], name=n) for n in names], st); rooms = sorted({r for n in names for r in (V[n].get("room") or "all").split(",")}); F = furnish.Furnish(site, S.MAIN, S.layout(site), st); F.run(None if "all" in rooms else rooms)
     if hasattr(S, "outside"): S.outside(F)
+    from . import check
+    check.clashes(F)
     for l in bpy.data.lights:
         for o in bpy.data.objects:
             if o.data == l and "lamp" in o: o["watt"] = l.energy

@@ -2,6 +2,7 @@
 from __future__ import annotations
 import math
 import numpy as np
+import shapely
 from dataclasses import dataclass
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
@@ -20,6 +21,7 @@ class Gap:
     z0: float
     z1: float
     glass: bool
+    deep: float = 0.0       # how far the pane lies behind the wall face
 
     @property
     def w(self): return float(np.linalg.norm(self.b - self.a))
@@ -48,7 +50,7 @@ def gaps(room, parts, near=.42):
     out = []
     for n, o, t0, t1, z0, z1, u in G:
         if t1 - t0 < .3: continue                             # the glass strip of a post
-        inside = room.area.buffer(-.008); d = next((k for k in np.arange(0, .6, .01) if any(inside.contains(Point(n * (o + k) + u * t)) for t in (t0 - .16, t1 + .16))), .1); p, q = n * (o + d - .008) + u * (t0 - .05), n * (o + d - .008) + u * (t1 + .05); out.append(Gap(p, q, n, float(z0) - .05, float(z1) + .05, True))
+        inside = room.area.buffer(-.008); d = next((k for k in np.arange(0, .6, .01) if any(inside.contains(Point(n * (o + k) + u * t)) for t in (t0 - .16, t1 + .16))), .1); p, q = n * (o + d - .008) + u * (t0 - .05), n * (o + d - .008) + u * (t1 + .05); out.append(Gap(p, q, n, float(z0) - .05, float(z1) + .05, True, float(d - .008)))
     E = _edges(room.area)
     for q in polys(clean(room.reach - room.area, .07)):
         c = np.asarray(q.representative_point().coords[0]); a, b, n = min(E, key=lambda e: LineString(e[:2]).distance(q)); u = (b - a) / np.linalg.norm(b - a); t = (np.asarray(q.exterior.coords) - a) @ u; g = Gap(a + u * t.min(), a + u * t.max(), n, room.z0, room.z0 + 2.1, False)
@@ -87,13 +89,19 @@ class Furnish:
     def piece(self, name, it=None, x=None, y=None, z=None, face=None, w=None, d=None, seed=0, key=None):
         """a thing of the style's furniture family"""
         p = dict(self.P[key or name]); g = Group(name); x, y, z, face = (v if v is not None else getattr(it, k) for v, k in ((x, "x"), (y, "y"), (z, "z"), (face, "face"))); w = w or (it.w if it else None)
-        if "id" in p: T.model(g, p["id"], w=None if p.get("own") else w, turn=math.radians(p.get("turn", 0)), dyes=p.get("dye"))
+        if "id" in p: T.model(g, p["id"], w=None if p.get("own") else w, turn=math.radians(p.get("turn", 0)), dyes=p.get("dye"), most=p.get("most", .12))
         elif "make" in p: getattr(self, "make_" + p["make"])(g, w, d or (it.d if it else None), p, seed)
         self.put(g, x, y, z, face); return g
 
     def off(self, it, dx, dy):
         """a point beside a drawn piece: dx to its right, dy to its back (as seen by someone who sits in it: front is -y)"""
         a = math.radians(it.face); return it.x + dx * math.cos(a) - dy * math.sin(a), it.y + dx * math.sin(a) + dy * math.cos(a)
+
+    class home:
+        """a placed thing in its own frame for a moment, so that cloth can fall on it"""
+        def __init__(self, g): self.g = g
+        def __enter__(self): r = self.g.root; self.m = r.matrix_world.copy(); self.l, self.a = r.location.copy(), r.rotation_euler.copy(); r.location = (0, 0, 0); r.rotation_euler = (0, 0, 0); bpy_view(); return [o for o in self.g.obs if o.type == "MESH"]
+        def __exit__(self, *_): self.g.root.location, self.g.root.rotation_euler = self.l, self.a; bpy_view()
 
     # ---- the whole
     def run(self, rooms=None, lamps=False):
@@ -102,8 +110,8 @@ class Furnish:
             if rooms and k not in rooms: continue
             kind = self.s["kinds"][k]; its = [i for i in self.items if i.room == k]; f = getattr(self, "room_" + kind, None)
             if f: f(r, its)
-            self.trim(r)
-        return self.made
+            self.trim(r); self.handles(r)
+        self.levers(); return self.made
 
     # ---- free space
     def taken(self, r):
@@ -152,17 +160,50 @@ class Furnish:
         from .tags import cut_at
         kind = self.s["kinds"][r.key]; sk = self.D.get("skirting", {}); h, t = sk.get("high", .08), sk.get("thick", .014)
         if kind in ("bath", "garage", "store") or not h: return
-        solid = cut_at([p for p in self.parts if p.kind in ("wall", "frame", "stair", "door")], r.z0 + .05).buffer(.004); m = self.S[sk.get("mat", "trim")]
+        solid = cut_at([p for p in self.parts if p.kind in ("wall", "stair")], r.z0 + .05).buffer(.004); m = self.S[sk.get("mat", "trim")]
         for a, b, n in _edges(r.area):
             L = np.linalg.norm(b - a); u = (b - a) / L; line = LineString([a - n * .003, b - n * .003]); k = line & solid
             for l in getattr(k, "geoms", [k]):
                 if l.is_empty or l.length < .05: continue
                 s = sorted(((np.asarray(c) - a) @ u for c in (l.coords[0], l.coords[-1]))); g = Group("skirting"); g.block((s[0], -t, 0), (s[1], 0, h), m, .002); self.wall(g, (a, b, n), 0, r.z0 + .001)
+        if kind in ("living", "bed", "dining", "office"):
+            for e, t0, t1 in self.free_walls(r, .8)[:2]: self.socket(r, e, t0 + .22, .30, 2)
         for q in self.gap[r.key]:
             if q.glass or q.w > 1.4: continue
             e = min(_edges(r.area), key=lambda e: LineString(e[:2]).distance(Point(q.mid))); L = np.linalg.norm(e[1] - e[0]); u = (e[1] - e[0]) / L; t0 = (q.a - e[0]) @ u; t1 = (q.b - e[0]) @ u
             for t in (t1 + .16, t0 - .16):
                 if .06 < t < L - .06: self.wall(self.switch(), e, t, r.z0 + 1.05); break
+
+    def cable(self, r, x, y):
+        """from a lamp over the floor to a socket at the nearest wall"""
+        p = np.array([x, y]); e = min((e for e in _edges(r.area.simplify(.03)) if np.linalg.norm(e[1] - e[0]) > .5), key=lambda e: LineString(e[:2]).distance(Point(p))); a, b, n = e; u = (b - a) / np.linalg.norm(b - a); t = float(np.clip((p - a) @ u + .16, .15, np.linalg.norm(b - a) - .15)); q = a + u * t; g = Group("cable"); m = p + (q - p) * .5 + u * .07
+        g.tube([(p[0], p[1], .012), (*(p + (m - p) * .5), .004), (*m, .004), (*(q + n * .03), .004), (*(q + n * .022), .05), (*(q + n * .03), .20), (*(q + n * .03), .295)], .0032, dict(kind="lacquer", colour="#2a2a29", gloss=.3), n=8, soft=3); self.made.append(g); import bpy; f = self.f
+        for o in g.obs: v = np.empty(len(o.data.vertices) * 3); o.data.vertices.foreach_get("co", v); v = v.reshape(-1, 3); v[:, :2] = f.out(v[:, :2]); v[:, 2] += r.z0 + f.dz; o.data.vertices.foreach_set("co", v.astype(np.float32).ravel()); o.data.update()
+        self.socket(r, e, t, .30, 2)
+
+    def handles(self, r):
+        """window handles inside, pulls on glass doors: a building without them looks like a model"""
+        m = self.S.get("handle", self.S["metal"])
+        for q in self.gap[r.key]:
+            if not q.glass or q.z1 - q.z0 < .5: continue
+            g = Group("handle"); d = q.deep; low = q.z0 < r.z0 + .3
+            if low: [g.block((x - .012, d - .052, .92), (x + .012, d - .040, 1.18), m, .004) for x in ((q.w / 2 + .05,) if q.w < 2.4 else (q.w / 2 - .05, q.w / 2 + .05))]; [g.tube([(x, d - .046, z), (x, d - .018, z)], .006, m) for x in ((q.w / 2 + .05,) if q.w < 2.4 else (q.w / 2 - .05, q.w / 2 + .05)) for z in (.96, 1.14)]
+            else: z = (q.z1 - q.z0) * .42; x = q.w / 2 if q.w > .9 else q.w - .085; g.block((x - .014, d - .030, z - .035), (x + .014, d - .020, z + .035), m, .003); g.tube([(x, d - .025, z), (x, d - .058, z), (x, d - .062, z - .012), (x, d - .062, z - .115)], .0072, m, n=14, soft=1)
+            self.wall(g, q, 0, q.z0 if not low else r.z0)
+
+    def levers(self):
+        """lever handles on every inner door leaf, on both sides, at the end away from its hinge"""
+        from clay.world import mesh
+        hard = unary_union([r.area for r in self.rooms.values()])
+        for p in self.parts:
+            if p.kind != "door": continue
+            for c in p.solid.decompose():
+                V, _ = mesh(c); z0, z1 = V[:, 2].min(), V[:, 2].max()
+                if not 1.8 < z1 - z0 < 2.7: continue
+                q = V[:, :2]; m = q.mean(0); w, E = np.linalg.eigh(np.cov((q - m).T)); u = E[:, 1]; n = np.array([-u[1], u[0]]); L, th = np.ptp(q @ u), np.ptp(q @ n)
+                if not (.55 < L < 1.3 and th < .09): continue
+                ends = [m + u * L / 2, m - u * L / 2]; near = [min(min(np.linalg.norm(e - k) for k in (g.a, g.b)) for r in self.rooms.values() if r.z0 - .1 < z0 < r.z1 for g in self.gap[r.key] if not g.glass) if any(not g.glass for r in self.rooms.values() if r.z0 - .1 < z0 < r.z1 for g in self.gap[r.key]) else 0 for e in ends]; free = ends[int(np.argmax(near))]; v = (m - free) / np.linalg.norm(m - free); a = free + v * .065
+                for s_ in (-1, 1): g = Group("lever"); f = n * s_; k = self.S.get("handle", self.S["metal"]); g.lathe([(.025, 0), (.025, .007), (.022, .009)], k, n=28).rotation_euler = (math.pi / 2, 0, 0); x = 1 if v @ np.array([-f[1], f[0]]) > 0 else -1; g.tube([(0, 0, 0), (0, -.048, 0), (x * .012, -.052, 0), (x * .125, -.052, 0)], .0085, k, n=16, soft=1); g.lathe([(.024, 0), (.024, .006), (.021, .008)], k, at=(0, 0, -.075), n=28).rotation_euler = (math.pi / 2, 0, 0); self.put(g, *(a + f * (th / 2 - .0005)), z0 + 1.05, math.degrees(math.atan2(f[0], -f[1])))
 
     def switch(self, n=1):
         g = Group("switch"); m = self.S.get("switch", T.WHITE); g.block((-.0405, -.009, -.0405), (.0405, 0, .0405), m, .002); g.block((-.030, -.0125, -.030), (.030, -.008, .030), m, .0015); return g
@@ -208,7 +249,7 @@ class Furnish:
             x, y = self.off(a, k * (a.w / 2 + .33), .08)
             if r.area.buffer(-.2).contains(Point(x, y)): g = self.piece("side", a, x=x, y=y, face=a.face); self.hold(r, x, y, .3); h = Group("cup"); z = g.size[2]; T.books(h, (.0, .02, 0), 1, seed=5, tones=self.D.get("books", ("#d8cfc0",)), big=.8); T.bowl(h, (.02, .02, .03), .04, .075, self.S["pot2"], t=.003); self.put(h, x, y, r.z0 + z, a.face + 20)
             x, y = self.off(a, k * (a.w / 2 + .42), a.d / 2 - .02 if r.area.buffer(-.25).contains(Point(self.off(a, k * (a.w / 2 + .42), a.d / 2 - .02))) else .30)
-            if "floorlamp" in self.P: self.piece("floorlamp", a, x=x, y=y, face=a.face + k * 40); self.hold(r, x, y, .25)
+            if "floorlamp" in self.P: self.piece("floorlamp", a, x=x, y=y, face=a.face + k * 40); self.hold(r, x, y, .25); self.cable(r, x, y)
         if "pendant" in self.P: o = ct or (sofas or chairs)[0]; self.lamp_over(o.x, o.y, r)
         for k, (x, y) in enumerate(self.corners(r, .38, self.D.get("plants", 2))): self.pot(r, x, y, "plant2" if k == 0 and "plant2" in self.P else "plant", seed=k + 1); self.hold(r, x, y, .35)
         self.hang(r, self.free_walls(r, 1.0), 2, seed=self.seed)
@@ -218,24 +259,52 @@ class Furnish:
     def cushions(self, it, g, k=0):
         """a few cushions against the back, never in a row like soldiers"""
         C = self.D["cushions"]; seat = self.P[it.kind].get("seat", .44); back = self.P[it.kind].get("back", .30); w = g.size[0]; arm = self.P[it.kind].get("arm", .16); sets = [(1, 0, 0), (1, 1, .24)] if it.kind == "sofa3" else [(1, 0, 0), (1, 1, .22)]; rng = np.random.default_rng(self.seed + k)
-        for side, c, inn in sets:
-            q = C[c % len(C)]; s = q.get("size", [.48, .48]); h = Group("cushion"); x = side * (w / 2 - arm - s[0] / 2 - .02 - inn); T.cushion(h, s[0], s[1], q.get("full", .22), self.S[q["mat"]], at=(x, g.size[1] / 2 - back - .07 - inn * .45, seat), tilt=.30 + inn * .3, turn=-side * (.12 + rng.uniform(0, .12)), seed=c + 5 * k, chop=.18); self.put(h, it.x, it.y, it.z, it.face)
+        with self.home(g) as on:
+            h = Group("cushion"); lay = []
+            for side, c, inn in sets: q = C[c % len(C)]; s = q.get("size", [.48, .48]); x = side * (w / 2 - arm - s[0] / 2 - .03 - inn); lay.append(T.cushion(h, s[0], s[1], q.get("full", .24), self.S[q["mat"]], at=(x, g.size[1] / 2 - back - .16 - inn * .5, seat + .03), tilt=.26 + inn * .3, turn=-side * (.14 + rng.uniform(0, .14)), seed=c + 5 * k, chop=.10, on=on + lay))
+        self.put(h, it.x, it.y, it.z, it.face)
 
     def throw(self, it, g):
-        """a wool throw laid over seat and back near one end, simulated on simple blocks of the same size"""
-        import bpy
-        p = self.P[it.kind]; w, d, h = g.size; seat, back, arm = p.get("seat", .44), p.get("back", .30), p.get("arm", .12); q = Group("throw"); b = Group("sofa block"); b.block((-w / 2, -d / 2, 0), (w / 2, d / 2, seat + .01), T.WHITE, .05); b.block((-w / 2, d / 2 - back, 0), (w / 2, d / 2 - .02, h - .02), T.WHITE, .07); b.block((-w / 2, -d / 2, 0), (-w / 2 + arm + .02, d / 2, p.get("armtop", .62)), T.WHITE, .03); b.block((w / 2 - arm - .02, -d / 2, 0), (w / 2, d / 2, p.get("armtop", .62)), T.WHITE, .03)
-        T.drape(q, b.obs, .78, 1.75, (-w / 2 + arm + .55, -.05, h + .06), self.S[self.D.get("throw_mat", "knit")], turn=.10, seed=self.seed, frames=64, cell=.026, thick=.007, fringe=.05); [bpy.data.objects.remove(o) for o in b.obs]; self.put(q, it.x, it.y, it.z, it.face)
+        """a wool throw that falls over arm, seat and back near one end of the sofa"""
+        p = self.P[it.kind]; w, d, h = g.size; arm = p.get("arm", .12); q = Group("throw")
+        with self.home(g) as on: T.drape(q, on, 1.05, 1.55, (-w / 2 + arm + .28, -.10, h + .10), self.S[self.D.get("throw_mat", "knit")], turn=.24, seed=self.seed, frames=80, cell=.024, thick=.008, stiff=.12)
+        self.put(q, it.x, it.y, it.z, it.face)
+
+    def still(self, g, it, name="still life"):
+        """a group for things on a thing: at(x, y) gives the height of its top there"""
+        h = Group(name); h.at = lambda x, y, r=.05: T.top_at(g, x, y, r) or g.size[2]; return h
 
     def style_top(self, it, g, what):
-        """a tray, books and one tall thing: two groups, the rest of the top stays free"""
-        z = g.size[2]; w, d = g.size[0], g.size[1]; h = Group("still life"); s = self.seed; q = T.books(h, (-w * .20, d * .05, 0), 2, seed=s, turn=math.pi / 2 if w > d else 0, tones=self.D.get("books", ("#d8cfc0", "#7d8b83", "#efe9dd"))); T.bowl(h, (-w * .20, d * .05, q), .065, .05, self.S["pot2"]); T.vase(h, (w * .22, -d * .04, 0), T.VASES[self.D.get("vase", "round")], self.S["pot"], .85); T.stems(h, (w * .22, -d * .04, .16), .42, 9, seed=s, kind=self.D.get("stems", "leaf")); self.put(h, it.x, it.y, it.z + z, it.face)
+        """books with a bowl and one tall thing: two groups, the rest of the top stays free"""
+        w, d = g.size[0], g.size[1]; s = self.seed
+        with self.home(g):
+            h = self.still(g, it); x, y = -w * .24, -d * .10; z = h.at(x, y, .13); q = T.books(h, (x, y, z + .001), 2, seed=s, turn=.35, tones=self.D.get("books", ("#d8cfc0", "#7d8b83", "#efe9dd")), big=.82); T.bowl(h, (x + .01, y, z + q + .001), .065, .05, self.S["pot2"]); x, y = w * .24, d * .10; z = h.at(x, y, .06); T.vase(h, (x, y, z), T.VASES[self.D.get("vase", "round")], self.S["pot"], .80); T.stems(h, (x, y, z + .13), .44, 9, seed=s, kind=self.D.get("stems", "leaf"))
+        self.put(h, it.x, it.y, it.z, it.face)
 
     def media(self, r, it):
         """the low cabinet with the television on it, drawn at the wall"""
         g = Group("media"); w, d = it.w, min(it.d, .46); s = self.S; h = .46; leg = .12; g.block((-w / 2, -d / 2, leg), (w / 2, d / 2, h), s["wood"], .002); W.fronts(g, -w / 2 + .02, w / 2 - .02, leg + .02, h - .02, -d / 2 + .002, s, n=max(3, round(w / .6)), how=self.D.get("fronts", "slab"), mat="wood", pull="none"); [g.tube([(x, y, 0), (x, y, leg)], .009, s["metal"], n=12) for x in (-w / 2 + .12, w / 2 - .12) for y in (-d / 2 + .06, d / 2 - .06)]
         tw = min(1.45, w * .62); th = tw * .565; g.block((-tw / 2, .04, h + .07), (tw / 2, .075, h + .07 + th), dict(kind="lacquer", colour="#0b0c0d", gloss=.35), .003); g.add([(-tw / 2 + .006, .0395, h + .077), (tw / 2 - .006, .0395, h + .077), (tw / 2 - .006, .0395, h + .064 + th), (-tw / 2 + .006, .0395, h + .064 + th)], [(0, 1, 2, 3)], dict(kind="lacquer", colour="#050606", gloss=.93), smooth=0); [g.block((x - .012, -.06, h), (x + .012, .10, h + .008), T.BLACK, .003) for x in (-tw * .36, tw * .36)]; [g.block((x - .008, .045, h), (x + .008, .060, h + .08), T.BLACK, .001) for x in (-tw * .36, tw * .36)]
         T.books(g, (w * .40, 0, h), 3, seed=self.seed + 3, tones=self.D.get("books", ("#d8cfc0", "#7d8b83"))); T.vase(g, (-w * .42, 0, h), T.VASES["bottle"], s["pot2"], .9); self.put(g, it.x, it.y, it.z, it.face)
+
+    def _at(self, f, g, at, *a):
+        """a maker of a wall thing used as a part of another one"""
+        q = Group(g.name, g.col); f(q, self.S, *a)
+        for o in q.obs: o.location = (o.location.x + at[0], o.location.y + at[1], o.location.z + at[2])
+        g.obs += q.obs
+
+    def joints(self, r):
+        """silicone where tiles meet in a corner and at the floor, a slim metal edge where they turn outwards"""
+        m = self.S.get("joint", dict(kind="lacquer", colour="#d6d1c6", gloss=.35)); e = _edges(r.area.simplify(.004)); q = np.asarray(r.area.simplify(.004).exterior.coords)[:-1]; ccw = r.area.exterior.is_ccw
+        for a, b, n in e: L = float(np.linalg.norm(b - a)); g = Group("joint"); g.add([(0, 0, 0), (L, 0, 0), (L, -.005, 0), (0, -.005, 0), (0, 0, .005), (L, 0, .005)], [(3, 2, 5, 4), (0, 3, 4), (1, 5, 2)], m, smooth=0); self.wall(g, (a, b, n), 0, r.z0 + .0005)
+        for i, c in enumerate(q):
+            a, b = q[i - 1] - c, q[(i + 1) % len(q)] - c
+            if min(np.linalg.norm(a), np.linalg.norm(b)) < .03: continue
+            a, b = a / np.linalg.norm(a), b / np.linalg.norm(b); inner = (a[0] * b[1] - a[1] * b[0] < 0) == ccw; g = Group("joint"); H = r.z1 - r.z0 - .01
+            if inner: P = [(0, 0), tuple(a * .005), tuple(b * .005)]; g.add([(x, y, z) for z in (0, H) for x, y in P], [(1, 2, 5, 4), (2, 1, 4, 5)], m, smooth=0)
+            else: k = .009; P = [tuple(a * k - b * .0012), tuple(-a * .0012 - b * .0012), tuple(b * k - a * .0012)]; g.add([(x, y, z) for z in (0, H) for x, y in P], [(0, 1, 4, 3), (1, 2, 5, 4), (1, 0, 3, 4), (2, 1, 4, 5)], self.S["tap"], smooth=0)
+            f = self.f; self.made.append(g)
+            for o in g.obs: v = np.empty(len(o.data.vertices) * 3); o.data.vertices.foreach_get("co", v); v = v.reshape(-1, 3); v[:, :2] = f.out(v[:, :2] + c); v[:, 2] += r.z0 + f.dz; o.data.vertices.foreach_set("co", v.astype(np.float32).ravel()); o.data.update()
 
     def bath_extras(self, r, its):
         """what makes a bathroom lived in: warm towels, a mat, a stool by the bath, something green"""
@@ -322,7 +391,7 @@ class Furnish:
     def run_(self, r, i, K):
         """a counter with its cabinets. opt: sink, hob, dish = place along it from its left end; upper: list of (from, to) with wall cabinets; joint: length at an end that runs into another counter: (left, right)"""
         g = Group("counter"); s = self.S; o = i.opt; w, d = i.w, i.d; X = w / 2; top = .90; t = K.get("top", .03); y0 = d / 2; how = K.get("fronts", self.D.get("fronts", "slab")); pull = K.get("pull", "bar"); jl, jr = o.get("joint", (0, 0)); f = -d / 2 + .045; mat = K.get("mat", "kitchen" if "kitchen" in s else "front"); s = dict(s, kitchen=s[mat])
-        g.block((-X, f, .10), (X, y0, top - t), s["kitchen"], 0); g.block((-X, f + .05, 0), (X, f + .055, .10), s["kitchen"], 0); hole = None
+        k_ = s["kitchen"]; g.block((-X, f, .10), (X, y0, top - .26), k_, 0); g.block((-X, f, top - .26), (X, f + .018, top - t), k_, 0); [g.block((x, f - .021, 0), (x + .018, y0, top - t), k_, .001, grain=2) for x, j in ((-X - .001, jl), (X - .017, jr)) if not j]; g.block((-X, f + .05, 0), (X, f + .055, .10), k_, 0); hole = None          # the box is open under the worktop, there hangs the sink
         if "sink" in o: c = -X + o["sink"]; hole = (c - .27, c + .27, -d / 2 + .10, d / 2 - .13)
         a = -d / 2 + .005; m = s["stone"] if "worktop" not in s else s["worktop"]
         if hole: [g.block((p[0], p[1], top - t), (p[2], p[3], top), m, .0015) for p in ((-X, a, hole[0], y0), (hole[1], a, X, y0), (hole[0], a, hole[1], hole[2]), (hole[0], hole[3], hole[1], y0))]; steel = dict(kind="metal", colour="#c4c6c6", gloss=.62) if not K.get("dark_sink") else dict(kind="lacquer", colour="#3a3b3a", gloss=.3); x0, x1, b0, b1 = hole; [g.block(p, q, steel, .002) for p, q in (((x0, b0, top - .22), (x1, b1, top - .215)), ((x0 - .001, b0, top - .22), (x0 + .003, b1, top - t)), ((x1 - .003, b0, top - .22), (x1 + .001, b1, top - t)), ((x0, b0 - .001, top - .22), (x1, b0 + .003, top - t)), ((x0, b1 - .003, top - .22), (x1, b1 + .001, top - t)))]; g.lathe([(.0005, 0), (.038, 0), (.04, .003), (.0005, .002)], steel, at=((x0 + x1) / 2, (b0 + b1) / 2, top - .2145)); W.tap(g, ((x0 + x1) / 2, b1 + .055, top), s, "deck", .34, .21); W.bottles(g, (x1 + .08, b1 + .03, top), s, 5, ("pump",))
@@ -340,6 +409,7 @@ class Furnish:
         um = K.get("upper_mat"); s = dict(s, kitchen=s[um]) if um else s
         for p, q in up:
             z0 = top + bh; h = K.get("upper_high", .78); ud = .35; g.block((-X + p, y0 - ud + .02, z0), (-X + q, y0, z0 + h), s["kitchen"], 0); W.fronts(g, -X + p, -X + q, z0, z0 + h, y0 - ud + .02, s, n=max(1, round((q - p) / .5)), how=how, mat="kitchen", pull=pull if pull != "bar" else "none"); g.block((-X + p + .05, y0 - .20, z0 - .008), (-X + q - .05, y0 - .17, z0 - .001), dict(kind="glow", kelvin=3000, strength=.8), 0)
+        if "hob" in o and up and K.get("hood", True): c = -X + o["hob"]; z = top + bh; g.block((c - .299, y0 - .36, z - .034), (c + .299, y0 - .01, z - .001), s.get("hood", dict(kind="metal", colour="#b9bbbb", gloss=.6)), .003); g.block((c - .299, y0 - .385, z - .028), (c + .299, y0 - .355, z - .004), dict(kind="lacquer", colour="#17181a", gloss=.7), .002); [g.lathe([(.0005, -.0345), (.022, -.0345)], dict(kind="glow", kelvin=3000, strength=2.5), at=(c + e * .2, y0 - .10, z)) for e in (-1, 1)]
         for (x, what) in o.get("still", []): still(self, g, (-X + x, y0 - .20, top), what)
         self.put(g, i.x, i.y, r.z0, i.face)
 
@@ -358,7 +428,7 @@ class Furnish:
                 g = Group("console"); p = self.P["console"]; T.model(g, p["id"], w=min(t1 - t0 - .2, p.get("w", 1.2)), dyes=p.get("dye")); u = (e[1] - e[0]) / np.linalg.norm(e[1] - e[0]); c = e[0] + u * (t0 + t1) / 2 + e[2] * (g.size[1] / 2 + .015)
                 if self.walk(r, c, e[2], g.size[1]): a = math.degrees(math.atan2(e[2][0], -e[2][1])); self.put(g, *c, r.z0, a); h = Group("still life"); T.vase(h, (-.36, 0, 0), T.VASES["round"], self.S["pot"]); T.stems(h, (-.36, 0, .2), .5, 9, seed=3, kind=self.D.get("stems", "leaf")); T.bowl(h, (.30, 0, 0), .10, .05, self.S["wood"]); self.put(h, *c, r.z0 + g.size[2], a); m = Group("mirror"); q = self.D["bath"].get("mirror", {}); W.mirror(m, .8, .8, self.S, q.get("shape", "round"), q.get("frame", "wood"), at=(0, 0, 0)); self.wall(m, e, (t0 + t1) / 2, r.z0 + 1.62)
                 else: [_drop(o) for o in g.obs]
-        c = r.area.representative_point(); self.lamp_over(c.x, c.y, r, "pendant") if r.z1 - r.z0 > 2.6 else None
+        c = shapely.maximum_inscribed_circle(r.area).coords[0]; self.lamp_over(*c, r, "pendant_hall" if "pendant_hall" in self.P else "pendant") if r.z1 - r.z0 > 2.6 else None
 
     def walk(self, r, c, n, d, least=.80):
         """is a passage of 80 cm left in front of a thing at the wall"""
@@ -371,7 +441,7 @@ class Furnish:
     def room_balcony(self, r, its): pass
 
     # ---- outside
-    def lounge(self, x, y, z, face, w=2.0, seats=2):
+    def lounge(self, x, y, z, face, w=2.0, chairs=((-1.15, -1.35, 142), (1.15, -1.35, 218)), table=(0, -1.15)):
         """a sofa, two chairs and a low table for a terrace: slim frame, thick cushions"""
         s = self.S; fr = s["outframe"] if "outframe" in s else s["metal"]; pads = s["outpad"] if "outpad" in s else s["linen"]; it = Item("lounge", "out", x, y, w, .85, face, z)
         def seat(W_, name):
@@ -379,17 +449,24 @@ class Furnish:
             for k in range(n): T.pad(g, (-X + .045 + k * L, -.40, .265), (-X + .045 + (k + 1) * L, .30, .42), pads, .045, .016); T.cushion(g, L - .02, .46, .24, pads, at=(-X + .045 + (k + .5) * L, .22, .42), tilt=.20, seed=k)
             return g
         self.put(seat(w, "outdoor sofa"), x, y, z, face)
-        for k, a in enumerate((-1, 1)): p, q = self.off(it, a * (w / 2 + .15), -1.35); self.put(seat(.82, "outdoor chair"), p, q, z, face + 180 + a * 38)
-        g = Group("outdoor table"); g.lathe([(.36, .33), (.38, .335), (.38, .355), (.36, .36)], s["outtop"] if "outtop" in s else s["stone"]); g.lathe([(.17, 0), (.17, .012), (.03, .02), (.03, .335)], fr); T.bowl(g, (.05, .06, .36), .11, .05, s["pot2"]); T.books(g, (-.14, -.05, .36), 1, seed=2); p, q = self.off(it, 0, -1.15); self.put(g, p, q, z, face)
+        for dx, dy, a in chairs: p, q = self.off(it, dx, dy); self.put(seat(.80, "outdoor chair"), p, q, z, face + a)
+        g = Group("outdoor table"); g.lathe([(.29, .33), (.31, .335), (.31, .355), (.29, .36)], s["outtop"] if "outtop" in s else s["stone"]); g.lathe([(.15, 0), (.15, .012), (.03, .02), (.03, .335)], fr); T.bowl(g, (.05, .06, .36), .10, .05, s["pot2"]); T.books(g, (-.11, -.05, .36), 1, seed=2, big=.8); p, q = self.off(it, *table); self.put(g, p, q, z, face)
 
-    def pot_out(self, x, y, z, k=0, high=1.5):
-        """a tall outdoor pot with an olive or a leafy plant"""
+    def lamp_wall(self, x, y, z, face, how=None):
+        g = Group("wall lamp"); W.sconce(g, self.S, how or self.D.get("sconce", "tube")); return self.put(g, x, y, z, face)
+
+    def doormat(self, x, y, z, face): g = Group("doormat"); g.block((-.40, -.25, 0), (.40, .25, .014), dict(kind="photo", tex="hessian_230", dye="#8a7350", relief=3.0, scale=1.6), .004); self.put(g, x, y, z, face)
+
+    def pot_out(self, x, y, z, k=0, high=1.5, size=1.0, grass=False):
+        """a tall outdoor pot with an olive, or a lower one with grasses"""
         from . import garden as K
-        g = Group("outdoor pot"); m = self.S["outpot"] if "outpot" in self.S else self.S["pot2"]; h = .52; g.lathe([(.17, 0), (.18, .005), (.235, h - .02), (.24, h), (.222, h), (.215, h - .06), (.0005, h - .06)], m); g.lathe([(.0005, h - .055), (.214, h - .055)], dict(kind="photo", tex="wood_chips", val=.6)); self.put(g, x, y, z, 0); id, part = self.D.get("outplant", ["island_tree_01", None]); c, s = K.plant(id, "1k", part); p = self.f.out([(x, y)])[0]; K.copies(c, [(float(p[0]), float(p[1]), z + self.f.dz + h - .06, 2.1 * k, high / s[2])], g.col, "pot plant")
+        g = Group("outdoor pot"); m = self.S["outpot"] if "outpot" in self.S else self.S["pot2"]; h = .52 * size; q = size; g.lathe([(.17 * q, 0), (.18 * q, .005), (.235 * q, h - .02), (.24 * q, h), (.222 * q, h), (.215 * q, h - .06), (.0005, h - .06)], m); g.lathe([(.0005, h - .055), (.214 * q, h - .055)], dict(kind="photo", tex="wood_chips", val=.6)); self.put(g, x, y, z, 0)
+        if grass: p = self.f.out([(x, y)])[0]; o = K.tall_grass([(float(p[0]) + .05 * math.cos(2.1 * i) * q, float(p[1]) + .05 * math.sin(2.1 * i) * q, .1, .55) for i in range(4)], f"pot grass {k}", seed=11 + k); o.location.z = z + self.f.dz + h - .06; return; id, part = self.D.get("outplant", ["island_tree_01", None]); c, s = K.plant(id, "1k", part); p = self.f.out([(x, y)])[0]; K.copies(c, [(float(p[0]), float(p[1]), z + self.f.dz + h - .06, 2.1 * k, high / s[2])], g.col, "pot plant")
 
     def lounger(self, x, y, z, face, seed=0):
         s = self.S; fr = s["outframe"] if "outframe" in s else s["metal"]; pads = s["outpad"] if "outpad" in s else s["linen"]; g = Group("lounger"); X, Y = .34, .98; [g.block((a - .02, -Y, .24), (a + .02, Y, .30), fr, .004) for a in (-X, X)]; [g.block((a - .02, b - .02, 0), (a + .02, b + .02, .24), fr, .004) for a in (-X, X) for b in (-Y + .12, Y - .25)]; [g.block((-X, b, .27), (X, b + .05, .285), fr, .002) for b in np.linspace(-Y, .20, 12)]; T.pad(g, (-X + .01, -Y + .02, .295), (X - .01, .28, .375), pads, .03, .008); o = T.pad(g, (-X + .01, 0, 0), (X - .01, .74, .08), pads, .03, .008); import mathutils; o.data.transform(mathutils.Matrix.Translation((0, .27, .30)) @ mathutils.Matrix.Rotation(math.radians(38), 4, "X")); o = g.block((-X, 0, -.02), (X, .74, -.002), fr, .002); o.data.transform(mathutils.Matrix.Translation((0, .27, .30)) @ mathutils.Matrix.Rotation(math.radians(38), 4, "X"))
-        if seed % 2 == 0: W.rolls(g, (0, -.72, .378), .16, s, n=1, r=.055, l=.5)
+        a = math.radians(38); [g.tube([(x, .27 + .50 * math.cos(a), .28 + .50 * math.sin(a)), (x, .27 + .50 * math.cos(a) + .20, .27)], .011, s["metal"], n=10) for x in (-X + .03, X - .03)]          # the stays of the back
+        if seed % 2 == 0: o = W.rolls(g, (0, 0, 0), .16, s, n=1, r=.055, l=.44); import mathutils; q = g.obs[-1]; q.data.transform(mathutils.Matrix.Translation((0, .27 + .66 * math.cos(a) - .05, .30 + .66 * math.sin(a) + .055)) @ mathutils.Matrix.Rotation(math.pi / 2, 4, "Z"))
         self.put(g, x, y, z, face)
 
     def room_bath(self, r, its):
@@ -397,16 +474,19 @@ class Furnish:
             g = Group(i.kind); b = self.D["bath"]; s = self.S; how = b.get("tap", "deck"); y0 = i.d / 2
             if i.kind == "vanity":
                 W.vanity(g, i.w, i.d, s, bowls=i.opt.get("bowls", (0.0,)), top=b.get("top", .80), front=b.get("front", "front"), tap_=how, fluted=b.get("fluted", False), open_=i.opt.get("open", 0), up=b.get("up", .12)); m = b.get("mirror", dict(shape="round", frame="wood", size=[.8, .8]))
-                for x in i.opt.get("bowls", (0.0,)): W.mirror(g, *m["size"], s, m["shape"], m.get("frame"), at=(x, 0, 1.52))
+                for x in i.opt.get("bowls", (0.0,)):
+                    W.mirror(g, *m["size"], s, m["shape"], m.get("frame"), at=(x, 0, 1.52))
+                    [self._at(W.sconce, g, (x + e * (m["size"][0] / 2 + .13), 0, 1.58), b.get("lamp", "globe")) for e in (-1, 1) if abs(x + e * (m["size"][0] / 2 + .13)) < i.w / 2 + .05]
                 W.bottles(g, (i.opt.get("still", i.w * .30), -i.d * .42, b.get("top", .80)), s, seed=self.seed)
             elif i.kind == "basin":
                 W.basin(g, (0, -.21, .74), .48, .38, .13); g.tapmat = s["tap"]; g.block((-.26, -.42, .70), (.26, 0, .74), s["stone"], .003); W.fronts(g, -.25, .25, .36, .70, -.40, s, n=1, how=self.D.get("fronts", "slab"), pull="none"); g.block((-.25, -.40, .36), (.25, 0, .70), s["wood"], 0); W.tap(g, (.0, -.045, .74), s, "deck", .27, .14); m = b.get("mirror", {}); W.mirror(g, .55, .7 if m.get("shape") != "round" else .55, s, m.get("shape", "round"), m.get("frame", "wood"), at=(0, 0, 1.52))
             elif i.kind == "wc": W.wc(g, s, b.get("plate", "tap"))
             elif i.kind == "shower": W.shower(g, i.w, i.d, s, glass=i.opt.get("glass", ("front",)), door=i.opt.get("door", 0), head=b.get("head", "round"))
-            elif i.kind == "tub_corner": o = corner_tub(i.w, i.d); W.tub(g, o, s, h=.55); W.towel(g, (i.w * .02, -i.d / 2 - .012, .535), .34, .42, s, back=.05, seed=3) if False else None; [setattr(q, "location", (0, 0, 0)) for q in ()]; self.put(g, i.x, i.y, i.z, i.face); continue
+            elif i.kind == "tub_corner": W.tub(g, corner_tub(i.w, i.d), s, h=.55); W.filler(g, -.10, i.d / 2 + i.opt.get("wall", .02), .74, s); self.put(g, i.x, i.y, i.z, i.face); continue
+            elif i.kind == "tub": W.tub(g, outline(i.w, i.d, .5 * min(i.w, i.d) * b.get("round", .75), 14), s, h=.56); W.filler(g, 0, i.d / 2 + .01, .76, s); self.put(g, i.x, i.y, i.z, i.face); continue
             elif i.kind == "rail": W.ladder(g, .5, 1.45, s); W.towel(g, (0, -.055, 1.02), s=s, w=.40, seed=2)
             x, y = self.off(i, 0, y0); self.put(g, x, y, i.z, i.face)
-        self.bath_extras(r, its)
+        self.bath_extras(r, its); self.joints(r)
         for k, q in enumerate(self.gap[r.key]):
             if q.glass and self.D["bath"].get("blind", True): g = Group("blind"); roman(g, q.w - .02, q.z1 - q.z0, self.S, drop=.30); self.wall(g, q, q.w / 2, q.z0)
         x0, y0, x1, y1 = r.area.bounds; n = max(1, round((x1 - x0) / 1.4)); m = max(1, round((y1 - y0) / 1.4)); self.spots(r, [(x, y) for x in np.linspace(x0, x1, 2 * n + 1)[1::2] for y in np.linspace(y0, y1, 2 * m + 1)[1::2] if r.area.buffer(-.2).contains(Point(x, y))], 3600)
@@ -439,8 +519,10 @@ def cup(g, at, m): x, y, z = at; g.lathe([(.024, 0), (.036, .008), (.041, .045),
 
 
 def fruit(g, at, colour, n=5):
+    """lemons, each lying its own way"""
     r = np.random.default_rng(5)
-    for k in range(n): a = k * 2.4; R = r.uniform(.034, .039); q = .0 if k == 0 else .062; g.lathe([(max(R * math.sin(t) * (1 - .10 * math.exp(-((t - math.pi) / .5) ** 2)), .0005), R + R * math.cos(t) * -1 * (1 - .06 * math.sin(t))) for t in np.linspace(0.02, math.pi - .02, 18)], dict(kind="fruit", colour=colour), at=(at[0] + q * math.cos(a), at[1] + q * math.sin(a), at[2] + (.045 if k == 0 else .008)), n=28)
+    for k in range(n):
+        a = k * 2.51; R = r.uniform(.026, .029); L = R * r.uniform(1.38, 1.5); t = np.linspace(0, math.pi, 26); prof = [(max(R * math.sin(q) ** .92 * (1 - .0 * q), .0004), -math.cos(q) * L + (.006 if q > 2.7 else -.005 if q < .35 else 0) * (1 if q > 2.7 or q < .35 else 0)) for q in t]; o = g.lathe(prof, dict(kind="fruit", colour=colour), n=32, smooth=70); q = .0 if k == 4 else .052; o.location = (at[0] + q * math.cos(a), at[1] + q * math.sin(a), at[2] + (.062 if k == 4 else .030)); o.rotation_euler = (math.pi / 2 + r.uniform(-.25, .25), r.uniform(-.2, .2), a + r.uniform(.6, 2.2)); g.tube([(0, 0, L + .003), (.001, 0, L + .008)], .0022, dict(kind="lacquer", colour="#6b6a3a", gloss=.1), n=7); q_ = g.obs[-1]; q_.location, q_.rotation_euler = o.location, o.rotation_euler
 
 
 def pan(g, at, s): g.lathe([(.075, 0), (.098, .004), (.10, .01), (.10, .10), (.103, .103), (.097, .10), (.097, .012), (.0005, .008)], s.get("pan", dict(kind="lacquer", colour="#3b4643", gloss=.6)), at=at); g.lathe([(.104, .104), (.09, .115), (.04, .124), (.012, .126), (.012, .138), (.018, .142), (.0005, .147)], s.get("pan", dict(kind="lacquer", colour="#3b4643", gloss=.6)), at=at); [g.tube([(at[0] + e * .10, at[1] - .03, at[2] + .075), (at[0] + e * .13, at[1] - .02, at[2] + .078), (at[0] + e * .13, at[1] + .02, at[2] + .078), (at[0] + e * .10, at[1] + .03, at[2] + .075)], .006, T.BLACK, soft=1) for e in (-1, 1)]
@@ -503,16 +585,15 @@ def bed(g, w, l, S, conf, seed=0, sleepers=2):
         g.block((-X, -Y, .25), (X, Y - t, .30), m, .002); [g.block((x - .025, y - .025, 0), (x + .025, y + .025, .18), m, .006) for x in (-X + .02, X - .02) for y in (-Y + .04, Y - .1)]
         if how == "rattan": g.block((-X - .03, Y - t, .17), (-X + .03, Y, hb), m, .008); g.block((X - .03, Y - t, .17), (X + .03, Y, hb), m, .008); g.block((-X, Y - t, hb - .06), (X, Y, hb), m, .008); g.block((-X, Y - .02, .4), (X, Y - .012, hb - .05), dict(kind="photo", tex="hessian_230", dye="#d9b98a", relief=2.5, scale=2.2), 0)
         else: n = conf.get("boards", 3); h = (hb - .17) / n; [g.block((-X - .025, Y - t, .17 + i * h), (X + .025, Y, .17 + (i + 1) * h - .004), m, .004) for i in range(n)]
-    mt = T.pad(g, (-X + .015, -Y + .015, .33), (X - .015, Y - t - .005, top), S["sheet"], .05, .008); solid = Group("solid", g.col); solid.block((-X + .02, -Y + .02, .1), (X - .02, Y - t, top + .002), S["sheet"], .04); T.duvet(g, solid.obs, w + .56, l * .80 + .30, (0, -Y - .16, top + .05), S[conf.get("duvet", "linen")], .34, conf.get("puff", 1.0), seed)
-    P = conf.get("pillows", [["sheet", .70, .50], ["linen", .62, .46]]); z = top + .012; k = sleepers; back = Y - t
+    mt = T.pad(g, (-X + .015, -Y + .015, .33), (X - .015, Y - t - .005, top), S["sheet"], .05, .008); solid = Group("solid", g.col); solid.block((-X + .02, -Y + .02, .1), (X - .02, Y - t, top + .002), S["sheet"], .04); d_ = T.duvet(g, solid.obs, w + .46, l * .80 + .24, (0, -Y - .12, top + .05), S[conf.get("duvet", "linen")], .30, conf.get("puff", 1.0), seed); d_["tag"] = "duvet"; bpy_view()
+    P = conf.get("pillows", [["sheet", .70, .50], ["linen", .62, .46]]); z = top + .02; k = sleepers; back = Y - t; hard = Group("hard", g.col); hard.block((-X - .05, back - .004, .1), (X + .05, Y, max(hb, .9)), S["sheet"], .01); on = solid.obs + hard.obs; lay = []
     for row, (mat, pw, ph) in enumerate(P[:2]):
-        tilt = (.62, .80)[row]; pw = min(pw, (w - .08) / k); yb = back - ph * math.sin(tilt) - .09 - row * .17
-        for i in range(k): T.cushion(g, pw, ph, .26 - .04 * row, S[mat], at=((i - (k - 1) / 2) * (w / k) * (.97 - .04 * row), yb, z), tilt=tilt, turn=(-1) ** i * (.03 + .03 * row), seed=seed * 9 + row * 3 + i, chop=.08)
-    if conf.get("bolster", True): T.cushion(g, .52 if k == 2 else .42, .30, .19, S[conf.get("accent", "accent")], at=(.03, back - .50 - .24, z + .035), tilt=.85, turn=.05, seed=seed + 40, chop=.0)
-    if conf.get("throw", True):
-        bpy_view(); T.drape(g, [o for o in g.obs if o.name.startswith(g.name) and len(o.data.vertices) > 3000 and o.dimensions.y > 1.2][:1] + solid.obs, w + .50, .62, (.04, -Y + .42, top + .24), S[conf.get("throw_mat", "wool")], turn=.05, seed=seed, frames=60, cell=.024, thick=.007, fringe=conf.get("fringe", .05))
+        tilt = (.55, .72)[row]; pw = min(pw, (w - .06) / k); yb = back - ph * math.sin(tilt) - .10 - row * .20
+        for i in range(k): lay.append(T.cushion(g, pw, ph, .30 - .04 * row, S[mat], at=((i - (k - 1) / 2) * (w / k) * (.96 - .05 * row), yb, z + .02), tilt=tilt, turn=(-1) ** i * (.04 + .04 * row), seed=seed * 9 + row * 3 + i, chop=.06, on=on + lay))
+    if conf.get("bolster", True): T.cushion(g, .52 if k == 2 else .42, .32, .22, S[conf.get("accent", "accent")], at=(.04, back - .50 - .33, z + .10), tilt=.70, turn=.07, seed=seed + 40, on=on + lay + [o for o in g.obs if o.get("tag") == "duvet"])
+    if conf.get("throw", True): T.drape(g, solid.obs + [o for o in g.obs if o.get("tag") == "duvet"], w + .46, .66, (.05, -Y + .44, top + .24), S[conf.get("throw_mat", "wool")], turn=.06, seed=seed, frames=60, cell=.024, thick=.008, stiff=.25)
     import bpy
-    for o in solid.obs: bpy.data.objects.remove(o)
+    for o in solid.obs + hard.obs: bpy.data.objects.remove(o)
     g.top = top; return g
 
 

@@ -59,3 +59,49 @@ if __name__ == "__main__":
     import bpy
     from clay.world import kept
     bpy.ops.wm.open_mainfile(filepath=sys.argv[1]); sys.exit(1 if locked(kept(sys.argv[2])) else 0)
+
+
+# ------------------------------------------------------------------ furniture
+FLAT = ("rug", "mat", "doormat", "cable", "joint", "lever", "handle", "wall lamp")                                   # one stands on them
+ON = ("cushion", "still life", "cup", "centre", "work", "lamp light", "throw", "plant", "tablelamp")       # things that lie on other things
+SOFT = ("curtains", "blind")
+
+
+def standing(g, frame):
+    """footprint (frame of the building) and height of a placed thing"""
+    import bpy
+    from shapely.geometry import MultiPoint
+    P = []
+    for o in g.obs:
+        if o.type != "MESH" or o.name.endswith("pile") or any(m.type == "NODES" for m in o.modifiers): continue
+        n = len(o.data.vertices); v = np.empty(n * 3); o.data.vertices.foreach_get("co", v); M = np.array(o.matrix_world); v = v.reshape(-1, 3)[::max(1, n // 900)] @ M[:3, :3].T + M[:3, 3]; P.append(v)
+    if not P: return None
+    P = np.vstack(P); return MultiPoint(frame.into(P[:, :2])).convex_hull, float(P[:, 2].min()) - frame.dz, float(P[:, 2].max()) - frame.dz
+
+
+def clashes(F, say=print):
+    """what cuts into a wall, into another thing, floats, or stands in the way of a door. F: dress.furnish.Furnish after run()"""
+    import bpy
+    from shapely.geometry import LineString, Point
+    from shapely.ops import unary_union
+    bpy.context.view_layer.update(); L = []; bad = []; rooms = list(F.rooms.values())
+    for g in F.made:
+        s = standing(g, F.f)
+        if s: L.append((g.name, *s))
+    for i, (n, a, z0, z1) in enumerate(L):
+        c = a.centroid; r = next((r for r in rooms if r.z0 - .2 <= (z0 + z1) / 2 <= r.z1 + .1 and r.reach.buffer(.05).contains(c)), None)
+        if r is None: continue
+        wide = r.reach.buffer(.02) if n not in SOFT else r.reach.buffer(.06); out = a.difference(wide).area
+        if n not in ("skirting", "switch", "socket", "blind", "curtains", "picture", "mirror") and out > .004 and z1 - z0 > .02: bad.append((r.key, n, f"{out * 1e4:.0f} cm2 inside a wall", tuple(np.round(c.coords[0], 2).tolist())))
+        if n in FLAT + ON + SOFT + ("skirting", "switch", "socket", "picture", "mirror", "pendant", "pendant_table", "pendant_bed", "spot"): continue
+        if z0 > r.z0 + .03 and n not in ("vanity", "wc", "basin", "towel rail", "stool") and z0 < r.z0 + 1.2 and not any(m != n and abs(q1 - z0) < .03 and b.intersects(a) for m, b, q0, q1 in L): bad.append((r.key, n, f"floats {100 * (z0 - r.z0):.0f} cm over the floor", tuple(np.round(c.coords[0], 2).tolist())))
+        for q in F.gap[r.key]:
+            if not q.glass and .5 < q.w < 1.5:
+                way = LineString([q.mid - q.n * .05, q.mid + q.n * .75]).buffer(.36, cap_style=2)
+                if a.intersection(way).area > .02: bad.append((r.key, n, "stands in a door", tuple(np.round(c.coords[0], 2).tolist())))
+        for m, b, q0, q1 in L[i + 1:]:
+            if m in FLAT + ON + SOFT + ("skirting", "switch", "socket", "picture", "mirror", "spot", "pendant", "pendant_table", "pendant_bed") or min(z1, q1) - max(z0, q0) < .02: continue
+            k = a.intersection(b).area; pair = {n, m}
+            if pair & {"chair", "deskchair"} and pair & {"table", "table_small", "desk"}: k -= .16             # a chair pushed under its table
+            if k > .008: bad.append((r.key, f"{n} + {m}", f"{k * 1e4:.0f} cm2 in one another", tuple(np.round(a.intersection(b).centroid.coords[0], 2).tolist())))
+    say(f"furniture: {len(L)} things, {len(bad)} clashes"); [say("  !", *b) for b in bad]; return bad

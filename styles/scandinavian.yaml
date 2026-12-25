@@ -14,13 +14,13 @@ finishes:
   out/rail:       {kind: lacquer, colour: "#2b2d2d", gloss: .45}
   out/glass:      {kind: glass}
   out/terrace:    {kind: tiles, size: [.6, .6], stone: concrete_floor_01, tint: "#ffffff", to: "#c9c4ba", much: .72, gloss: .3, joint: .004, grout: "#a29d93", differ: .06}
-  out/deck:       {kind: boards, wood: teak_veneer, wide: .14, long: 3.6, to: "#b9a98f", much: .55, gloss: .25, joint: .005, gap: "#2a241d", bevel: .002, differ: .22}
+  out/deck:       {kind: boards, wood: teak_veneer, wide: .14, long: 3.2, dye: "#b39b78", depth: 1.1, gloss: .25, joint: .006, gap: "#2a241d", bevel: .002, differ: .34, screw: .5}
   out/drive:      {kind: tiles, size: [.2, .1], stone: concrete_floor_01, to: "#aaa69e", much: .6, gloss: .15, joint: .004, grout: "#6f6a61", shift: .5, differ: .16}
   out/paving:     out/drive
   out/steps:      out/terrace
   out/road:       {kind: photo, tex: asphalt_04, val: .75}
   out/gardenwall: out/wall
-  out/pool:       {kind: tiles, size: [.025, .025], colour: "#c5dcd9", gloss: .8, joint: .002, grout: "#e6ebe8", differ: .22, tilt: .02}
+  out/pool:       {kind: tiles, size: [.05, .05], colour: "#bfd8d6", gloss: .8, joint: .004, grout: "#eef1ee", differ: .42, tilt: .02}
   out/poolrim:    {kind: tiles, size: [.6, .3], stone: concrete_floor_01, to: "#d6d2c8", much: .8, gloss: .35, joint: .003, grout: "#a8a49b"}
   out/grating:    {kind: lacquer, colour: "#d9d8d2", gloss: .4}
   out/water:      {kind: water}
@@ -35,10 +35,12 @@ finishes:
   "*/wall":       {kind: paint, colour: "#f1eee7"}
   "*/ceiling":    {kind: paint, colour: "#f8f7f3", gloss: .05}
   "*/reveal":     "*/wall"
-  "*/parquet":    {kind: boards, wood: silver_oak_veneer_01, wide: .185, long: 2.2, to: "#cdb693", much: .55, gloss: .36, differ: .16, res: 4k}
+  "*/sill":       {kind: photo, tex: concrete_floor_01, to: "#eae5da", much: .82, gloss: .5}
+  "*/parquet":    {kind: boards, wood: silver_oak_veneer_01, wide: .165, long: 2.0, dye: "#cdb38b", depth: 1.7, gloss: .46, differ: .30, vary: .5, res: 4k}
   "*/ceramic":    {kind: tiles, size: [.9, .9], stone: concrete_floor_01, to: "#d5cfc4", much: .8, gloss: .45, joint: .002, grout: "#b4aea3", differ: .03}
   "*/concrete":   {kind: photo, tex: brushed_concrete_2, to: "#b5b1a9", much: .6, gloss: .3}
-  "bath/wall":    {kind: tiles, size: [.075, .30], colour: "#eae6dc", gloss: .82, joint: .002, grout: "#d3cec3", shift: .5, hand: 1, differ: .07}
+  "bath/wall":    {kind: tiles, size: [.075, .30], colour: "#efece4", gloss: .84, joint: .002, grout: "#cfc9bd", shift: .5, hand: 1.3, differ: .15}
+  "bath/reveal":  "*/wall"
   "stair/floor":  {kind: wood, wood: silver_oak_veneer_01, tint: "#efdcc2", gloss: .4}
   "stair/wall":   "*/wall"
   "stair/ceiling": "*/ceiling"
@@ -77,17 +79,17 @@ stuff:
   pot2:    {kind: ceramic, colour: "#4a4c49", gloss: .4}
   art:     ["#c9b79c", "#8a9489", "#b0845a", "#d9cfbf", "#3b3d3c"]
 pieces:
-  sofa3:    {id: B07B4MF2MF, seat: .44, back: .30, arm: .10, dye: [{under: .115, colour: "#1f2020", cloth: false}, {colour: "#cfc5b3", depth: .55}]}
-  sofa2:    {id: B07BW8P2F7, seat: .44, back: .28, arm: .10, dye: [{under: .115, colour: "#1f2020", cloth: false}, {colour: "#cfc5b3", depth: .7}]}
+  sofa3:    {id: B07B4D84F8, seat: .44, back: .30, arm: .10, dye: [{under: .125, colour: "#1f2020", cloth: false}, {colour: "#cbc2b1", depth: .8}]}
+  sofa2:    {id: B07B4FZK8X, seat: .44, back: .28, arm: .10, dye: [{under: .125, colour: "#1f2020", cloth: false}, {colour: "#cbc2b1", depth: .8}]}
   armchair: {id: B071J7Q9X4, dye: [{sat: .66, colour: "#cfa67a", depth: .7, cloth: false}, {colour: "#a9b1a1", depth: .45}]}
   coffee:   {id: B072ZK885D, dye: [{colour: "#d8b88c", depth: .9, cloth: false}]}
   side:     {id: B07B7J5XSQ}
   floorlamp: {id: B07374K536, own: true}
-  plant:    {id: potted_plant_02, high: .95}
-  plant2:   {id: potted_plant_01, high: 1.4}
-  table:    {id: B07QGWMTDY, dye: [{over: .70, colour: "#dcbf96", cloth: false, depth: .9}]}
-  chair:    {id: B0857JM2NC, dye: [{sat: .45, colour: "#d2ab79", depth: .8, cloth: false}]}
-  table_small: {id: B07SJ75Y1M, dye: [{colour: "#dcbf96", cloth: false, depth: .8}]}
+  plant:    {id: potted_plant_02, high: .95, dye: [{hue: [0, .10], sat: .35, colour: "#e2ddd2", depth: .5, cloth: false}]}
+  plant2:   {id: potted_plant_01, high: 1.5, dye: [{hue: [0, .10], sat: .35, colour: "#e2ddd2", depth: .5, cloth: false}]}
+  table:    {id: B075YMXWZC, most: .25, dye: [{colour: "#cfa877", cloth: false, depth: .8}]}
+  chair:    {id: B084RZVHD2, dye: [{sat: .45, colour: "#d2ab79", depth: .8, cloth: false}]}
+  table_small: {id: B075YMXWZC, most: .25, dye: [{colour: "#cfa877", cloth: false, depth: .8}]}
   sideboard: {id: B07HSLVMP2, w: 1.6, dye: [{colour: "#d8bd96", cloth: false, depth: .7}]}
   console:  {id: B07VDD563W, w: 1.2}
   night:    {id: B07RR3K7M8, own: true, dye: [{colour: "#d9bb90", cloth: false, depth: .8}]}
@@ -101,12 +103,12 @@ decor:
   bed:      {frame: wood, mat: wood, head: .96, duvet: duvet, accent: accent, throw_mat: wool}
   kitchen:  {fronts: slab, pull: none, top: .02, oven_under: false, upper_mat: upper, tall_mat: upper, shelf: true}
   closet:   {how: slab, pull: bar}
-  fruit:    "#b7a83f"
-  cushions: [{mat: linen, size: [.50, .50]}, {mat: wool, size: [.45, .45]}, {mat: accent, size: [.55, .35]}]
+  fruit:    "#e0b93a"
+  cushions: [{mat: linen, size: [.50, .50]}, {mat: wool, size: [.45, .45]}, {mat: accent, size: [.50, .34]}, {mat: knit, size: [.48, .48]}]
   curtains: {side: .30, over: .16, sheer: true, stack: .24}
   books:    ["#d8cfc0", "#7d8b83", "#b9a58c", "#efe9dd", "#4c4f50"]
   art:      shapes
   stems:    leaf
   vase:     round
   loose:    5
-  bath:     {tap: wall, up: .10, mirror: {shape: round, frame: wood, size: [.78, .78]}, head: round, blind: true}
+  bath:     {tap: wall, up: .10, lamp: globe, mirror: {shape: round, frame: wood, size: [.78, .78]}, head: round, blind: true}

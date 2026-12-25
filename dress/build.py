@@ -11,15 +11,15 @@ OUT = dict(wall="wall", slab="eaves", stair="steps", roof="roof", frame="frame",
 FITTINGS = ("frame", "door", "guard", "timber", "equipment", "pipe", "furniture")       # made of bars and leaves: grain along each piece
 
 
-def role(part, space, side, rules, kinds, cover={}):
+def role(part, space, side, rules, kinds, cover={}, zone=None):
     """the finish a face asks for: "out/wall", "bath/floor" .."""
     for pat, at, r in rules:
-        if fnmatch.fnmatch(part.full, pat) and at in (None, side, space.split("/")[0], f"{'out' if space == 'out' else 'in'}/{side}"): return r
+        if fnmatch.fnmatch(part.full, pat) and at in (None, side, zone, space.split("/")[0], f"{'out' if space == 'out' else 'in'}/{side}"): return r
     if part.kind == "roof": return "out/fascia" if side == "wall" else "out/eaves" if side == "ceiling" else "out/roof"       # tiles lie on the roof, never round its edge
     if part.kind == "door" and space.startswith("in"): return "in/door"
     if part.kind in FITTINGS + ("glass", "water", "paving", "ground", "roof", "paint", "garden"): return "out/" + OUT[part.kind]
     if space == "out": return "out/" + ("roof" if part.kind == "roof" and side == "slope" else OUT.get(part.kind, "wall"))
-    t = kinds.get(space, "room"); side = cover.get(space, "parquet") if side == "floor" else side; return f"{t}/" + {"ledge": "wall", "slope": "ceiling"}.get(side, side) if part.kind != "stair" else "stair/" + {"ledge": "floor", "slope": "ceiling", "parquet": "floor", "ceramic": "floor", "concrete": "floor"}.get(side, side)
+    t = kinds.get(space, "room"); side = cover.get(space, "parquet") if side == "floor" else side; return f"{t}/" + {"slope": "ceiling"}.get(side, side) if part.kind != "stair" else "stair/" + {"ledge": "floor", "sill": "floor", "slope": "ceiling", "parquet": "floor", "ceramic": "floor", "concrete": "floor"}.get(side, side)
 
 
 def finish(style, r, texts=()):
@@ -94,7 +94,7 @@ class Lock:
         self.s, self.style, self.flat = site, style, flat
 
     def colour(self, sp, side):
-        h = int(hashlib.md5(sp.encode()).hexdigest()[:6], 16) / 16 ** 6; v = dict(wall=.75, floor=.45, ceiling=.98, reveal=.6, ledge=.35, slope=.25)[side]
+        h = int(hashlib.md5(sp.encode()).hexdigest()[:6], 16) / 16 ** 6; v = dict(wall=.75, floor=.45, ceiling=.98, reveal=.6, ledge=.35, sill=.35, slope=.25)[side]
         return dict(kind="flat", colour="#%02x%02x%02x" % tuple(int(255 * c) for c in colorsys.hsv_to_rgb(h, .15 if sp == "out" else .75, v)))
 
     def add(self, skip=("plant",)):
@@ -106,10 +106,10 @@ class Lock:
                 V, F = mesh(p.solid); T = V[F]; own = pieces(V, F); uv, rnd = bars(T, own) if p.kind != "ground" else (T[:, :, :2] * 1.0, None); sp, sd = self.sides(T, own, R, f) if fit else (["out"] * len(T), ["wall"] * len(T))
             else:
                 q = done[i]; T, sp, sd = q.V, q.space, q.side; rnd = None; along = self.s.get("along", {}); uv = np.array([maps(t, a, b, key, f, along.get(a, "x")) for t, a, b in zip(T, sp, sd)])
-            slots, mats, idx = {}, [], []
+            slots, mats, idx = {}, [], []; zone = self.s.get("zone")          # a project may part the ground round a house: street side, garden side
             top = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])[:, 2] > 0 if p.kind == "water" else None
             for j, (a, b) in enumerate(zip(sp, sd)):
-                k = (a, b) if self.flat else "out/unseen" if top is not None and not top[j] else role(p, a, b, self.s.get("rules", ()), self.s["kinds"], self.s.get("cover", {}))
+                k = (a, b) if self.flat else "out/unseen" if top is not None and not top[j] else role(p, a, b, self.s.get("rules", ()), self.s["kinds"], self.s.get("cover", {}), None if zone is None else zone(T[j].mean(0), p.group))
                 if k not in slots: slots[k] = len(mats); mats.append(stuff.make(self.colour(a, b) if self.flat else finish(self.style, k)))
                 idx.append(slots[k])
             nrm = soft_normals(T) if p.kind in ("roof", "wall", "guard", "garden", "door", "pipe") and not self.flat else None

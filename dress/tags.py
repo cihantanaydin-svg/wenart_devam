@@ -134,9 +134,9 @@ def tag(part_solid, rooms, back=None, off=.015):
                 if not r.z0 - .3 < z < r.z1 + .02 or not r.reach.intersects(g): continue
                 c = rest & r.reach
                 if c.area < 1e-6: continue
-                inner = c & r.area; hem = _and(clean(c - r.area, .012), c); inner = inner | (c - r.area - hem); rest = rest - r.reach; s = side if side == "slope" or z < r.z0 + .1 or side == "ceiling" and z > r.z1 - .1 else "ledge"
+                inner = c & r.area; hem = _and(clean(c - r.area, .012), c); inner = inner | (c - r.area - hem); rest = rest - r.reach; s = side if side == "slope" or z < r.z0 + .1 or side == "ceiling" and z > r.z1 - .1 else "sill"
                 for q in _tri(inner): put(up(q), r.key, s, i)
-                for q in _tri(hem): put(up(q), r.key, "reveal" if z > r.z0 + .1 else "floor", i)
+                for q in _tri(hem): put(up(q), r.key, ("sill" if n[i][2] > 0 else "reveal") if z > r.z0 + .1 else "floor", i)
             if rest.area > g.area * (1 - 1e-9): put(T, "out", side, i)
             else:
                 for q in _tri(rest): put(up(q), "out", side, i)

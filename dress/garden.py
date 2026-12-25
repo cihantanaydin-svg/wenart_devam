@@ -53,12 +53,13 @@ def scatter(name, src, P, col=None):
 # ------------------------------------------------------------------ lawn
 def leaf(n, k):
     """a living leaf or blade: light shines through it"""
-    r = n.node("ShaderNodeObjectInfo", "Random"); u, v = n.uv(); c = n.mix(n.step(v, 0.0, 1.0), k["foot"], k["tip"]); w = n.uv("piece"); c = n.mix(n.mul(n.step(w[0], .86, .95), k.get("dry", .7)), c, k.get("straw", "#a59a5a")); c = n.tone(c, 1.0, n.add(.72, n.mul(w[1], .5)), n.add(.49, n.mul(r, .02)))
+    r = n.node("ShaderNodeObjectInfo", "Random"); u, v = n.uv(); c = n.mix(n.step(v, 0.0, 1.0), k["foot"], k["tip"]); w = n.uv("piece"); c = n.mix(n.mul(n.step(w[0], .86, .95), k.get("dry", .7)), c, k.get("straw", "#a59a5a")); q = n.split(n.node("ShaderNodeNewGeometry", 0)); q = n.xy(q[0], q[1]); a = n.noise(q, .32, 3.0, .6); b = n.noise(q, 1.7, 2.0)
+    c = n.tone(c, n.add(1.12, n.mul(a, -.35 * k.get("patch", 1.0))), n.mul(n.add(.72, n.mul(w[1], .5)), n.add(1 - .28 * k.get("patch", 1.0), n.mul(n.add(n.mul(a, .7), n.mul(b, .3)), .56 * k.get("patch", 1.0)))), n.add(.488, n.mul(n.add(r, a), .012)))
     d = n.node("ShaderNodeBsdfPrincipled", None); n.put(d, "Base Color", c); n.put(d, "Roughness", .42); n.put(d, "Specular IOR Level", .35); t = n.node("ShaderNodeBsdfTranslucent", Color=n.tone(c, 1.15, 1.25)); m = n.node("ShaderNodeMixShader", None); n.put(m, 0, .38); n.put(m, 1, d.outputs[0]); n.put(m, 2, t); n.close(m.outputs[0])
 
 
 stuff.KINDS["leaf"] = leaf
-GRASS = dict(kind="leaf", foot="#66793a", tip="#a3bb62", dry=.5)
+GRASS = dict(kind="leaf", foot="#5a6a34", tip="#8ea455", dry=.6)
 
 
 def tuft(seed, n=420, size=.30, high=.045, mat=None):
@@ -74,7 +75,7 @@ def tuft(seed, n=420, size=.30, high=.045, mat=None):
 
 def lawn(area, z=0.0, eyes=None, near=34.0, step=.17, seed=1, high=.045, mat=None):
     """real blades up to `near` metres from the camera, thinner behind; farther away the ground texture does it"""
-    g = np.random.default_rng(seed); x0, y0, x1, y1 = area.bounds; X, Y = np.meshgrid(np.arange(x0, x1, step), np.arange(y0, y1, step)); P = np.c_[X.ravel(), Y.ravel()] + g.uniform(-step * .6, step * .6, (X.size, 2)); P = P[contains_xy(area.buffer(-.02), P[:, 0], P[:, 1])]
+    g = np.random.default_rng(seed); x0, y0, x1, y1 = area.bounds; X, Y = np.meshgrid(np.arange(x0, x1, step), np.arange(y0, y1, step)); P = np.c_[X.ravel(), Y.ravel()] + g.uniform(-step * .6, step * .6, (X.size, 2)); P = P[contains_xy(area.buffer(-.13), P[:, 0], P[:, 1])]
     if eyes is not None: d = np.min([np.hypot(*(P - np.asarray(e)[:2]).T) for e in eyes], axis=0); P = P[(d < near) & (g.random(len(P)) < np.clip(1.6 - d / near * 1.2, .25, 1))]
     n = len(P); wave = .5 + .5 * np.sin(P[:, 0] * .9 + 1.7 * np.sin(P[:, 1] * .55)) * np.cos(P[:, 1] * .7)
     return scatter("lawn", [tuft(s, high=high, mat=mat) for s in range(6)], np.c_[P, np.full(n, z), g.uniform(0, 6.28, n), g.uniform(.85, 1.15, n) * (.9 + .25 * wave), np.zeros(n), g.integers(0, 6, n)])
@@ -162,27 +163,32 @@ def ground_plane(z=-.02, r=900, hole=None, spec=None):
     g = box(-r, -r, r, r); g = g - hole if hole is not None else g; T = np.array([np.c_[t if np.cross(np.r_[t[1] - t[0], 0], np.r_[t[2] - t[0], 0])[2] > 0 else t[::-1], np.full(3, z)] for t in _tri(g)]); return mesh_object("far land", T, T[:, :, :2], np.zeros(len(T)), [stuff.make(spec or dict(kind="photo", tex="leafy_grass", dye="#7d8a4c", depth=.7))], col=collection("land"))
 
 
-def house(at, size, floors=2, turn=0.0, seed=0, wall="#ddd6c9", roof="#8d5a45", hip=True):
-    """a quiet neighbour: plain walls, a roof, real window openings with dark glass set back. Kept simple on purpose"""
-    g = np.random.default_rng(seed); w, d = size; h = 3.0 * floors + .4; c, s = math.cos(turn), math.sin(turn); put = lambda p: (at[0] + p[0] * c - p[1] * s, at[1] + p[0] * s + p[1] * c, p[2] + (at[2] if len(at) > 2 else 0)); T, slot = [], []
+def house(at, size, floors=2, turn=0.0, seed=0, wall="#ddd6c9", roof="#8d5a45", lit=.3):
+    """a finished, quiet neighbour: hip roof with eaves and gutter, windows with frames, sills and shutters, a plinth, a balcony, a chimney; some windows are lit in the evening"""
+    g = np.random.default_rng(seed); w, d = size; h = 3.0 * floors + .35; c, s = math.cos(turn), math.sin(turn); z0 = at[2] if len(at) > 2 else 0; T, slot = [], []
+    put = lambda p: (at[0] + p[0] * c - p[1] * s, at[1] + p[0] * s + p[1] * c, p[2] + z0)
     def quad(a, b, cc, dd, k): T.extend([(put(a), put(b), put(cc)), (put(a), put(cc), put(dd))]); slot.extend([k, k])
-    def side(o, u, n, long):
-        """one wall with its windows"""
-        o, u, n = map(np.array, (o, u, n)); P = lambda a, z, t=0.0: tuple(np.r_[o + u * a - n * t, z]); m = max(1, int(long / 3.2)); e = [0.0]; gap = long / m
+    def box_(lo, hi, k):
+        (a, b, e), (a1, b1, e1) = lo, hi; P = [(a, b, e), (a1, b, e), (a1, b1, e), (a, b1, e), (a, b, e1), (a1, b, e1), (a1, b1, e1), (a, b1, e1)]; [quad(*(P[i] for i in f), k) for f in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7))]
+    shut = g.random() < .6
+    def side(o, u, n, long, main):
+        o, u, n = map(np.array, (o, u, n)); P = lambda a, z, t=0.0: tuple(np.r_[o + u * a - n * t, z]); m = max(1, int(long / 3.3)); gap = long / m
+        def slab(a0, a1, e0, e1, t0, t1, k): A = [P(a0, e0, t0), P(a1, e0, t0), P(a1, e1, t0), P(a0, e1, t0), P(a0, e0, t1), P(a1, e0, t1), P(a1, e1, t1), P(a0, e1, t1)]; [quad(*(A[i] for i in f), k) for f in ((0, 1, 2, 3), (0, 4, 5, 1), (3, 2, 6, 7), (0, 3, 7, 4), (1, 5, 6, 2))]
         for i in range(m):
-            a0, a1 = gap * i, gap * (i + 1); q = min(1.5, gap * .5); b0, b1 = (a0 + a1 - q) / 2, (a0 + a1 + q) / 2; z = 0.0; quad(P(a0, 0), P(b0, 0), P(b0, h), P(a0, h), 0); quad(P(b1, 0), P(a1, 0), P(a1, h), P(b1, h), 0)
+            a0, a1 = gap * i, gap * (i + 1); q = min(float(g.choice([1.1, 1.4, 1.7])), gap * .5); b0, b1 = (a0 + a1 - q) / 2, (a0 + a1 + q) / 2; z = 0.0; quad(P(a0, 0), P(b0, 0), P(b0, h), P(a0, h), 0); quad(P(b1, 0), P(a1, 0), P(a1, h), P(b1, h), 0)
             for f in range(floors):
-                z0, z1 = 3.0 * f + 1.0, 3.0 * f + 2.5; quad(P(b0, z), P(b1, z), P(b1, z0), P(b0, z0), 0); quad(P(b0, z0, .18), P(b1, z0, .18), P(b1, z1, .18), P(b0, z1, .18), 1); quad(P(b0, z0), P(b1, z0), P(b1, z0, .18), P(b0, z0, .18), 0); quad(P(b0, z1, .18), P(b1, z1, .18), P(b1, z1), P(b0, z1), 0); quad(P(b0, z0), P(b0, z0, .18), P(b0, z1, .18), P(b0, z1), 0); quad(P(b1, z0, .18), P(b1, z0), P(b1, z1), P(b1, z1, .18), 0); quad(P((b0 + b1) / 2 - .03, z0, .15), P((b0 + b1) / 2 + .03, z0, .15), P((b0 + b1) / 2 + .03, z1, .15), P((b0 + b1) / 2 - .03, z1, .15), 3); z = z1
+                door = main and (f > 0) and (i % 2 == 0); e0, e1 = 3.0 * f + (.1 if door else .95), 3.0 * f + 2.45; quad(P(b0, z), P(b1, z), P(b1, e0), P(b0, e0), 0); quad(P(b0, e0, .16), P(b1, e0, .16), P(b1, e1, .16), P(b0, e1, .16), 4 if g.random() < lit else 1); [quad(*x, 0) for x in ((P(b0, e0), P(b1, e0), P(b1, e0, .16), P(b0, e0, .16)), (P(b0, e1, .16), P(b1, e1, .16), P(b1, e1), P(b0, e1)), (P(b0, e0), P(b0, e0, .16), P(b0, e1, .16), P(b0, e1)), (P(b1, e0, .16), P(b1, e0), P(b1, e1), P(b1, e1, .16)))]
+                [slab(x0, x1, y0, y1, .10, .155, 3) for x0, x1, y0, y1 in ((b0, b0 + .06, e0, e1), (b1 - .06, b1, e0, e1), (b0, b1, e0, e0 + .06), (b0, b1, e1 - .06, e1), ((b0 + b1) / 2 - .035, (b0 + b1) / 2 + .035, e0, e1))]; slab(b0 - .06, b1 + .06, e0 - .05, e0, -.05, .02, 3); z = e1
+                if shut and not door: [slab(x, x + q / 2, e0, e1, -.045, -.005, 5) for x in (b0 - q / 2 - .02, b1 + .02)]
+                if door: slab(b0 - .5, b1 + .5, 3.0 * f - .06, 3.0 * f + .10, -1.15, .0, 0); [slab(x, x + .02, 3.0 * f + .1, 3.0 * f + 1.05, -1.12, -1.10, 6) for x in np.arange(b0 - .48, b1 + .49, .12)]; slab(b0 - .5, b1 + .5, 3.0 * f + 1.03, 3.0 * f + 1.07, -1.13, -1.09, 6)
             quad(P(b0, z), P(b1, z), P(b1, h), P(b0, h), 0)
-    X, Y = w / 2, d / 2; side((-X, -Y), (1, 0), (0, -1), w); side((X, -Y), (0, 1), (1, 0), d); side((X, Y), (-1, 0), (0, 1), w); side((-X, Y), (0, -1), (-1, 0), d); o = .55; A_, B_ = X + o, Y + o
-    if hip:
-        r = (B_ if X > Y else A_) * .48; k = abs(A_ - B_); R = [(-k, 0, h + r), (k, 0, h + r)] if X > Y else [(0, -k, h + r), (0, k, h + r)]; E = [(-A_, -B_, h), (A_, -B_, h), (A_, B_, h), (-A_, B_, h)]
-        if X > Y: quad(E[0], E[1], R[1], R[0], 2); quad(E[2], E[3], R[0], R[1], 2); T += [(put(E[1]), put(E[2]), put(R[1])), (put(E[3]), put(E[0]), put(R[0]))]
-        else: quad(E[1], E[2], R[1], R[0], 2); quad(E[3], E[0], R[0], R[1], 2); T += [(put(E[0]), put(E[1]), put(R[0])), (put(E[2]), put(E[3]), put(R[1]))]
-        slot.extend([2, 2]); quad((-A_, -B_, h - .16), (-A_, B_, h - .16), (A_, B_, h - .16), (A_, -B_, h - .16), 0)
-        for a, b in zip(E, E[1:] + E[:1]): quad((a[0], a[1], h - .16), (b[0], b[1], h - .16), b, a, 0)
-    else: quad((-X, -Y, h), (X, -Y, h), (X, Y, h), (-X, Y, h), 0)
-    T = np.array(T, float); u = np.stack([T[:, :, 0] + T[:, :, 1], T[:, :, 2]], -1); return mesh_object(f"neighbour {seed}", T, u, slot, [stuff.make(dict(kind="render", colour=wall)), stuff.make(dict(kind="lacquer", colour="#1d2426", gloss=.93)), stuff.make(dict(kind="photo", tex="roof_tiles", to=roof, much=.55, scale=1.0)), stuff.make(dict(kind="lacquer", colour="#e8e6e0"))], col=collection("land"))
+        slab(0, long, 0, .45, -.02, .0, 7)
+    X, Y = w / 2, d / 2; side((-X, -Y), (1, 0), (0, -1), w, True); side((X, -Y), (0, 1), (1, 0), d, False); side((X, Y), (-1, 0), (0, 1), w, False); side((-X, Y), (0, -1), (-1, 0), d, False); o = .6; A_, B_ = X + o, Y + o; r = min(A_, B_) * .46; k = abs(A_ - B_) + .01; R = [(-k, 0, h + .12 + r), (k, 0, h + .12 + r)] if X > Y else [(0, -k, h + .12 + r), (0, k, h + .12 + r)]; e_ = h + .12; E = [(-A_, -B_, e_), (A_, -B_, e_), (A_, B_, e_), (-A_, B_, e_)]
+    if X > Y: quad(E[0], E[1], R[1], R[0], 2); quad(E[2], E[3], R[0], R[1], 2); T += [(put(E[1]), put(E[2]), put(R[1])), (put(E[3]), put(E[0]), put(R[0]))]
+    else: quad(E[1], E[2], R[1], R[0], 2); quad(E[3], E[0], R[0], R[1], 2); T += [(put(E[0]), put(E[1]), put(R[0])), (put(E[2]), put(E[3]), put(R[1]))]
+    slot.extend([2, 2]); quad((-A_, -B_, h), (-A_, B_, h), (A_, B_, h), (A_, -B_, h), 3); [quad((a[0], a[1], h), (b[0], b[1], h), b, a, 6) for a, b in zip(E, E[1:] + E[:1])]; box_((X * .3, -.3, h + r * .5), (X * .3 + .6, .3, h + r + .7), 0)
+    T = np.array(T, float); n_ = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); n_ /= np.maximum(np.linalg.norm(n_, axis=1), 1e-9)[:, None]; uv = np.zeros((len(T), 3, 2)); up = np.abs(n_[:, 2]) > .35; a = np.stack([-n_[:, 1], n_[:, 0]], 1); a /= np.maximum(np.linalg.norm(a, axis=1), 1e-9)[:, None]; uv[..., 0] = np.einsum("ijk,ik->ij", T[:, :, :2], a); uv[..., 1] = np.where(up[:, None], np.einsum("ijk,ik->ij", T, np.cross(n_, np.c_[a, np.zeros(len(a))])), T[:, :, 2])
+    return mesh_object(f"neighbour {seed}", T, uv, slot, [stuff.make(m) for m in (dict(kind="render", colour=wall), dict(kind="lacquer", colour="#1d2426", gloss=.93), dict(kind="photo", tex="roof_tiles", to=roof, much=.55), dict(kind="lacquer", colour="#e8e6e0"), dict(kind="glow", kelvin=2800, strength=.035), dict(kind="lacquer", colour=str(g.choice(["#5b6b5c", "#6b5a48", "#50606b"])), gloss=.3), dict(kind="lacquer", colour="#3a3c3d", gloss=.4), dict(kind="render", colour="#a59c8e"))], col=collection("land"))
 
 
 def bushes(items, name="bushes", mat=None, seed=3, leaf_size=1.0, dense=1.0):
@@ -192,6 +198,24 @@ def bushes(items, name="bushes", mat=None, seed=3, leaf_size=1.0, dense=1.0):
         x, y, r, h = q[:4]; z = q[4] if len(q) > 4 else 0; n = int(2 * math.pi * r * (r + h) / 2 * 1500 * dense); u = g.random(n); a = g.uniform(0, 6.28, n); s = np.sqrt(1 - u ** 2); ph = g.uniform(0, 6.28, 3); bump = 1 + .10 * np.sin(3 * a + ph[0]) * s + .08 * np.sin(5 * a + 6 * u + ph[1]) + g.uniform(-.22, .04, n)
         P += list(np.c_[x + r * s * np.cos(a) * bump, y + r * s * np.sin(a) * bump, z + .05 + (h - .05) * u * bump, g.uniform(0, 6.28, n), g.uniform(.8, 1.35, n) * leaf_size, g.uniform(-1.2, 1.2, n), g.integers(0, 4, n)])
     return scatter(name, [sprig(k + 10 * seed, mat) for k in range(4)], P)
+
+
+def lavender(items, name="lavender", seed=8):
+    """grey-green cushions with flower spikes on thin stems"""
+    g = np.random.default_rng(seed); src = []
+    for k in range(3):
+        a = tuft(seed * 10 + k, n=260, size=.20, high=.34, mat=stuff.make(dict(kind="leaf", foot="#6d785c", tip="#98a386", dry=.05, patch=.3))); src.append(a)
+    for k in range(3):
+        V, F, uv, pc = [], [], [], []; r = np.random.default_rng(seed + 90 + k)
+        for _ in range(34):
+            x, y = r.normal(0, .07, 2); a = math.atan2(y, x) + r.normal(0, .3); l = r.uniform(.42, .60); t = r.uniform(.15, .40); top = np.array([x + math.cos(a) * l * t, y + math.sin(a) * l * t, l * math.cos(t)]); low = np.array([x * .5, y * .5, .12]); d = (top - low) / np.linalg.norm(top - low); w = np.cross(d, r.normal(0, 1, 3)); w /= np.linalg.norm(w); q = r.random(2); c = len(V); V += [low - w * .001, low + w * .001, top + w * .001, top - w * .001]; F.append((c, c + 1, c + 2, c + 3)); uv += [(0, 0), (1, 0), (1, .3), (0, .3)]; pc += [q] * 4; s_ = r.uniform(.045, .075)
+            for h in np.linspace(0, 1, 9): b = top - d * s_ * (1 - h); m = np.cross(d, r.normal(0, 1, 3)); m /= np.linalg.norm(m); e = b + m * .0075 * (1.1 - .6 * h) + d * .009; c = len(V); n_ = np.cross(d, m) * .004; V += [b, e + n_, e + d * .004, e - n_]; F.append((c, c + 1, c + 2, c + 3)); uv += [(.5, .8), (1, .95), (.5, 1), (0, .95)]; pc += [q] * 4
+        o = _raw(f"spikes {k}", V, F, [stuff.make(dict(kind="leaf", foot="#7f8a68", tip="#7a5fa8", dry=.0, patch=.2))], uv=uv); o.data.uv_layers.new(name="piece").data.foreach_set("uv", np.asarray(pc, np.float32).ravel()); src.append(o.data); bpy.data.objects.remove(o)
+    P = []
+    for q in items:
+        x, y, r_ = q[:3]
+        for _ in range(max(3, int(9 * r_ / .3))): a, d = g.uniform(0, 6.28), r_ * .8 * math.sqrt(g.random()); P += [(x + d * math.cos(a), y + d * math.sin(a), 0, g.uniform(0, 6.28), g.uniform(.8, 1.1), 0, k) for k in (int(g.integers(0, 3)), int(g.integers(3, 6)))]
+    return scatter(name, src, P)
 
 
 def tall_grass(items, name="grasses", seed=5, mat=None):
@@ -215,11 +239,11 @@ def holes(part):
 def quarter(plot, taken, seed=1, eye=None, first=24.0, z=0.0):
     """the neighbourhood: two rows of quiet houses round the plot with trees between them, then tree belts out to the horizon. taken: ground that stays free (roads, the plot)"""
     g = np.random.default_rng(seed); L = collection("land"); used = []; trees = []; front = []; W = ("#c9bda8", "#d6cbb8", "#b9a890", "#cdc3b4", "#bfae9a"); R = ("#8d5a45", "#9a6a52", "#7a5a4a", "#6b6460"); n = 0
-    for ring, gap in ((first + 9, 31.0), (first + 42, 36.0)):
+    for ring, gap in ((first + 10, 38.0), (first + 44, 46.0)):
         line = plot.buffer(ring, join_style=1).exterior; s = g.uniform(0, 8)
         while s < line.length - 12:
             p, q = (np.asarray(line.interpolate(v).coords[0]) for v in (s, s + .5)); a = math.atan2(*(q - p)[::-1]) + g.normal(0, .04); w, d = g.uniform(10, 14), g.uniform(8.5, 11); foot = shapely_box(p, w + 3, d + 3, a)
-            if not foot.intersects(taken) and all(not foot.intersects(u) for u in used): house((*p, z), (w, d), int(g.choice([1, 2, 2, 3] if ring < 50 else [2, 3])), a, seed=n, wall=W[n % 5], roof=R[n % 4], hip=g.random() < .85); used.append(foot); n += 1; m_ = p + 0 * p; v_ = np.asarray(plot.centroid.coords[0]) - p; v_ /= np.linalg.norm(v_); [front.append((int(g.choice([0, 1, 2, 2])), p + v_ * (d / 2 + g.uniform(3.2, 5.5)) + np.array([-v_[1], v_[0]]) * g.uniform(-w * .62, w * .62), g.uniform(5.5, 9.5))) for _ in range(3)]
+            if not foot.intersects(taken) and all(not foot.intersects(u) for u in used): house((*p, z), (w, d), int(g.choice([1, 2, 2, 3] if ring < 50 else [2, 3])), a + math.pi, seed=n, wall=W[n % 5], roof=R[n % 4]); used.append(foot); n += 1; m_ = p + 0 * p; v_ = np.asarray(plot.centroid.coords[0]) - p; v_ /= np.linalg.norm(v_); [front.append((int(g.choice([0, 1, 2, 2])), p + v_ * (d / 2 + g.uniform(3.2, 5.5)) + np.array([-v_[1], v_[0]]) * g.uniform(-w * .62, w * .62), g.uniform(5.5, 9.5))) for _ in range(5)]
             s += gap * g.uniform(.85, 1.35)
     free = unary_union(used + [taken]); trees += [t for t in front if free.distance(Point(t[1])) > 1.2]; kinds = [("island_tree_01", 5.03), ("tree_small_02", 4.65), ("jacaranda_tree", 19.8), ("island_tree_02", 3.41)]
     for r0, r1, m in ((first, first + 34, 90), (first + 34, first + 80, 150), (first + 80, first + 200, 320)):
@@ -230,13 +254,29 @@ def quarter(plot, taken, seed=1, eye=None, first=24.0, z=0.0):
             else: continue
             k = int(g.choice(4, p=(.28, .27, .3, .15))); high = g.uniform(5, 8) if k != 2 else g.uniform(8, 13); trees.append((k, p, high))
     B = []                                                      # hedges and bushes at the foot of it all: no bare line where land begins
-    for _ in range(170):
+    for _ in range(330):
         p = np.asarray(plot.buffer(g.uniform(first - 1, first + 26), join_style=1).exterior.interpolate(g.random(), normalized=True).coords[0]); r_ = g.uniform(.7, 1.7)
         if free.distance(Point(p)) > r_ + .3: B.append((*p, r_, g.uniform(1.0, 2.4), z))
     bushes(B, "far bushes", seed=9, leaf_size=2.6, dense=.28)
     for k, (id, h0) in enumerate(kinds):
         c, _ = plant(id, "1k"); copies(c, [(*p, z - .05, g.uniform(0, 6.28), h / h0) for q, p, h in trees if q == k], L, f"far {id}")
     return used
+
+
+def pavement(plot, road, drives, wide=1.5, high=.11, spec=None):
+    """a paved footpath along the plot where a road runs, with a kerb of stone, lowered where cars cross. drives: outlines of the ways over it"""
+    from .tags import _tri
+    from clay.solid import polys
+    ring = plot.buffer(wide, join_style=2, mitre_limit=2) - plot; walk = ring & road.buffer(.05); kerb = (plot.buffer(wide + .14, join_style=2, mitre_limit=2) - plot.buffer(wide, join_style=2, mitre_limit=2)) & road.buffer(.05); low = unary_union([d.buffer(.4) for d in drives]) if drives else Polygon(); m = [stuff.make(spec or dict(kind="tiles", size=[.3, .3], stone="concrete_floor_01", to="#a8a297", much=.45, gloss=.12, joint=.006, grout="#6f6a60", differ=.16, tilt=.006)), stuff.make(dict(kind="tiles", size=[1.0, .5], stone="concrete_floor_01", to="#b9b5ac", much=.4, gloss=.15, joint=.008, grout="#7d786f", differ=.1))]; out = []
+    for area, z, k in ((walk - low, high, 0), (walk & low, .025, 0), (kerb - low, high + .01, 1), (kerb & low, .03, 1)):
+        T, uv = [], []
+        for t in _tri(area): t = t if (t[1] - t[0])[0] * (t[2] - t[0])[1] - (t[1] - t[0])[1] * (t[2] - t[0])[0] > 0 else t[::-1]; T.append(np.c_[t, np.full(3, z)]); uv.append(t)
+        for q in polys(area):
+            for r in [q.exterior, *q.interiors]:
+                c = np.asarray(r.coords); L = np.r_[0, np.cumsum(np.hypot(*np.diff(c, axis=0).T))]
+                for i, (a, b) in enumerate(zip(c, c[1:])): T += [np.array([(*a, 0), (*b, 0), (*b, z)]), np.array([(*a, 0), (*b, z), (*a, z)])]; uv += [np.array([(L[i], 0), (L[i + 1], 0), (L[i + 1], z)]), np.array([(L[i], 0), (L[i + 1], z), (L[i], z)])]
+        if T: out.append(mesh_object("pavement", np.array(T), np.array(uv), np.zeros(len(T)), [m[k]], col=collection("land")))
+    return out
 
 
 def hills(r=1500, high=130, seed=3):
