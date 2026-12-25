@@ -4,6 +4,7 @@
 Pictures: <work>/<project>/render/final/<style>/<view>.jpg and .../sheets/<view>.jpg. A picture that is there and newer than its scene is not made again (--again makes it)."""
 from __future__ import annotations
 import glob, importlib, os, subprocess, sys, time
+from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STYLES = ["scandinavian", "japandi", "modern_minimal", "mediterranean", "classic", "industrial"]
@@ -14,10 +15,12 @@ def out(p): return importlib.import_module(f"projects.{p}.model").OUT
 
 
 def pack(p, style, views, tries=3):
-    """one scene at a time on this machine; a killed one (memory) is tried again"""
+    """one scene at a time on this machine (DRESS_LOCK: the name of another lock, for a second row beside it); a killed one (memory) is tried again"""
     f = f"{out(p)}/render/{style}.blend"; log = f"{out(p)}/render/{style}.log"; os.makedirs(os.path.dirname(f), exist_ok=True)
+    room = lambda: int(next(x for x in open("/proc/meminfo") if x.startswith("MemAvailable")).split()[1]) / 1e6
     for k in range(tries):
-        with open(log, "w") as l: r = subprocess.run(["flock", os.path.join(os.path.dirname(out(p)), "scene.lock"), sys.executable, "-m", "dress.render", p, style, "pack", ",".join(views), f], stdout=l, stderr=subprocess.STDOUT, cwd=ROOT).returncode
+        while room() < 7: time.sleep(10)                     # a scene needs about 5 GB to build
+        with open(log, "w") as l: r = subprocess.run(["flock", os.path.join(os.path.dirname(out(p)), os.environ.get("DRESS_LOCK", "scene.lock")), sys.executable, "-m", "dress.render", p, style, "pack", ",".join(views), f], stdout=l, stderr=subprocess.STDOUT, cwd=ROOT).returncode
         t = [x for x in open(log).read().splitlines() if x.startswith(("  !", "lock test", "  packed", "furniture"))]; print("\n".join(t[-12:]), flush=True)
         if r == 0: return f
         if r > 0: raise SystemExit(f"{p} {style}: no scene, see {log}")
@@ -30,7 +33,9 @@ def pictures(p, style, f, views, width, samples):
     from . import pod
     from .finish import finish
     raw, d = f"{out(p)}/render/raw/{style}", f"{out(p)}/render/final/{style}"; os.makedirs(raw, exist_ok=True); os.makedirs(d, exist_ok=True); t = time.time()
-    if not pod.lend(f, raw, width, samples, views): raise SystemExit("no pod is running: python3 -m dress.pod start --minutes 240 --idle 25 --why ..")
+    n = min(pod.here().get("cards", 1) if os.path.exists(pod.KEEP) else 1, len(views))
+    with ThreadPoolExecutor(n) as ex: ok = all(ex.map(lambda k: pod.lend(f, raw, width, samples, views[k::n]), range(n)))          # each card takes its share
+    if not ok: raise SystemExit("no pod is running: python3 -m dress.pod start --minutes 240 --idle 25 --why ..")
     for v in views: finish(Image.open(f"{raw}/{v}.png").convert("RGB")).save(f"{d}/{v}.jpg", quality=94, subsampling=0)
     os.remove(f); print(f"  {p} {style}: {len(views)} pictures of {width} px in {time.time() - t:.0f} s  {d}", flush=True)
 
@@ -55,7 +60,6 @@ if __name__ == "__main__":
     V = importlib.import_module(f"projects.{p}.views").VIEWS
     old = lambda s, v: "again" in o or not os.path.exists(f"{out(p)}/render/final/{s}/{v}.jpg") or os.path.getmtime(f"{out(p)}/render/final/{s}/{v}.jpg") < max(os.path.getmtime(f"{ROOT}/styles/{s}.yaml"), os.path.getmtime(f"{ROOT}/projects/{p}/scene.py"))
     J = [(s, [v for v in (want or V) if old(s, v)]) for s in (STYLES if st == "all" else st.split(","))]; J = [j for j in J if j[1]]
-    from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(1) as ex:                        # while the pod renders one style, the next one is packed here
         nxt = ex.submit(pack, p, *J[0]) if J else None
         for k, (s, need) in enumerate(J): f = nxt.result(); nxt = ex.submit(pack, p, *J[k + 1]) if k + 1 < len(J) else None; pictures(p, s, f, need, int(o.get("width", 2560)), int(o.get("samples", 120)))

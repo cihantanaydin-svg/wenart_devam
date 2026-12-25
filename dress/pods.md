@@ -10,6 +10,7 @@
 | 2026-12-25 06:48 | sceqtsgjw67n6i | GeForce RTX 4090 | 19 | 0.28 | real07 Scandinavian, round 2 |
 | 2026-12-25 07:12 | 4vx95bfmfdx58b | GeForce RTX 4090 | 11 | 0.17 | real07 Scandinavian, second review |
 | 2026-12-25 07:49 | enbrany1nhjhvb | GeForce RTX 4090 | 225 | 3.34 | test pictures of all builders |
-| 2026-12-25 11:35 | jkjjcwba2sb860 | GeForce RTX 4090 | 240 | 3.56 | third review, test pictures of the builders, first final pictures (running, worst case) |
+| 2026-12-25 11:35 | jkjjcwba2sb860 | GeForce RTX 4090 | 177 | 2.63 | third review, test pictures of the builders, first final pictures |
+| 2026-12-25 14:32 | mv51bclwix9a9v | 2 x GeForce RTX 4090 | 240 | 7.12 | styles against reference photos, final pictures of real07 and the next projects (running, worst case) |
 
-Together 7.94 USD of 100.
+Together 14.13 USD of 100.
