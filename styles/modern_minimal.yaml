@@ -68,8 +68,8 @@ stuff:
   sheet:   {kind: cloth, tex: cotton_jersey, dye: "#f1f0ed", relief: .4, crease: .2}
   duvet:   {kind: cloth, tex: stretch_poplin, dye: "#e8e6e2", relief: .5, crease: .3}
   bedcloth: {kind: cloth, tex: scuba_suede, dye: "#a29c93", relief: 1.0}
-  kitchen: {kind: lacquer, colour: "#d9d5ce", gloss: .22}
-  upper:   {kind: lacquer, colour: "#d9d5ce", gloss: .22}
+  kitchen: {kind: lacquer, colour: "#b9ad9e", gloss: .22}
+  upper:   {kind: wood, wood: walnut_veneer_02, dye: "#6b4d38", depth: .9, gloss: .35}
   tallfront: {kind: wood, wood: walnut_veneer_02, dye: "#6b4d38", depth: .9, gloss: .35}
   closet:  {kind: lacquer, colour: "#e6e3de", gloss: .22}
   splash:  {kind: stone, how: marble, colour: "#eeece9", vein: "#85878b", gloss: .85}
@@ -84,8 +84,8 @@ stuff:
   pot2:    {kind: ceramic, colour: "#2b2c2e", gloss: .3}
   art:     ["#d8d4cc", "#2f3032", "#a08d78", "#efece6", "#2c2d2f"]
 pieces:
-  sofa3:    {id: B07B4DB8K9, seat: .42, back: .26, arm: .18, most: .28, dye: [{under: .13, colour: "#232425", cloth: false}, {colour: "#b9b6b0", depth: .7}]}
-  sofa2:    {id: B07B4DB8K9, seat: .42, back: .26, arm: .18, most: .28, dye: [{under: .13, colour: "#232425", cloth: false}, {colour: "#b9b6b0", depth: .7}]}
+  sofa3:    {id: B07B4DB8K9, seat: .42, back: .26, arm: .18, most: .28, dye: [{under: .13, colour: "#232425", cloth: false}, {colour: "#b9b6b0", depth: .4, relief: .3}]}
+  sofa2:    {id: B07B4DB8K9, seat: .42, back: .26, arm: .18, most: .28, dye: [{under: .13, colour: "#232425", cloth: false}, {colour: "#b9b6b0", depth: .4, relief: .3}]}
   armchair: {id: B075X4N3J5}
   coffee:   {id: coffee_table_round_01, w: .95, most: .40}
   side:     {id: B072ZMSBQT}
@@ -97,7 +97,7 @@ pieces:
   table_small: {id: B07H93GTHW, most: .30, dye: [{over: .728, colour: "#dcd9d3", cloth: false, depth: .5}]}
   sideboard: {id: B07JGY5LML, w: 1.7, dye: [{colour: "#e4e2de", cloth: false, depth: .6}]}
   console:  {id: B075YQ46KX, w: 1.2, dye: [{sat: .3, colour: "#6b4d38", cloth: false, depth: .6}]}
-  night:    {id: B07H8V49GP, own: true, dye: [{colour: "#e4e2de", cloth: false, depth: .6}]}
+  night:    {id: B07H8SKPWP, own: true, dye: [{colour: "#e4e2de", cloth: false, depth: .6}]}
   tablelamp: {id: B075X12QV5, own: true}
   desk:     {id: B08C2NYN5Y, dye: [{over: .70, colour: "#6b4d38", cloth: false, depth: .5}, {colour: "#2c2d2f", cloth: false, depth: .5}]}
   deskchair: {id: B07B7BGYVB}

@@ -117,7 +117,7 @@ def pebble(o, z0, z1, r):
 
 
 def dye(obs, rules, height=None):
-    """gives a library model new colours without losing its weave, seams and shadows. rules: [{colour, over, under (heights in m), sat (only parts with at least this much colour), grey (only parts with less), wood/cloth ..}] first match wins"""
+    """gives a library model new colours without losing its weave, seams and shadows. rules: [{colour, over, under (heights in m), sat (only parts with at least this much colour), grey (only parts with less), wood/cloth, relief (strength of its normal map) ..}] first match wins"""
     mats = {m for o in obs if o.type == "MESH" for m in o.data.materials if m}
     for m in mats:
         if m.get("dyed"): continue
@@ -125,7 +125,7 @@ def dye(obs, rules, height=None):
         if b is None: continue
         s = b.inputs["Base Color"]; src = s.links[0].from_socket if s.is_linked else None
         if src is None: src = n.node("ShaderNodeRGB"); src.default_value = s.default_value
-        grey = n.t.nodes.new("ShaderNodeRGBToBW"); n.t.links.new(src, grey.inputs[0]); z = n.node("ShaderNodeAttribute", 2, at=dict(attribute_name="up")); hsv = n.t.nodes.new("ShaderNodeSeparateColor"); hsv.mode = "HSV"; n.t.links.new(src, hsv.inputs[0]); c = src
+        grey = n.t.nodes.new("ShaderNodeRGBToBW"); n.t.links.new(src, grey.inputs[0]); z = n.node("ShaderNodeAttribute", 2, at=dict(attribute_name="up")); hsv = n.t.nodes.new("ShaderNodeSeparateColor"); hsv.mode = "HSV"; n.t.links.new(src, hsv.inputs[0]); c = src; q = b.inputs["Metallic"]; met0 = met = q.links[0].from_socket if q.is_linked else q.default_value
         for r in reversed(rules):
             f = 1.0
             if "over" in r: f = n.mul(f, n.math("GREATER_THAN", z, r["over"]))
@@ -133,6 +133,8 @@ def dye(obs, rules, height=None):
             if "sat" in r: f = n.mul(f, n.step(hsv.outputs[1], r["sat"] - .06, r["sat"] + .06))
             if "hue" in r: f = n.mul(f, n.mul(n.math("GREATER_THAN", hsv.outputs[0], r["hue"][0]), n.math("LESS_THAN", hsv.outputs[0], r["hue"][1])))
             if "grey" in r: f = n.mul(f, n.step(hsv.outputs[1], r["grey"] - .06, r["grey"] + .06, 1.0, 0.0))
-            rel = n.div(grey.outputs[0], max(stuff.mean(src, r.get("sat"), r.get("grey")), .01)); k = n.math("POWER", n.math("MAXIMUM", rel, .02), r.get("depth", .8)); q = n.t.nodes.new("ShaderNodeCombineColor"); [n.put(q, i, n.mul(k, stuff.rgb(r["colour"])[i])) for i in range(3)]; c = n.mix(f, c, q.outputs[0])
-        n.t.links.new(c, s)
+            rel = n.div(grey.outputs[0], max(stuff.mean(src, r.get("sat"), r.get("grey")), .01)); k = n.math("POWER", n.math("MAXIMUM", rel, .02), r.get("depth", .8)); q = n.t.nodes.new("ShaderNodeCombineColor"); [n.put(q, i, n.mul(k, stuff.rgb(r["colour"])[i])) for i in range(3)]; c = n.mix(f, c, q.outputs[0]); met = n.add(n.mul(met, n.sub(1.0, f)), n.mul(f, 0.0 if r.get("cloth", True) else met0))          # some velvets of the library are stored as metal: a dyed cloth is none
+        n.t.links.new(c, s); n.put(b, "Metallic", met)
+        for q in n.t.nodes:
+            if q.type == "NORMAL_MAP" and any("relief" in r for r in rules): q.inputs["Strength"].default_value = min(r["relief"] for r in rules if "relief" in r)          # the brushed nap of a dark velvet looks like stains on a light cloth
         if any(r.get("cloth", True) for r in rules): b.inputs["Sheen Weight"].default_value = .15; b.inputs["Sheen Roughness"].default_value = .4

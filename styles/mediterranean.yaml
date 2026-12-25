@@ -13,7 +13,7 @@ finishes:
   out/chimney:    out/wall
   out/roof:       {kind: photo, tex: clay_roof_tiles_03, res: 4k, sat: .72, val: 1.0, relief: 1.0, deep: .03}
   out/fascia:     {kind: render, colour: "#e2d3b8", grain: 180, relief: .6}
-  out/gutter:     {kind: metal, colour: "#8a5a3c", gloss: .4}
+  out/gutter:     {kind: metal, colour: "#6f4b36", gloss: .35}
   out/frame:      {kind: wood, wood: teak_veneer, dye: "#7d5a39", depth: .9, gloss: .35}
   out/door:       {kind: wood, wood: teak_veneer, dye: "#7d5a39", depth: 1.0, gloss: .35}
   out/rail:       {kind: lacquer, colour: "#2e2925", gloss: .35}
@@ -87,12 +87,12 @@ stuff:
 pieces:
   sofa3:    {id: B072M1W86Y, seat: .47, back: .30, arm: .20, dye: [{colour: "#e6dcc8", depth: .8}]}
   sofa2:    {id: B07HZ65QC6, seat: .47, back: .30, arm: .20, dye: [{colour: "#e6dcc8", depth: .8}]}
-  armchair: {id: B07DBFFG4Q, dye: [{sat: .45, colour: "#e2d6bf", depth: .7}, {colour: "#8a6440", depth: .4, cloth: false}]}
+  armchair: {id: B07DBFFG4Q, dye: [{hue: [.40, .70], sat: .12, colour: "#e2d6bf", depth: .5}, {colour: "#7a5636", depth: .4, cloth: false}]}
   coffee:   {id: B07K7LVGHH, dye: [{colour: "#946c40", depth: .8, cloth: false}]}
   side:     {id: B07HSG8DPT}
   floorlamp: {id: B07B51FDV8, own: true}
   plant:    {id: potted_plant_01, part: [leaves, stem], high: .85, planter: {r: .18, high: .32, form: taper, mat: terracotta}}
-  plant2:   {id: island_tree_01, high: 1.35, planter: {r: .24, high: .44, form: belly, mat: terracotta}}
+  plant2:   {id: island_tree_01, high: .98, planter: {r: .24, high: .44, form: belly, mat: terracotta}}
   table:    {id: B07B7B94D8, most: .25, dye: [{colour: "#946c40", cloth: false, depth: .8}]}
   chair:    {id: B07MBFG1LY, dye: [{colour: "#946c40", cloth: false, depth: .8}]}
   table_small: {id: B07SJ75Y1M, most: .25, dye: [{colour: "#946c40", cloth: false, depth: .8}]}
@@ -100,7 +100,7 @@ pieces:
   console:  {id: B07HSBHY2P, w: 1.2, dye: [{colour: "#946c40", cloth: false, depth: .8}]}
   night:    {id: B01D3C7Z4A, own: true, dye: [{colour: "#946c40", cloth: false, depth: .8}]}
   tablelamp: {id: B07374VCVN, own: true}
-  desk:     {id: B07B7DL3GX, dye: [{colour: "#946c40", cloth: false, depth: .8}]}
+  desk:     {id: B01DA8QZFM, dye: [{colour: "#946c40", cloth: false, depth: .8}]}
   deskchair: {id: B07MBFG1LY, dye: [{colour: "#946c40", cloth: false, depth: .8}]}
   pendant_table: {shade: basket, size: .46, drop: 1.0, count: 2}
   pendant:  {shade: basket, size: .55, drop: .50}

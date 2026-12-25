@@ -170,7 +170,7 @@ def whole(site, cache=None):
     w = site["world"]; todo = [i for i, p in enumerate(w.parts) if p.kind not in ("plant", "frame", "door", "guard", "timber", "equipment", "pipe", "furniture", "glass", "water", "ground")]
     h = hashlib.sha256(open(__file__, "rb").read())
     for i in todo: h.update(mesh(w.parts[i].solid)[0].tobytes())
-    for g in sorted(site["rooms"]): [h.update((r.key + shapely.set_precision(r.reach, 1e-4).wkt).encode()) for r in site["rooms"][g]]
+    for g in sorted(site["rooms"]): [h.update((r.key + f" {r.z0:.3f} {r.z1:.3f} " + shapely.set_precision(r.reach, 1e-4).wkt).encode()) for r in site["rooms"][g]]
     h = h.hexdigest()
     if cache and os.path.exists(cache):
         k, out = pickle.load(open(cache, "rb"))
@@ -186,8 +186,8 @@ def _one(i):
 
 
 # ------------------------------------------------------------------ what the plan texts say
-KIND = [("living", "YA[SŞ]AM|SALON|OTURMA|L[IİV]+NG"), ("dining", "YEMEK"), ("kitchen", "MUTFAK|MTF"), ("bath", r"BANYO|DU[SŞ]|\bWC\b|W\.C|TUVALET|LAVABO|LAV\."), ("bed", "YATAK|[CÇ]OCUK|EBEVEYN|M[IİS]+SAF[IİS]+R"), ("dressing", "G[Iİ]Y[Iİ]N|SOYUNMA"), ("hall", r"\bHOL\b|HOL[UÜ]|ANTRE|KOR[Iİ]DOR|G[Iİ]R[Iİ][SŞ]|GALER[Iİ]|SAHANLIK"), ("laundry", "[UÜ]T[UÜ]|[CÇ]AMA[SŞ]IR"), ("garage", "GARAJ|OTOPARK"), ("office", "OF[Iİ]S|B[UÜ]RO|[CÇ]ALI[SŞ]MA"), ("shop", "D[UÜ]KKAN|MA[GĞ]AZA"), ("balcony", "BALKON|TERAS"), ("store", "DEPO|KAT KAL|K[Iİ]LER|SI[GĞ]INAK|TES[Iİ]SAT|KAZAN")]
-COVER = [("parquet", "PARKE|LAM[Iİ]NAT|AH[SŞ]AP"), ("ceramic", r"SERAM[Iİ]K|KARO|FAYANS|MERMER|GRAN[Iİ]T|TRAVERTEN"), ("concrete", r"[SŞ]AP|BETON|EPOKS[Iİ]")]
+KIND = [("living", "YA[SŞ]AM|SALON|OTURMA|L[IİV]+NG"), ("dining", "YEMEK"), ("kitchen", "MUTFAK|MTF"), ("bath", r"BANYO|DU[SŞ]|\bWC\b|W\.C|TUVALET|LAVABO|LAV\."), ("bed", r"YATAK|\bY\.\s?ODA|[CÇ]OCUK|EBEVEYN|M[IİS]+SAF[IİS]+R"), ("dressing", "G[Iİ]Y[Iİ]N|SOYUNMA"), ("hall", r"\bHOL\b|HOL[UÜ]|ANTRE|KOR[Iİ]DOR|G[Iİ]R[Iİ][SŞ]|GALER[Iİ]|SAHANLIK"), ("laundry", "[UÜ]T[UÜ]|[CÇ]AMA[SŞ]IR"), ("garage", "GARAJ|OTOPARK"), ("office", "OF[Iİ]S|B[UÜ]RO|[CÇ]ALI[SŞ]MA"), ("shop", "D[UÜ]KKAN|MA[GĞ]AZA"), ("balcony", "BALKON|TERAS"), ("store", "DEPO|KAT KAL|K[Iİ]LER|SI[GĞ]INAK|TES[Iİ]SAT|KAZAN")]
+COVER = [("parquet", "PARKE|LAM[Iİ]NAT|AH[SŞ]AP"), ("ceramic", r"SERAM[Iİ]K|KARO|FAYANS|MOZA[Iİ]K|MERMER|GRAN[Iİ]T|TRAVERTEN"), ("concrete", r"[SŞ]AP|BETON|EPOKS[Iİ]")]
 
 
 def kind_of(texts, default="room"):

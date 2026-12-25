@@ -1080,9 +1080,9 @@ def bed(g, w, l, S, conf, seed=0, sleepers=2):
     P = conf.get("pillows", [["sheet", .70, .50], ["linen", .66, .48]]); k = sleepers; back = Y - t; front = back - .4; throw = S[conf.get("throw_mat", "wool")]
     for row, (mat, pw, ph) in enumerate(P[:2]):                 # they lean on the headboard, the second row on the first
         lay = [T.cushion(g, min(pw, (w - .04) / k - .02), ph, .17 - .015 * row, S[mat], at=((i - (k - 1) / 2) * (w / k) * (.97 - .04 * row), back - .36 - .17 * row, top + .06), tilt=(.40, .50)[row], turn=(-1) ** i * (.03 + .05 * row), seed=seed * 3 + row * 2 + i, chop=.16 * row, on=base, seam=.0065 if row == 0 else conf.get("flange", .025), full=.72) for i in range(k)]; front = min(v.co.y for o in lay for v in o.data.vertices); base = cloth.Solids(*base.s, cloth.Solid(lay))
-    d = T.duvet(g, base, w + 2 * conf.get("side", .30), -Y + .075 if how == "iron" else -Y - .26, min(front - .06, Y - .5), conf.get("turned", .34), top, S[conf.get("duvet", "linen")], .05 * conf.get("puff", 1.0), seed); d["tag"] = "duvet"; base = cloth.Solids(*base.s, cloth.Solid([d]))
-    if conf.get("bolster", True): T.cushion(g, .55 if k == 2 else .45, .32, .14, S[conf.get("accent", "accent")], at=(.05, front - .17, top + .16), tilt=.42, turn=.06, seed=seed + 4, on=base)
-    if conf.get("throw", True): T.drape(g, base, 1.25, w + .42, (.03, -Y + (.68 if how == "iron" else .50), top + .13), throw, turn=math.pi / 2 + .05, seed=seed + 1, gather=1.8)
+    fold = min(front - .06, Y - .5); d = T.duvet(g, base, w + 2 * conf.get("side", .30), -Y + .075 if how == "iron" else -Y - .26, fold, conf.get("turned", .34), top, S[conf.get("duvet", "linen")], .05 * conf.get("puff", 1.0), seed); d["tag"] = "duvet"; base = cloth.Solids(*base.s, cloth.Solid([d]))
+    if conf.get("bolster", True): T.cushion(g, .55 if k == 2 else .45, .32, .14, S[conf.get("accent", "accent")], at=(.05, front - .17, top + .16), tilt=.42, turn=.06, seed=seed + 4, on=base, sink=.018)          # the duvet gives way under it
+    if conf.get("throw", True): T.drape(g, base, 1.25, w + .42, (.03, max(-Y + .42, min(-Y + (.68 if how == "iron" else .50), fold - conf.get("turned", .34) - .44)), top + .13), throw, turn=math.pi / 2 + .05, seed=seed + 1, gather=1.8)
     g.top = top; return g
 
 

@@ -43,8 +43,8 @@ def meter(sc, q, out):
     alb = np.stack([at(("Denoising Albedo",), "." + c) for c in "RGB"], -1); f = np.isin(np.round(idx), list(spec)) & (np.abs(idx - np.round(idx)) < .01) & (alb.min(-1) > .03); E = [np.c_[px[f] / alb[f], alb[f].mean(-1)]]          # light = what the wall shows / the colour of the wall
     if sum(map(len, E)) < 400: print("@ meter: no wall to measure", flush=True); return None
     E = np.vstack(E); l = E[:, :3] @ [.2126, .7152, .0722]; inside = q.get("inside"); cut = np.percentile(l, (15, 85) if inside else (55, 95)); f = (l >= cut[0]) & (l <= cut[1]); c = np.median(E[f, :3], 0); lum = float(np.median(l[f])); dark = float(np.median(E[:, 3])); want = (.74 if inside else 1.75) / .8 * min(1, dark / .8) ** (.62 if inside else .55); ev = math.log2(want / lum); ev = min(ev, 1.6 + .3 * (ev - 1.6)) if not inside else ev; ev += q.get("bright", 0)          # a court in the shade stays a little darker than one in the sun
-    white = (c / c.max()) ** (.62 if inside else .45); nd = q.get("nd", 1.0); seen = px[(np.abs(idx - 30000) < .01) | (z > 1e5)]
-    if inside and len(seen) > 400 and not q.get("held"): nd = float(np.clip(.78 / (np.median(seen @ [.2126, .7152, .0722]) * 2 ** ev), .16, .7))
+    white = (c / c.max()) ** (.62 if inside else .45) * (np.array([.975, 1, 1.045]) if inside else 1); nd = q.get("nd", 1.0); seen = px[(np.abs(idx - 30000) < .01) | (z > 1e5)]
+    if inside and len(seen) > 400 and not q.get("held"): nd = float(np.sqrt(np.clip(.55 / (np.median(seen @ [.2126, .7152, .0722]) * 2 ** ev), .01, .8)))          # a pane has two faces, each holds it down once
     print(f"@ meter {q['world']}: light {lum:.3f}, colour {np.round(c / c.max(), 2).tolist()}, exposure {ev:.2f} (written {q['ev']}), window {nd:.2f}, {len(E)} wall pixels, {len(seen)} outside", flush=True); return ev, white.tolist(), nd
 
 

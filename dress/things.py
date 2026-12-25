@@ -130,9 +130,16 @@ def bag(g, X, D, sewn, mat, smooth=80, fine=1):
 def filled(w, h, t=.16, seed=0, cell=.0068, seam=.0065, full=.88, by=.035):
     """a cushion as it comes from the shop: two sheets sewn at the edge over a soft filling; the seam is a little shorter than its cloth, so fine folds run from it. seam: how wide the flat edge beyond the stitches is
     -> two sheets of points (x width, y thickness, z height from 0), their pattern, where they are sewn, how thick the filling is"""
+    from scipy.ndimage import gaussian_filter1d
     D = C.flat(w, h, cell); ny, nx = D.shape[:2]; r = np.random.default_rng(seed); p = r.uniform(0, 6.28, 6); u, v = D[..., 0] / (w / 2), D[..., 1] / (h / 2); cut = lambda q, l: 1 - 2 * 1.45 * (t / 2 / l) ** 2 * (1 - (1 - np.abs(q) ** 2.2) ** (2 * full)); D = np.dstack([D[..., 0] * cut(v, w), D[..., 1] * cut(u, h)]) * (1 - .055 * np.abs(u * v) ** 14)[..., None]          # the filling pulls the middle of every side in: the corners are cut back by as much and rounded, as a tailor does it, else they stand out like horns
     e = np.minimum(np.minimum(np.arange(nx), nx - 1 - np.arange(nx))[None], np.minimum(np.arange(ny), ny - 1 - np.arange(ny))[:, None]); k = max(1, round(seam / cell)); sewn = e <= k; q = lambda a, l: np.clip(np.abs(a) / (1 - 2 * k * cell / l), 0, 1); fill = t * ((1 - q(u, w) ** 2.2) * (1 - q(v, h) ** 2.2)) ** full * (1 + .10 * np.sin(5 * u + p[2]) * np.sin(4 * v + p[3]) * (1 - np.abs(u * v))); z = .003 * np.sin(D[..., 0] * 31 + p[0]) * np.sin(D[..., 1] * 27 + p[1])
-    X = C.settle(np.stack([np.dstack([D, z + .004]), np.dstack([D, z - .004])]), D, secs=.7, g=0, stuff=fill, weld=sewn, ease=-by * np.clip((k + 1 - e) / k, 0, 1) * (np.abs(u * v) < .8), bend=.03, drag=20, store=CLOTH); X = np.stack([X[..., 0], -X[..., 2], X[..., 1]], -1); X[..., 2] -= X[..., 2].min(); return X, D, sewn, fill
+    for again in (True, False):
+        X = C.settle(np.stack([np.dstack([D, z + .004]), np.dstack([D, z - .004])]), D, secs=.7, g=0, stuff=fill, weld=sewn, ease=-by * np.clip((k + 1 - e) / k, 0, 1) * (np.abs(u * v) < .8), bend=.03, drag=20, store=CLOTH)
+        if again:                                               # try it on: where a side still curves in between its corners the cloth is cut that much longer there and sewn once more
+            long = [1 + .7 * np.clip(np.interp(.8, np.linspace(-1, 1, len(q)), q) / 2 + np.interp(-.8, np.linspace(-1, 1, len(q)), q) / 2 - q, 0, None) / q for q in (gaussian_filter1d(X[0, :, -1, 0] - X[0, :, 0, 0], .05 / cell), gaussian_filter1d(X[0, -1, :, 1] - X[0, 0, :, 1], .05 / cell))]
+            if max(q.max() for q in long) < 1.015: break
+            D = np.dstack([D[..., 0] * long[0][:, None], D[..., 1] * long[1]])
+    X = np.stack([X[..., 0], -X[..., 2], X[..., 1]], -1); X[..., 2] -= X[..., 2].min(); return X, D, sewn, fill
 
 
 def cushion(g, w, h, t, mat, at=(0, 0, 0), tilt=0.0, turn=0.0, seed=0, chop=0.0, piped=None, on=None, seam=.0065, sink=.010, full=.88):
@@ -141,7 +148,7 @@ def cushion(g, w, h, t, mat, at=(0, 0, 0), tilt=0.0, turn=0.0, seed=0, chop=0.0,
     if seed % 2: X = X[:, :, ::-1] * np.array([-1, 1, 1], np.float32); D = D[:, ::-1] * [-1, 1]; sewn, fill = sewn[:, ::-1], fill[:, ::-1]
     if chop: X = X.copy(); X[..., 2] -= np.exp(-(X[..., 0] / (w * .22)) ** 2) * np.clip((X[..., 2] / h - .5) / .5, 0, 1) ** 1.6 * chop * h * .18
     c, s = math.cos(tilt), math.sin(tilt); X = np.stack([X[..., 0], X[..., 1] * c + X[..., 2] * s, -X[..., 1] * s + X[..., 2] * c], -1); c, s = math.cos(turn), math.sin(turn); X = np.stack([X[..., 0] * c - X[..., 1] * s, X[..., 0] * s + X[..., 1] * c, X[..., 2] - X[..., 2].min()], -1) + np.asarray(at, np.float32)
-    if on is not None and (hasattr(on, "at") or len(on)): S = on if hasattr(on, "at") else C.Solid(on); X = C.lean(X, S, (-s, c), sink); X = C.settle(X, D, S, secs=.6, stuff=fill, weld=sewn, bend=.03, gap=-sink, mu=2.0, keep=X, hold=.009, tie=X, tied=.0002, drag=8, store=CLOTH)          # its own weight presses the lower side in until the seam too lies on the seat
+    if on is not None and (hasattr(on, "at") or len(on)): S = on if hasattr(on, "at") else C.Solid(on); X = C.lean(X, S, (-s, c), sink); X = C.settle(X, D, S, secs=.6, stuff=fill, weld=sewn, bend=.03, gap=-sink, mu=2.0, keep=X, hold=.018, tie=X, tied=.0002, drag=8, store=CLOTH)          # its own weight presses the lower side in until the seam too lies on the seat
     o = bag(g, X, D, sewn, mat)
     if piped: R = X[0]; R = np.vstack([R[0], R[1:, -1], R[-1, -2::-1], R[-2:0:-1, 0]]); g.tube(np.vstack([R, R[:1]]), .0032, piped, n=8)
     return o

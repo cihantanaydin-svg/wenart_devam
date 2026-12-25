@@ -44,7 +44,7 @@ class Solid:
                         if was > 0 >= deep and top is not None: full[i, j] |= (z < top) & (z > h.z)
                         p[2] = h.z - 1e-5
         d = np.where(full, -(nd.distance_transform_edt(full) - .5), nd.distance_transform_edt(~full) - .5) * cell; tree = BVHTree.FromPolygons(V.tolist(), np.vstack(T).tolist()); I = np.argwhere((np.abs(d) < 2.6 * cell)); sign = np.where(full[tuple(I.T)], -1.0, 1.0)
-        d[tuple(I.T)] = sign * np.array([(tree.find_nearest(p)[3] or 0.0) for p in (lo + cell * I).tolist()]); self.d = d.astype(np.float32); self.n = np.array(N); _keep(path, lambda f: np.savez_compressed(f, d=self.d.astype(np.float16), lo=lo))
+        d[tuple(I.T)] = sign * np.array([(tree.find_nearest(p)[3] or 0.0) for p in (lo + cell * I).tolist()]); self.d = d.astype(np.float16).astype(np.float32); self.n = np.array(N); _keep(path, lambda f: np.savez_compressed(f, d=self.d.astype(np.float16), lo=lo))
 
     def _mix(self, P, D):
         """the values of a grid at points between its nodes"""
@@ -146,7 +146,12 @@ class Solids:
 
     def at(self, P): return np.min([q.at(P) for q in self.s], axis=0)
 
-    def exact(self, P): q = [s.exact(P) for s in self.s]; k = np.argmin([d for d, _ in q], axis=0); i = np.arange(len(P)); return np.array([d for d, _ in q])[k, i], np.array([u for _, u in q])[k, i]
+    def exact(self, P):
+        d, u = np.full(len(P), 9.0, np.float32), np.zeros((len(P), 3), np.float32); u[:, 2] = 1
+        for s in self.s:
+            i = np.flatnonzero(np.abs(s.at(P)) < .06)           # only what is near is measured
+            if len(i): e, w = s.exact(P[i]); m = e < d[i]; d[i[m]], u[i[m]] = e[m], w[m]
+        return d, u
 
     def out(self, P): d = np.argmin([q.at(P) for q in self.s], axis=0); u = np.zeros_like(P); [u.__setitem__(d == k, q.out(P[d == k])) for k, q in enumerate(self.s) if (d == k).any()]; return u
 
@@ -158,7 +163,14 @@ def touch(X, solid, gap, deep=.02):
         i = np.flatnonzero(np.abs(solid.at(F)) < gap + deep)
         if not len(i): break
         d, u = solid.exact(F[i]); m = (d < gap) & (d > -deep); F[i[m]] += u[m] * (gap - d[m])[:, None]
-    return X
+    from scipy.spatial import cKDTree
+    N = areas(X).reshape(-1, 3); N /= np.maximum(np.linalg.norm(N, axis=1), 1e-9)[:, None]; N *= np.where((N * solid.out(F)).sum(1) < 0, -1, 1)[:, None]; up = np.zeros(len(F), np.float32); tree = cKDTree(F); wide = 1.2 * float(np.linalg.norm(X[0, 0, 1] - X[0, 0, 0]))
+    for s in getattr(solid, "s", [solid]):                      # and the other way round: a seam or a thin edge below that would show between two threads lifts them
+        if not hasattr(s, "mesh"): continue
+        V = s.mesh[0]; V = V[(V > F.min(0) - .02).all(1) & (V < F.max(0) + .02).all(1)]
+        if not len(V): continue
+        r, i = tree.query(V, k=4, distance_upper_bound=wide); j, k = np.nonzero(np.isfinite(r)); i = i[j, k]; h = ((V[j] - F[i]) * N[i]).sum(1); m = (h > -gap) & (h < .012); np.maximum.at(up, i[m], (h[m] + gap).astype(np.float32))
+    F += N * up[:, None]; return X
 
 
 def lean(P, solid, back=(0, 1), sink=.008, most=.45):

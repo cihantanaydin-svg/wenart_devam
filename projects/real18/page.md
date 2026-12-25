@@ -70,3 +70,8 @@ The walk reaches every room; what it cannot reach is the empty roof space, the i
 - "Not explained 0.0" was reached because I wrote reasons after seeing what was left. On the plans about half of the drawn metres are excused by layer (dimensions, fittings, tiles, door swings), not one by one.
 - "After moving" excuses the place of a thing, never its shape. On section B-B and the left facade a wrong place of a third of a metre would not show up there; only the plans prove it.
 - The tool that reports earth inside a building names 82 m2 of earth on the slab at -1.75. That is the garden on the garage roof, partly under the overhanging floors, as section B-B draws it.
+
+## Found while rendering
+Only noted here; the clay was not changed and the pictures show the building as it is.
+- **Escape doors of the two rooms under the roof.** The attic plan draws the door 70/140 so that the last 15 of its 50 cm of free width lie over the opening of the inner stair: who steps through at that end steps down one riser (18 cm). Built as drawn. Moved 15 cm away from the stair, the door would be free.
+- **WC beside the bathroom.** The plans draw a pan to squat over. The furniture kit has none, so a toilet stands at the same place in the pictures (no picture looks into this room).
