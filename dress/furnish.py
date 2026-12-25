@@ -190,7 +190,7 @@ class Furnish:
         """the stretches between t0 and t1 along a wall that really are one flat wall from z0 to z1"""
         out = []; last = None
         for t in np.arange(t0 + .02, t1 - .019, step):
-            s = self.flat(a + u * t, n, (z0 + z1) / 2, .03, z1 - z0); d = None if s is None or s[1] @ n < .999 else round(float((s[0] - a) @ n), 3)
+            s = self.flat(a + u * t, n, (z0 + z1) / 2, .03, z1 - z0); d = None if s is None or s[1] @ n < .9995 else round(float((s[0] - a) @ n), 3)
             if d is not None and last is not None and abs(d - last) < .003: out[-1][1] = t
             elif d is not None: out.append([t, t])
             last = d
@@ -967,7 +967,7 @@ class Furnish:
             x, y = self.off(i, 0, y0); self.put(g, x, y, i.z, i.face)
         self.bath_extras(r, its); self.joints(r)
         for k, q in enumerate(self.gap[r.key]):
-            if q.glass and self.D["bath"].get("blind", True): self.blind(q, .30)
+            if q.glass and q.w > .6 and self.D["bath"].get("blind", True): self.blind(q, .30)
         x0, y0, x1, y1 = r.area.bounds; n = max(1, round((x1 - x0) / 1.4)); m = max(1, round((y1 - y0) / 1.4)); self.spots(r, [(x, y) for x in np.linspace(x0, x1, 2 * n + 1)[1::2] for y in np.linspace(y0, y1, 2 * m + 1)[1::2] if r.area.buffer(-.2).contains(Point(x, y))], 3600)
 
 

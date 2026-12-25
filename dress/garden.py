@@ -26,6 +26,19 @@ def store(name):
     return c
 
 
+def car(id="covered_car"):
+    """a parked car under a clean grey cover, its front to -y, as a mesh on z = 0. The model is rusty and its cover stained: the folds stay, the colour is new"""
+    if (m := bpy.data.meshes.get("covered car")): return m
+    old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=A.haven(id)); new = [o for o in bpy.data.objects if o not in old]; bpy.context.view_layer.update(); Q = sorted((o for o in new if o.type == "MESH"), key=lambda o: -np.prod(o.dimensions)); low = Q[0].data.materials[0]; mats = [low, low.copy()]; mats[1].name = "car cover"
+    for k, o in enumerate(Q): o.data = o.data.copy(); o.data.materials.clear(); o.data.materials.append(mats[k == 0])          # the largest piece is the cover, the others are wheels and what one sees under it
+    [o.select_set(o in Q) for o in bpy.context.view_layer.objects]; bpy.context.view_layer.objects.active = Q[0]; bpy.ops.object.join(); me = Q[0].data; me.name = "covered car"; me.transform(Q[0].matrix_world); new = [o for o in bpy.data.objects if o not in old]
+    v = np.empty(len(me.vertices) * 3); me.vertices.foreach_get("co", v); v = v.reshape(-1, 3); v -= [*(v[:, :2].min(0) + v[:, :2].max(0)) / 2, v[:, 2].min()]; me.vertices.foreach_set("co", v.astype(np.float32).ravel()); [bpy.data.objects.remove(q) for q in new]
+    for m, lo, hi in ((mats[0], 0.0, .22), (mats[1], .22, .40)):
+        t = m.node_tree; b = next(n for n in t.nodes if n.type == "BSDF_PRINCIPLED"); bw = t.nodes.new("ShaderNodeRGBToBW"); r = t.nodes.new("ShaderNodeMapRange"); t.links.new(b.inputs["Base Color"].links[0].from_socket, bw.inputs[0]); t.links.new(bw.outputs[0], r.inputs["Value"]); t.links.new(r.outputs[0], b.inputs["Base Color"])
+        for k, x in (("From Min", 0), ("From Max", .12 if lo else .5), ("To Min", lo), ("To Max", hi)): r.inputs[k].default_value = x
+    me.update(); return me
+
+
 def copies(src, P, col, name):
     """light copies of a mesh or a collection. P: rows of x, y, z, turn, size"""
     out = []
@@ -74,14 +87,12 @@ def tuft(seed, n=420, size=.30, high=.045, mat=None):
 
 
 def clover(seed, mat=None, flowers=0):
-    """a hand of clover and plantain between the grass; flowers: so many daisies in it"""
-    g = np.random.default_rng(seed); n = 130 if not flowers else 40; r = .13 * np.sqrt(g.random(n)); a = g.uniform(0, 6.28, n); C = np.c_[r * np.cos(a), r * np.sin(a), g.uniform(.018, .045, n)]; N = np.c_[g.normal(0, .35, (n, 2)), np.ones(n)]; N /= np.linalg.norm(N, axis=1)[:, None]; P, F, uv, pc = _leaves(g, C, N, .017, np.full(n, .05), up=0.0); o = _raw(f"clover {seed}", P, F, [mat or stuff.make(dict(kind="leaf", foot="#4f6a32", tip="#7c9a4d", dry=0.0))], uv=uv); o.data.uv_layers.new(name="piece").data.foreach_set("uv", pc.astype(np.float32).ravel()); me = o.data; bpy.data.objects.remove(o)
-    if flowers:                                                 # a white ring of petals round a yellow button, on a short stalk
-        V, F, m = [], [], []; white, gold = (stuff.make(dict(kind="lacquer", colour=c_, gloss=.05)) for c_ in ("#efede4", "#d9a92e"))
-        for _ in range(flowers):
-            x, y = g.normal(0, .07, 2); z = g.uniform(.045, .075); R_ = g.uniform(.009, .013); t = g.normal(0, .25, 2); b = len(V); V.append((x, y, z + .001)); a = np.linspace(0, 6.283, 13)[:-1]; V += [(x + q * math.cos(v), y + q * math.sin(v), z + e + q * (t[0] * math.cos(v) + t[1] * math.sin(v))) for q, e in ((R_ * .38, .0015), (R_, .003)) for v in a]; F += [(b, b + 1 + i, b + 1 + (i + 1) % 12) for i in range(12)] + [(b + 1 + i, b + 13 + i, b + 13 + (i + 1) % 12, b + 1 + (i + 1) % 12) for i in range(12)]; m += [1] * 12 + [0] * 12; c = len(V); V += [(x - .0007, y, 0), (x + .0007, y, 0), (x + .0007, y, z), (x - .0007, y, z)]; F.append((c, c + 1, c + 2, c + 3)); m.append(2)
-        o = _raw(f"daisies {seed}", V, F, [white, gold, me.materials[0]], slot=m); q = bpy.data.objects.new("leaves", me); bpy.context.scene.collection.objects.link(q); [k.select_set(k in (o, q)) for k in bpy.context.view_layer.objects]; bpy.context.view_layer.objects.active = q; bpy.ops.object.join(); me = q.data; bpy.data.objects.remove(q)
-    return me
+    """a hand of clover and plantain between the grass; flowers: so many daisies in it, a white ring of petals round a yellow button on a short stalk"""
+    g = np.random.default_rng(seed); n = 130 if not flowers else 40; r = .13 * np.sqrt(g.random(n)); a = g.uniform(0, 6.28, n); C = np.c_[r * np.cos(a), r * np.sin(a), g.uniform(.018, .045, n)]; N = np.c_[g.normal(0, .35, (n, 2)), np.ones(n)]; N /= np.linalg.norm(N, axis=1)[:, None]; P, F, uv, pc = _leaves(g, C, N, .017, np.full(n, .05), up=0.0); V, F, uv, pc, m = P.tolist(), F.tolist(), uv.tolist(), pc.tolist(), [0] * len(F)
+    for _ in range(flowers):
+        x, y = g.normal(0, .07, 2); z = g.uniform(.045, .075); R = g.uniform(.009, .013); t = g.normal(0, .25, 2); b = len(V); V.append((x, y, z + .001)); w = np.linspace(0, 2 * math.pi, 13)[:-1]; V += [(x + q * math.cos(v), y + q * math.sin(v), z + e + q * (t[0] * math.cos(v) + t[1] * math.sin(v))) for q, e in ((R * .38, .0015), (R, .003)) for v in w]; V += [(x - .0007, y, 0), (x + .0007, y, 0), (x + .0007, y, z), (x - .0007, y, z)]
+        F += [(b, b + 1 + i, b + 1 + (i + 1) % 12) for i in range(12)] + [(b + 1 + i, b + 13 + i, b + 13 + (i + 1) % 12, b + 1 + (i + 1) % 12) for i in range(12)] + [(b + 25, b + 26, b + 27, b + 28)]; m += [2] * 12 + [1] * 12 + [0]; uv += [(0, 0)] * (36 + 48 + 4); pc += [(0, .5)] * (36 + 48 + 4)
+    o = _raw(f"clover {seed}", V, F, [mat or stuff.make(dict(kind="leaf", foot="#4f6a32", tip="#7c9a4d", dry=0.0))] + ([stuff.make(dict(kind="lacquer", colour=c, gloss=.05)) for c in ("#efede4", "#d9a92e")] if flowers else []), slot=m, uv=uv); o.data.uv_layers.new(name="piece").data.foreach_set("uv", np.asarray(pc, np.float32).ravel()); me = o.data; bpy.data.objects.remove(o); return me
 
 
 def lawn(area, z=0.0, eyes=None, near=34.0, step=.17, seed=1, high=.045, mat=None):
@@ -508,6 +519,7 @@ def around(g, views, every=None):
     if g.get("shrubs"): bushes([(q[0], q[1], q[2] * 1.02, 1.2, z(q, 3)) for q in g["shrubs"]], "shrubs", seed=3, leaf_size=.95, dense=1.7, loose=.45)
     for i, q in enumerate(g.get("trees", [])):
         c, s = plant(("island_tree_01", "island_tree_02", "tree_small_02")[i % 3], most=700000); k = 2 * q[2] / max(s[0], s[1]) * 1.12; copies(c, [(q[0], q[1], z(q, 3), r.uniform(0, 6.28), k)], col, f"tree {i}")
+    if g.get("cars"): copies(car(), [(q[0], q[1], z(q, 3), math.radians(q[2]), 1) for q in g["cars"]], col, "car")          # x, y, direction of the front in degrees (0 = -y), [level]
     for i, q in enumerate(g.get("palms", [])): copies(palm(i % 3), [(q[0], q[1], z(q, 3), r.uniform(0, 6.28), r.uniform(.94, 1.08))], col, f"palm {i}")
     plot, road = g["plot"], g.get("road"); h = g.get("z", 0.0)
     if road is not None and g.get("pavement", True): pavement(plot, road, g.get("drives", []))

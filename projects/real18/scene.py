@@ -3,10 +3,11 @@ import re
 import numpy as np
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
-from clay.solid import Frame, polys, tin
+from clay.solid import Frame
 from clay.world import mesh
 from projects.real18 import model as M, block as H, ground as G, top as R
-from dress import build as B, garden as K, site as D, stuff, tags as T
+from dress import garden as K, site as D, tags as T
+from dress.slope import Slope
 
 _, SH = M.load(); MAIN = "block"; FR = {MAIN: Frame()}; BACK = "derelict_airfield_01"                 # the photographed land and clouds behind it all
 LAT, NORTH = 39.0, 180.0                                     # sun of the middle of Turkey (no place is named on the sheets); the north arrow points down the sheet: the road lies in the north, y looks south
@@ -40,22 +41,7 @@ def site():
 def at(x, y, z): return x, y, z
 
 
-def on(x, y, up=1.65): return x, y, level(x, y) + up         # a place on the ground, by eye height
-
-
-_G = {}
-
-
-def level(x, y):
-    """height of the ground: the top of the clay, beyond its edge carried on and let down to the level of the land"""
-    from mathutils import Vector
-    from mathutils.bvhtree import BVHTree
-    if "tree" not in _G:
-        V, F, n = [], [], 0
-        for p in D.kept(M.OUT + "/model.pkl").parts:
-            if p.group == "site" and p.kind in ("ground", "paving"): v, f = mesh(p.solid); V.append(v); F.append(f + n); n += len(v)
-        _G["tree"] = BVHTree.FromPolygons(np.vstack(V).tolist(), np.vstack(F).tolist(), all_triangles=True)
-    a, b, c, d = G.LIMIT.bounds; p = np.clip([x, y], [a + .02, b + .02], [c - .02, d - .02]); h = _G["tree"].ray_cast(Vector((*map(float, p), 9)), Vector((0, 0, -1)))[0]; t = np.clip((np.hypot(*(p - [x, y])) - 7) / 26, 0, 1); z = h.z if h else FAR; return float(z + (FAR - z) * t * t * (3 - 2 * t))
+GROUND = Slope(M.OUT, G.LIMIT, FAR, 26); level, on, carpet, drape = GROUND.level, GROUND.on, GROUND.carpet, GROUND.drape          # height of the ground; a place on it by eye height; surfaces and plants that follow it
 
 
 def seen(*names):
@@ -96,17 +82,6 @@ def outside(F):
         for n, (x, y) in enumerate(((-.45, 6.75), (-.45, 5.75), (9.45, 6.75), (9.45, 5.75))): F.pot_out(x, y, z, k + n + 4, size=.6, grass=True)
         F.seat_out(-.46, 12.4, z, 270, w=.7); F.seat_out(-.46, .35, z, 270, w=.7); F.seat_out(9.46, .35, z, 90, w=.7); F.seat_out(9.46, 12.3, z, 90, w=.7)
     F.pot_out(9.40, -.90, H.GROUND, 2, 1.25, size=.95); F.pot_out(.6, -.75, H.GROUND, 3, 1.25, size=.95); F.pot_out(4.2, -1.0, H.GROUND, 5, size=.7, grass=True); F.pot_out(-.45, 12.3, H.GROUND, 4, 1.2, size=.95); F.pot_out(-.72, 5.75, H.GROUND, 6, size=.55, grass=True)
-
-
-def carpet(area, up, spec, name, step=1.0, at=None):
-    """a surface that follows the ground, `up` metres over it, with its edges"""
-    at = at or level; out = [mesh(tin(g, lambda x, y: at(x, y) + up, -6, step=step)) for g in polys(area)]; X = np.vstack([v[f] for v, f in out]); n = np.cross(X[:, 1] - X[:, 0], X[:, 2] - X[:, 0]); flat = np.abs(n[:, 2]) > .3 * np.linalg.norm(n, axis=1)
-    return B.mesh_object(name, X, np.where(flat[:, None, None], X[:, :, :2], np.stack([X[:, :, 0] + X[:, :, 1], X[:, :, 2]], 2)), np.zeros(len(X)), [stuff.make(spec)], col=B.collection("land"))
-
-
-def drape(o):
-    """plants scattered on a level field come down on the slope"""
-    v = np.empty(len(o.data.vertices) * 3); o.data.vertices.foreach_get("co", v); v = v.reshape(-1, 3); v[:, 2] += [level(x, y) for x, y in v[:, :2]]; o.data.vertices.foreach_set("co", v.astype(np.float32).ravel()); return o
 
 
 def garden():

@@ -45,3 +45,8 @@ Furniture, hung ceilings, lift cabin, trees, building lines of the zoning plan. 
 | both site plans | 0.0 m |
 
 3 cm tolerance, both directions. 177 of 182 written levels fit within 4 cm; the other five are the copied "+16.00" and two marks of the second site plan. The columns stand on each other to the millimetre.
+
+## Found while rendering
+The pictures show the building as it is in the clay.
+- **Third floor, flat 8 (west): the inner stair is open to the small bedroom.** The wall between hall and bedroom (y = -4.8 to -4.9) ends under the turning steps. Over them, from x = 6.1 to 7.1 and up to the ceiling, nothing closes the gap (0.6 to 0.9 m high),
+  and steps 9 to 15 hang 0.55 m deep into the upper corner of the bedroom. The third floor plan and the attic plan draw the flight there; a wall or a box round these steps is missing on the sheets.

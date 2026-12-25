@@ -10,7 +10,7 @@ VIEWS = {
     "side": dict(eye=at(24.9, 18.4, 1.65), to=at(12.4, 7.2, 1.65), lens=24, shift=.19, day=110, hour=9.3, ev=0.95, white=5700, bright=-.2, lamps=True, dim=4),
     "living": dict(eye=at(8.75, 6.0, 1.75), to=at(8.25, 11.4, 1.75), lens=21, shift=-.05, hour=6.7, ev=4.2, white=4800, lamps=True, dim=0.4, room="ground/yasam_alani,ground/yemek_bolumu"),
     "dining": dict(eye=at(11.95, 6.95, 1.95), to=at(14.0, 10.4, 1.95), lens=21, shift=-.06, hour=7.6, ev=4.1, white=4900, lamps=True, dim=0.4, room="ground/yemek_bolumu,ground/yasam_alani"),
-    "kitchen": dict(eye=at(15.45, 3.75, 1.75), to=at(12.35, 2.55, 1.75), lens=20, shift=-.05, hour=10.0, ev=4.7, white=5600, lamps=True, dim=0.5, room="ground/mutfak"),
+    "kitchen": dict(eye=at(15.5, 3.55, 1.7), to=at(12.7, 2.25, 1.7), lens=20, shift=-.05, hour=10.0, ev=4.7, white=5600, lamps=True, dim=0.5, room="ground/mutfak"),
     "bed": dict(eye=at(10.75, 8.05, 4.9), to=at(8.75, 10.6, 4.9), lens=20, shift=-.07, hour=6.9, ev=4.3, white=4900, lamps=True, dim=0.5, room="first/yatak_od"),
     "bed_two": dict(eye=at(12.35, 10.45, 4.75), to=at(15.0, 8.35, 4.75), lens=20, shift=-.08, hour=8.4, ev=4.5, white=5500, lamps=True, dim=0.6, room="first/yatak_od3"),
     "bed_twin": dict(eye=at(12.6, 2.05, 4.75), to=at(14.05, 4.75, 4.75), lens=20, shift=-.06, hour=8.2, ev=4.7, white=6200, lamps=True, dim=0.6, room="first/yatak_od2"),
