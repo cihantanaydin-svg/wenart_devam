@@ -1,0 +1,71 @@
+"""One scene per project and style, with all its cameras.
+    python3 -m dress.render <project> <style> <view> [width] [samples]      a small picture here
+    python3 -m dress.render <project> <style> pack                          the scene for the GPU, one file, after the lock test"""
+from __future__ import annotations
+import importlib, math, os, sys, time
+import numpy as np
+import bpy
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def style(name):
+    import yaml
+    return yaml.safe_load(open(f"{ROOT}/styles/{name}.yaml"))
+
+
+def settings(sc, samples=128, gpu=False):
+    sc.render.engine = "CYCLES"; c = sc.cycles; c.samples = samples; c.use_adaptive_sampling = True; c.adaptive_threshold = .012; c.use_denoising = True; c.denoiser = "OPENIMAGEDENOISE"; c.denoising_input_passes = "RGB_ALBEDO_NORMAL"; c.denoising_prefilter = "ACCURATE"
+    c.max_bounces = 14; c.diffuse_bounces = 7; c.glossy_bounces = 6; c.transmission_bounces = 12; c.transparent_max_bounces = 48; c.volume_bounces = 0; c.caustics_reflective = c.caustics_refractive = False; c.sample_clamp_indirect = 6; c.sample_clamp_direct = 0; c.blur_glossy = .4; c.use_light_tree = True
+    sc.render.use_persistent_data = True; sc.render.image_settings.file_format = "PNG"; sc.render.film_transparent = False; c.pixel_filter_type = "BLACKMAN_HARRIS"; c.filter_width = 1.4
+    if gpu:
+        p = bpy.context.preferences.addons["cycles"].preferences
+        for t in ("OPTIX", "CUDA"):
+            try: p.compute_device_type = t; p.get_devices(); break
+            except TypeError: continue
+        for d in p.devices: d.use = d.type != "CPU"
+        c.device = "GPU"
+    else: c.device = "CPU"
+
+
+def scene(project, sty):
+    from . import build
+    bpy.ops.wm.read_factory_settings(use_empty=True); S = importlib.import_module(f"projects.{project}.scene"); V = importlib.import_module(f"projects.{project}.views").VIEWS; st = style(sty); site = S.site(); t = time.time(); build.Lock(site, st).add(); print(f"  building {time.time() - t:.0f} s", flush=True)
+    return S, V, st, site
+
+
+def views(S, V, names, st, site, sty):
+    """cameras, skies, garden and rooms for the wanted views, in one scene"""
+    import json
+    from . import light, furnish
+    sc = bpy.context.scene; note = {}; suns = {}; W = set()
+    for n in names:
+        v = V[n]; az, el = light.sun_at(S.LAT, v.get("day", 172), v["hour"]); k = f"{v.get('day', 172)}_{v['hour']}"
+        if k not in suns: old = set(bpy.data.objects); w = light.sky(az, el, S.NORTH, clouds=v.get("clouds", .8), haze=v.get("haze", 1.3)); w.name = "sky " + k; w.use_fake_user = True; suns[k] = (w.name, [o for o in bpy.data.objects if o not in old], [])
+        suns[k][2].append(n); c = light.camera(v["eye"], v["to"], v.get("lens", 24), v.get("shift", 0), stop=v.get("stop"), focus=v.get("focus"), level=v.get("level", True), ratio=v.get("ratio", 9 / 16)); c.name = f"cam {n}"; note[n] = dict(world=suns[k][0], ev=v.get("ev", 0), white=v.get("white"), look=v.get("look", "AgX - Medium High Contrast"), lamps=v.get("lamps", False), ratio=v.get("ratio", 9 / 16))
+    for w, obs, who in suns.values():
+        for o in obs: o["only"] = ",".join(who)
+    S.around([dict(V[n], name=n) for n in names], st); rooms = sorted({r for n in names for r in (V[n].get("room") or "all").split(",")}); F = furnish.Furnish(site, S.MAIN, S.layout(site), st); F.run(None if "all" in rooms else rooms)
+    for l in bpy.data.lights:
+        for o in bpy.data.objects:
+            if o.data == l and "lamp" in o: o["watt"] = l.energy
+    for m in bpy.data.materials:
+        for n in m.node_tree.nodes if m.node_tree else ():
+            if n.type == "EMISSION" and m.get("spec") and '"glow"' in m["spec"]: m["glow"] = n.inputs["Strength"].default_value
+    bpy.data.texts.new("views").write(json.dumps(note)); return note
+
+
+def pack(project, sty, names=None, out=None):
+    """the whole scene in one file for the GPU, after the lock test"""
+    from . import check
+    t = time.time(); S, V, st, site = scene(project, sty); names = names or list(V); sc = bpy.context.scene; settings(sc); views(S, V, names, st, site, sty); bpy.data.orphans_purge(do_recursive=True)
+    if check.locked(site["world"]): raise SystemExit("the building in this scene is not the clay: no picture")
+    out = out or f"{site['out']}/render/{sty}.blend"; os.makedirs(os.path.dirname(out), exist_ok=True); bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=out, compress=True); print(f"  packed {', '.join(names)}: {os.path.getsize(out) / 1e6:.0f} MB in {time.time() - t:.0f} s  {out}", flush=True); return out
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    if a[2] == "pack": pack(a[0], a[1], a[3].split(",") if len(a) > 3 else None, a[4] if len(a) > 4 else None)
+    else:
+        import subprocess
+        f = pack(a[0], a[1], [a[2]], f"/tmp/dress_{a[0]}_{a[1]}_{a[2]}.blend"); o = a[5] if len(a) > 5 else "/tmp"; sys.exit(subprocess.run([sys.executable, f"{ROOT}/dress/shot.py", f, o, a[3] if len(a) > 3 else "960", a[4] if len(a) > 4 else "32", a[2]]).returncode)

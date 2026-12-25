@@ -60,7 +60,7 @@ def spaces(parts, storeys, least=.6):
         rooms = []
         for g in free:
             t = [w for q, w in s.texts if g.buffer(.05).contains(Point(q))]; key = next((k for k, at in s.names.items() if (any(re.search(at, w) for w in t) if isinstance(at, str) else g.contains(Point(at)))), None)
-            rooms.append(Room(f"{s.name}/{key or _slug(t[0] if t else 'room')}", s.name, g, s.z0, s.z1, t))
+            rooms.append(Room(f"{s.name}/{key or _slug(next((q for q in t if not re.match(r'[A-Z]:', q)), 'room'))}", s.name, g, s.z0, s.z1, t))
         seen = {}
         for r in rooms: seen.setdefault(r.key, []).append(r)
         for k, q in seen.items():
@@ -183,3 +183,16 @@ def whole(site, cache=None):
 
 def _one(i):
     p = _SITE["world"].parts[i]; return i, tag(p.solid, _SITE["rooms"].get(p.group, []), _SITE["frames"].get(p.group))
+
+
+# ------------------------------------------------------------------ what the plan texts say
+KIND = [("living", "YA[SŞ]AM|SALON|OTURMA|L[IİV]+NG"), ("dining", "YEMEK"), ("kitchen", "MUTFAK|MTF"), ("bath", r"BANYO|DU[SŞ]|\bWC\b|W\.C|TUVALET|LAVABO|LAV\."), ("bed", "YATAK|[CÇ]OCUK|EBEVEYN|M[IİS]+SAF[IİS]+R"), ("dressing", "G[Iİ]Y[Iİ]N|SOYUNMA"), ("hall", r"\bHOL\b|HOL[UÜ]|ANTRE|KOR[Iİ]DOR|G[Iİ]R[Iİ][SŞ]|GALER[Iİ]|SAHANLIK"), ("laundry", "[UÜ]T[UÜ]|[CÇ]AMA[SŞ]IR"), ("garage", "GARAJ|OTOPARK"), ("office", "OF[Iİ]S|B[UÜ]RO|[CÇ]ALI[SŞ]MA"), ("shop", "D[UÜ]KKAN|MA[GĞ]AZA"), ("balcony", "BALKON|TERAS"), ("store", "DEPO|KAT KAL|K[Iİ]LER|SI[GĞ]INAK|TES[Iİ]SAT|KAZAN")]
+COVER = [("parquet", "PARKE|LAM[Iİ]NAT|AH[SŞ]AP"), ("ceramic", r"SERAM[Iİ]K|KARO|FAYANS|MERMER|GRAN[Iİ]T|TRAVERTEN"), ("concrete", r"[SŞ]AP|BETON|EPOKS[Iİ]")]
+
+
+def kind_of(texts, default="room"):
+    t = " ".join(texts).upper(); return next((k for k, p in KIND if re.search(p, t)), default)
+
+
+def cover_of(texts, kind):
+    t = " ".join(texts).upper(); return next((k for k, p in COVER if re.search(p, t)), "parquet" if kind in ("living", "dining", "bed", "dressing", "office", "room") else "concrete" if kind in ("garage", "store") else "ceramic")

@@ -102,7 +102,24 @@ def _maps(n, tex, u, v, turn=False, res="2k", scale=1.0):
     m = A.haven(tex, res); su, sv = (s * scale for s in m["size"]); q = n.xy(n.div(v, sv), n.div(u, su)) if turn else n.xy(n.div(u, su), n.div(v, sv)); out = {k: n.image(m[k], q, data=k != "color") for k in ("color", "rough", "normal", "height", "metal") if k in m}; return out
 
 
+def mean(src, sat=None, grey=None):
+    """middle brightness of the picture behind a socket; sat / grey: only of its coloured or its colourless parts"""
+    import numpy as np
+    q = src.node
+    if q.type != "TEX_IMAGE" or q.image is None: return float(np.mean(src.default_value[:3])) if hasattr(src, "default_value") and hasattr(src.default_value, "__len__") else .5
+    key = f"mean {sat} {grey}"
+    if key not in q.image:
+        a = q.image.copy(); a.scale(32, 32); p = np.array(a.pixels[:]).reshape(-1, 4); bpy.data.images.remove(a); p = p[p[:, 3] > .5][:, :3] if (p[:, 3] > .5).any() else p[:, :3]; p = np.where(p <= .04045, p / 12.92, ((p + .055) / 1.055) ** 2.4); s_ = (p.max(1) - p.min(1)) / np.maximum(p.max(1), 1e-3); f = (s_ > sat) if sat is not None else (s_ < grey) if grey is not None else s_ >= 0; p = p[f] if f.sum() > 5 else p; l = p @ [.2126, .7152, .0722]; q.image[key] = float(np.median(l[l > .004]) if (l > .004).any() else .3)
+    return q.image[key]
+
+
+def _dyed(n, c, colour, depth=.9):
+    """the photo keeps its weave and shadows, its colour becomes `colour`"""
+    m = mean(c); g = n.t.nodes.new("ShaderNodeRGBToBW"); n.t.links.new(c, g.inputs[0]); k = n.math("POWER", n.math("MAXIMUM", n.div(g.outputs[0], max(m, .01)), .02), depth); q = n.t.nodes.new("ShaderNodeCombineColor"); [n.put(q, i, n.mul(k, rgb(colour)[i])) for i in range(3)]; return q.outputs[0]
+
+
 def _tint(n, c, k):
+    if k.get("dye"): return _dyed(n, c, k["dye"], k.get("depth", .9))
     if k.get("tint"): c = n.mix(1.0, c, k["tint"], "MULTIPLY")
     if k.get("to"): c = n.mix(k.get("much", .5), c, k["to"])
     return n.tone(c, k.get("sat", 1.0), k.get("val", 1.0)) if ("sat" in k or "val" in k) else c
@@ -198,7 +215,7 @@ def ceramic(n, k): n.end(Base_Color=k.get("colour", "#f4f2ee"), Roughness=1 - k.
 
 def glass(n, k):
     """window glass: light and shadow go straight through, the pane mirrors like a real one (two faces, 4 % each at right angles)"""
-    f = n.node("ShaderNodeFresnel", IOR=1.5); lp = n.node("ShaderNodeLightPath", None); c = n.tone(n.node("ShaderNodeRGB"), 1, 1); n.t.nodes.remove(c.node)
+    back = n.node("ShaderNodeNewGeometry", None).outputs["Backfacing"]; f = n.node("ShaderNodeFresnel", IOR=n.add(n.mul(back, 1 / 1.5 - 1.5), 1.5)); lp = n.node("ShaderNodeLightPath", None)          # from behind too: the light is not bent here, so it must not be trapped in the pane
     t = n.node("ShaderNodeBsdfTransparent", Color=rgb(k.get("colour", "#f3f7f5"))); g = n.node("ShaderNodeBsdfGlossy", Color=(1, 1, 1, 1), Roughness=k.get("rough", 0.0))
     see = n.math("MAXIMUM", lp.outputs["Is Shadow Ray"], lp.outputs["Is Diffuse Ray"]); m = n.node("ShaderNodeMixShader", None); n.put(m, 0, n.mul(f, n.sub(1.0, see))); n.put(m, 1, t); n.put(m, 2, g); n.close(m.outputs[0])
 
@@ -224,10 +241,13 @@ def water(n, k):
     a = n.node("ShaderNodeMixShader", None); n.put(a, 0, f); n.put(a, 1, r); n.put(a, 2, g); t = n.node("ShaderNodeBsdfTransparent", Color=rgb(k.get("through", "#cdeef0"))); b = n.node("ShaderNodeMixShader", None); n.put(b, 0, lp.outputs["Is Shadow Ray"]); n.put(b, 1, a.outputs[0]); n.put(b, 2, t); n.close(b.outputs[0])
 
 
+def unseen(n, k): n.close(n.node("ShaderNodeBsdfTransparent", Color=(1, 1, 1, 1)))
+
+
 def flat(n, k): n.close(n.node("ShaderNodeEmission", Color=rgb(k["colour"]), Strength=1.0))
 
 
-KINDS = {f.__name__: f for f in (paint, render, boards, tiles, photo, wood, cloth, lacquer, metal, ceramic, glass, frosted, clear, mirror, glow, water, flat)}
+KINDS = {f.__name__: f for f in (paint, render, boards, tiles, photo, wood, cloth, lacquer, metal, ceramic, glass, frosted, clear, mirror, glow, water, unseen, flat)}
 
 
 def make(spec):

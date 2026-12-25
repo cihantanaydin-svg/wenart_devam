@@ -1,0 +1,65 @@
+"""real07 for the renders: rooms and layout from the plans, the garden from the site plan. The villa is one type, placed twice."""
+import re
+import numpy as np
+from shapely.geometry import LineString, Polygon, box
+from shapely.ops import unary_union
+from projects.real07 import model as M, ground as G, villa as V
+from dress import garden as K, site as D, tags as T
+
+_, SH = M.load(); FR = M.places(SH); MAIN = "B block"       # the villa that is furnished and shown: its garden front looks to the morning sun
+LAT, NORTH = 39.0, 0.0                                       # sun of the middle of Turkey (no place is named on the sheets); y of the site plan is north
+
+RULES = [  # (part, side or space, finish)
+    ("*/raised walk and pool deck", None, "out/deck"), ("*/gazebo floor", None, "out/deck"), ("*/terrace floor and step", "out/floor", "out/terrace"), ("*/terrace floor and step", None, "out/terrace"), ("*/porch floor and steps", None, "out/terrace"), ("*/steps at the laundry door", None, "out/terrace"),
+    ("*/garage ramp", None, "out/drive"), ("site/paving/*", None, "out/drive"), ("site/land/roads", None, "out/road"), ("site/garden wall/*", None, "out/gardenwall"),
+    ("*/pool shell", None, "out/pool"), ("*/pool rim*", None, "out/poolrim"), ("*/pool overflow grating", None, "out/grating"), ("*/surrounds*", "out", "out/trim"), ("*/rosette*", None, "out/trim"), ("*gutter", None, "out/gutter"), ("*/lean-to gable*", None, "out/wall"), ("*/chimney*", None, "out/chimney"),
+    ("*/gazebo posts and arches", None, "out/gazebo"), ("*/flower beds", None, "out/gardenwall"), ("*/first floor slab", "out/floor", "out/terrace"), ("*/first floor slab", "out", "out/eaves")]
+
+
+def text(k):
+    return [(tuple(SH[k].pts(e)[0]), e.text) for e in SH[k].ents(kind="text", layer="TEXT", box=(-.2, -.3, 16.3, 15)) if re.search("[A-ZÇĞİÖŞÜ][a-zA-ZÇĞİÖŞÜ]{2}", e.text)]
+
+
+def site():
+    S = [T.Storey("ground", .5, 3.4, text("ground"), high=(3.0,)), T.Storey("first", 3.5, 6.4, text("first"))]
+    return D.assemble(M, FR, S, RULES, along={"ground/yasam_alani": "y", "ground/yemek_bolumu": "y"})
+
+
+def at(x, y, z, g=MAIN): return (*map(float, FR[g].out([(x, y)])[0]), z)
+
+
+def layout(site):
+    """the drawn furniture: which piece it is; place and size come from its lines"""
+    from dress.layout import Plan
+    R = site["rooms"][MAIN]; g = Plan(SH["ground"], "TEFRIŞ|S-TEF", .5, R, "ground", box=(-.2, -.3, 16.3, 14.9)); f = Plan(SH["first"], "TEFRIŞ|S-TEF", 3.5, R, "first", box=(-.2, -.3, 16.3, 14.9))
+    g.item("sofa3", "77226", "+x"); g.item("sofa2", "77590", "-y"); g.item("armchair", "7785F", "-x"); g.item("armchair", "7788B", "-x"); g.item("coffee", "7758C", "+x"); g.item("tv", (7.10, 5.74, 9.50, 6.20), "+y")
+    g.item("dining", (13.01, 7.87, 14.02, 9.88), "+x", seats=8); g.item("breakfast", (14.07, 3.97, 15.37, 4.72), "-y", seats=4); g.item("closet", "44B5A", "-x"); g.item("car", "74E74", "-y")
+    g.item("vanity", "441EB", "-x", bowls=(-.31, .31)); g.item("wc", "767CD", "+x"); g.item("shower", "76869", "+x", glass=("left",)); g.item("laundry", (3.84, 3.34, 4.44, 6.45), "+x"); g.item("iron", "4432E", "-x")
+    f.item("bed2", (7.44, 9.29, 9.44, 10.87), "+x"); f.item("night", (7.44, 8.81, 7.90, 9.27), "+x"); f.item("night", (7.44, 10.89, 7.90, 11.35), "+x"); f.item("desk", "793C0", "-x"); f.item("dresser", "4462F", "-x", tv=True); f.item("closet", (6.72, 8.61, 7.26, 11.46), "-x"); f.item("closet", (5.79, 10.93, 6.72, 11.46), "-y")
+    f.item("bed2", (13.34, 7.34, 14.92, 9.34), "+y"); f.item("night", (12.85, 7.34, 13.31, 7.80), "+y"); f.item("night", (14.94, 7.34, 15.39, 7.80), "+y"); f.item("closet", "7935B", "+x"); f.item("dresser", "447BA", "-y", tv=True); f.item("desk", "793E7", "-x")
+    f.item("bed1", "7912E", "-y"); f.item("bed1", "79150", "-y"); f.item("night", "79143", "-y"); f.item("closet", "4476A", "+x"); f.item("desk", (15.17, 1.99, 15.76, 3.09), "-x")
+    f.item("vanity", (6.50, 5.64, 7.70, 6.18), "+y", bowls=(0.0,)); f.item("wc", "77DA1", "+y"); f.item("shower", (8.70, 5.64, 9.58, 7.36), "-x", glass=("front",), door=.62)
+    f.item("vanity", "52200", "+x", bowls=(-.02,), still=.42); f.item("tub_corner", "76A3F", "-y"); f.item("wc", "76B25", "-x"); f.item("shower", "76A5D", "-x", glass=("left",))
+    f.item("basin", "79291", "+y"); f.item("wc", "791EB", "+y"); f.item("shower", (14.85, 5.64, 15.74, 7.16), "-x", glass=("front",), door=.55); return g.items + f.items
+
+
+def garden():
+    """places from the drawn symbols; what grows there is the kit's choice"""
+    s = SH["site"]; P = G.plants(s); plot = G.plot_of(s); w = {p.full: p for p in D.kept(M.OUT + "/model.pkl").parts}
+    from dress.tags import cut_at
+    lawn = cut_at([w["site/land/garden"]], -.01); bed = [(*f.out([(x, y)])[0], r, h) for f in FR.values() for x, y, r, h in G.bed_plants(SH["ground"])]; beds = [h for g in FR for h in K.holes(w[f"{g}/4 garden/flower beds"])]
+    road = cut_at([w["site/land/roads"]], -.01); return dict(lawn=lawn - unary_union([b.buffer(.1) for b in beds]), plot=plot, road=road, trees=P["tree"], palms=P["palm"], shrubs=P["ball"] + P["star"], bed=bed, beds=beds)
+
+
+def around(views, style):
+    """everything outside the walls: the same in every style. The lawn is thick where a camera stands in the garden"""
+    g = garden(); r = np.random.default_rng(7); col = K.collection("garden"); out = [v for v in views if v.get("room") is None]
+    if out: K.lawn(g["lawn"], eyes=[v["eye"] for v in out], near=38)
+    else: K.lawn(g["lawn"], eyes=[views[0]["eye"]], near=30, step=.22)
+    K.soil(unary_union(g["beds"])); B = g["bed"]
+    K.bushes([(*q[:3], q[3] * 1.1) for q in B[::2]], "lavender", mat=K.stuff.make(dict(kind="leaf", foot="#66705a", tip="#8c86a8", dry=.1)), seed=4, dense=1.1); K.tall_grass(B[1::4]); K.bushes([(*q[:3], q[3]) for q in B[3::4]], "box balls", seed=6)
+    K.bushes([(x, y, rad * 1.05, 1.25) for x, y, rad in g["shrubs"]], "shrubs", seed=3, leaf_size=1.4, dense=.9)
+    for i, (x, y, rad) in enumerate(g["trees"]):
+        c, s = K.plant(("island_tree_01", "island_tree_02", "tree_small_02")[i % 3]); k = 2 * rad / max(s[0], s[1]) * 1.12; K.copies(c, [(x, y, 0, r.uniform(0, 6.28), k)], col, f"tree {i}")
+    for i, (x, y, rad) in enumerate(g["palms"]): K.copies(K.palm(i % 3), [(x, y, 0, r.uniform(0, 6.28), r.uniform(.94, 1.08))], col, f"palm {i}")
+    K.ground_plane(hole=g["plot"].buffer(13.9, join_style=2, mitre_limit=2)); K.quarter(g["plot"], unary_union([g["plot"].buffer(3), g["road"]]), first=14)

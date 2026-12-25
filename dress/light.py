@@ -1,0 +1,46 @@
+"""Sky, sun and camera. The sun stands where it really stands at a place, day and hour; the picture is exposed like a photograph: from what it shows."""
+from __future__ import annotations
+import math
+import numpy as np
+import bpy, mathutils
+
+
+def sun_at(lat, day, hour):
+    """compass direction and height of the sun (degrees) at sun time `hour` on day `day` of the year"""
+    d = math.radians(23.45 * math.sin(math.radians(360 * (284 + day) / 365))); h = math.radians(15 * (hour - 12)); p = math.radians(lat)
+    el = math.asin(math.sin(p) * math.sin(d) + math.cos(p) * math.cos(d) * math.cos(h)); az = math.atan2(-math.cos(d) * math.sin(h), math.sin(d) * math.cos(p) - math.cos(d) * math.sin(p) * math.cos(h)); return math.degrees(az) % 360, math.degrees(el)
+
+
+def sky(az, el, north=0.0, strength=.04, haze=1.0, clouds=None, soft=.6):
+    """a physical sky with its sun. north: compass angle of the world's y axis. clouds: strength of thin high clouds 0..1 (only seen and mirrored; the light stays that of the clear sky)"""
+    from .stuff import Net
+    sc = bpy.context.scene; w = bpy.data.worlds.new("sky"); w.use_nodes = True; sc.world = w; n = Net(w.node_tree); a = math.radians(az - north); t = n.t.nodes.new("ShaderNodeTexSky")
+    t.sky_type = "MULTIPLE_SCATTERING"; t.sun_disc = False; t.sun_elevation = math.radians(max(el, -4)); t.sun_rotation = a; t.altitude = 60; t.air_density = 1.0; t.aerosol_density = haze; t.ozone_density = 1.0
+    c = t.outputs[0]
+    if clouds:
+        d = n.split(n.node("ShaderNodeTexCoord", 0)); k = n.math("MAXIMUM", d[2], .03); q = n.xy(n.div(d[0], n.add(k, .12)), n.div(d[1], n.add(k, .12)), 3.7); f = n.add(n.mul(n.noise(q, .55, 7.0, .58), .75), n.mul(n.noise(q, .16, 2.0), .35)); f = n.mul(n.step(f, .56, .86), n.mul(n.step(d[2], .02, .22), clouds))
+        lum = 1.0 if el > 3 else .25; n_ = n.t.nodes.new("ShaderNodeMix"); n_.data_type = "RGBA"; s = [i for i in n_.inputs if i.type == "RGBA"]; n.put(n_, 0, f); n.t.links.new(c, s[0]); wb = n.tone(c, .25, 2.1 * lum); n.t.links.new(wb, s[1]); c = next(o for o in n_.outputs if o.type == "RGBA")
+    b = n.t.nodes.new("ShaderNodeBackground"); n.t.links.new(c, b.inputs[0]); b.inputs[1].default_value = strength; o = n.t.nodes.new("ShaderNodeOutputWorld"); n.t.links.new(b.outputs[0], o.inputs[0])
+    w.cycles.sampling_method = "MANUAL"; w.cycles.sample_map_resolution = 1024
+    if el > .5:
+        # the direct sun: 1.0 = a clear midday; lower, it comes through more air and is warmer
+        m = 1 / (math.sin(math.radians(el)) + .50572 * (el + 6.07995) ** -1.6364); T = [math.exp(-k * m * (.55 + .45 * haze)) for k in (.115, .165, .285)]; l = bpy.data.lights.new("sun", "SUN"); l.energy = SUN * max(T) * strength; l.color = [v / max(T) for v in T]; l.angle = math.radians(soft)
+        s = bpy.data.objects.new("sun", l); sc.collection.objects.link(s); e = math.radians(el); s.rotation_euler = mathutils.Vector((math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e))).to_track_quat("Z", "Y").to_euler()
+    return w
+
+
+SUN = 118.0      # measured against this sky (irradiance about 12 with the sun at 32 degrees): direct sun about 8 times the sky, as on a clear day
+
+
+def camera(eye, target, lens=24, shift=0.0, level=True, stop=None, focus=None, ratio=9 / 16):
+    """an architect's camera: level, so that upright lines stay upright; `shift` moves the picture up or down like a shift lens (part of the picture height)"""
+    sc = bpy.context.scene; c = bpy.data.cameras.new("cam"); o = bpy.data.objects.new("cam", c); sc.collection.objects.link(o); e, t = mathutils.Vector(eye), mathutils.Vector(target)
+    if level: t = mathutils.Vector((t.x, t.y, e.z))
+    o.location = e; o.rotation_euler = (t - e).to_track_quat("-Z", "Y").to_euler(); c.lens = lens; c.sensor_width = 36; c.shift_y = shift * ratio; c.clip_start = .03; c.clip_end = 3000
+    if stop: c.dof.use_dof = True; c.dof.aperture_fstop = stop; c.dof.focus_distance = focus or (mathutils.Vector(target) - e).length
+    sc.camera = o; return o
+
+
+def look(sc, exposure=0.0, view="AgX", contrast="AgX - Medium High Contrast", white=None):
+    v = sc.view_settings; v.view_transform = view; v.look = contrast; v.exposure = exposure; v.gamma = 1.0
+    if white: v.use_white_balance = True; v.white_balance_temperature = white
