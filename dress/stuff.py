@@ -239,7 +239,7 @@ def photo(n, k):
         q = n.node("ShaderNodeTexCoord", 3); w_ = n.t.nodes.new("ShaderNodeVectorMath"); w_.operation = "ADD"; n.put(w_, 0, q); d_ = n.t.nodes.new("ShaderNodeTexNoise"); n.put(d_, "Vector", q); n.put(d_, "Scale", 2.6); sc = n.t.nodes.new("ShaderNodeVectorMath"); sc.operation = "SCALE"; n.put(sc, 0, d_.outputs["Color"]); sc.inputs["Scale"].default_value = .9; n.t.links.new(sc.outputs[0], w_.inputs[1])
         a_ = n.noise(w_.outputs[0], 2.6, 2.0, .4); b_ = n.math("ABSOLUTE", n.sub(n.noise(w_.outputs[0], 5.5, 2.0, .4), .5)); nm = n.bump(n.add(n.mul(a_, .030), n.mul(n.step(b_, -.02, .22), .0045)), k["crease"], 1.0, nm)
     if k.get("deep") and "height" in M: nm = n.bump(M["height"], 1.0, k["deep"], nm)
-    n.end(Base_Color=c, Roughness=_gloss(n, M.get("rough"), k) if ("gloss" in k or "rough" not in M) else M["rough"], Metallic=M.get("metal", 0.0) if k.get("metal") else 0.0, Specular_IOR_Level=k.get("shine", .5), Sheen_Weight=k.get("sheen", 0.0), Sheen_Roughness=.4,
+    n.end(Base_Color=c, Roughness=_gloss(n, M.get("rough"), k) if ("gloss" in k or "rough" not in M) else n.math("MAXIMUM", M["rough"], k["matt"]) if k.get("matt") else M["rough"], Metallic=M.get("metal", 0.0) if k.get("metal") else 0.0, Specular_IOR_Level=k.get("shine", .5), Sheen_Weight=k.get("sheen", 0.0), Sheen_Roughness=.4, **({"Sheen_Tint": c} if k.get("sheen") else {}),
           Coat_Weight=k.get("coat", 0.0), Coat_Roughness=k.get("coat_rough", .1), Normal=nm)
 
 
@@ -252,8 +252,8 @@ def wood(n, k):
 
 
 def cloth(n, k):
-    """woven fabric: colour and weave from the photo, soft light at the edges"""
-    k = dict(dict(sheen=.35, relief=.9, shine=.2), **k); photo(n, k)
+    """woven fabric: colour and weave from the photo, soft light at the edges in the colour of its fibres. matt: least roughness, wool and linen never shine like leather"""
+    k = dict(dict(sheen=.35, relief=.9, shine=.2, matt=0 if any(q in k["tex"] for q in ("satin", "leather", "velvet", "suede")) else .85), **k); photo(n, k)
 
 
 def lacquer(n, k):

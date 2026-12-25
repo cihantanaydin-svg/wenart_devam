@@ -31,21 +31,28 @@ def meter(sc, q, out):
     import glob, math, numpy as np
     try: import OpenImageIO as oiio
     except ImportError: sys.path += glob.glob(bpy.utils.resource_path("LOCAL") + "/python/lib/python3*/site-packages"); import OpenImageIO as oiio          # Blender as a Python module keeps it beside itself
-    r = sc.render; vl = bpy.context.view_layer; im = r.image_settings; keep = r.resolution_x, r.resolution_y, sc.cycles.samples, r.filepath; r.resolution_x, r.resolution_y, sc.cycles.samples = 480, round(480 * q["ratio"]), 40; im.media_type = "MULTI_LAYER_IMAGE"; im.file_format = "OPEN_EXR_MULTILAYER"; im.color_depth = "32"; r.filepath = f"{out}/meter.exr"; vl.use_pass_material_index = vl.use_pass_z = True; spec = set(); vl.cycles.denoising_store_passes = True; green = {m for c in bpy.data.collections if c.name.startswith("garden") for o in c.all_objects for m in getattr(o.data, "materials", ()) or ()}
+    r = sc.render; vl = bpy.context.view_layer; im = r.image_settings; keep = r.resolution_x, r.resolution_y, sc.cycles.samples, r.filepath, sc.cycles.adaptive_threshold; spec = set(); green = {m for c in bpy.data.collections if c.name.startswith("garden") for o in c.all_objects for m in getattr(o.data, "materials", ()) or ()}
     for k, m in enumerate(bpy.data.materials):
-        if m.node_tree and "view" in m.node_tree.nodes: m.node_tree.nodes["view"].outputs[0].default_value = 1.0
-        m.pass_index = 30000 if m in green else k + 1 if m.get("spec") else 0
+        m.pass_index = k + 1 if m.get("spec") else 0
         if m.get("light") and m not in green: spec.add(k + 1)
-    bpy.ops.render.render(write_still=True); f = oiio.ImageInput.open(r.filepath); C, i = {}, 0
-    while f.seek_subimage(i, 0): e = f.spec(); b = f.read_image(i, 0, 0, e.nchannels, oiio.FLOAT); C.update({f"{e.get_string_attribute('name')}.{n}": b[..., k] for k, n in enumerate(e.channelnames)}); i += 1          # every pass may be a part of its own
-    f.close(); os.remove(r.filepath); vl.use_pass_material_index = vl.use_pass_z = vl.cycles.denoising_store_passes = False; im.media_type = "IMAGE"; im.file_format = "PNG"; im.color_depth = "8"; r.resolution_x, r.resolution_y, sc.cycles.samples, r.filepath = keep
-    at = lambda w, end=(): next(v for n, v in C.items() if any(x in n for x in w) and (not end or n.endswith(end))); px = np.stack([at(("Combined",), "." + c) for c in "RGB"], -1); idx, z = at(("IndexMA", "Material Index", "MaterialIndex")), at(("Depth",))
+    def snap(held, samples):
+        """a small linear picture with its passes; held: how far the windows are held down"""
+        r.resolution_x, r.resolution_y, sc.cycles.samples, sc.cycles.adaptive_threshold = 480, round(480 * q["ratio"]), samples, .002; im.media_type = "MULTI_LAYER_IMAGE"; im.file_format = "OPEN_EXR_MULTILAYER"; im.color_depth = "32"; r.filepath = f"{out}/meter.exr"; vl.use_pass_material_index = vl.cycles.denoising_store_passes = True
+        for m in bpy.data.materials:
+            if m.node_tree and "view" in m.node_tree.nodes: m.node_tree.nodes["view"].outputs[0].default_value = held
+        bpy.ops.render.render(write_still=True); f = oiio.ImageInput.open(r.filepath); C, i = {}, 0
+        while f.seek_subimage(i, 0): e = f.spec(); b = f.read_image(i, 0, 0, e.nchannels, oiio.FLOAT); C.update({f"{e.get_string_attribute('name')}.{n}": b[..., k] for k, n in enumerate(e.channelnames)}); i += 1          # every pass may be a part of its own
+        f.close(); os.remove(r.filepath); vl.use_pass_material_index = vl.cycles.denoising_store_passes = False; im.media_type = "IMAGE"; im.file_format = "PNG"; im.color_depth = "8"; r.resolution_x, r.resolution_y, sc.cycles.samples, r.filepath, sc.cycles.adaptive_threshold = keep; return C
+    C = snap(1.0, 48)
+    at = lambda w, end=(): next(v for n, v in C.items() if any(x in n for x in w) and (not end or n.endswith(end))); px = np.stack([at(("Combined",), "." + c) for c in "RGB"], -1); idx = at(("IndexMA", "Material Index", "MaterialIndex"))
     alb = np.stack([at(("Denoising Albedo",), "." + c) for c in "RGB"], -1); f = np.isin(np.round(idx), list(spec)) & (np.abs(idx - np.round(idx)) < .01) & (alb.min(-1) > .03); E = [np.c_[px[f] / alb[f], alb[f].mean(-1)]]          # light = what the wall shows / the colour of the wall
     if sum(map(len, E)) < 400: print("@ meter: no wall to measure", flush=True); return None
     E = np.vstack(E); l = E[:, :3] @ [.2126, .7152, .0722]; inside = q.get("inside"); cut = np.percentile(l, (15, 85) if inside else (55, 95)); f = (l >= cut[0]) & (l <= cut[1]); c = np.median(E[f, :3], 0); lum = float(np.median(l[f])); dark = float(np.median(E[:, 3])); want = (.74 if inside else 1.75) / .8 * min(1, dark / .8) ** (.62 if inside else .55); ev = math.log2(want / lum); ev = min(ev, 1.6 + .3 * (ev - 1.6)) if not inside else ev; ev += q.get("bright", 0)          # a court in the shade stays a little darker than one in the sun
-    white = (c / c.max()) ** (.62 if inside else .45) * (np.array([.975, 1, 1.045]) if inside else 1); nd = q.get("nd", 1.0); seen = px[(np.abs(idx - 30000) < .01) | (z > 1e5)]
-    if inside and len(seen) > 400 and not q.get("held"): nd = float(np.sqrt(np.clip(.55 / (np.median(seen @ [.2126, .7152, .0722]) * 2 ** ev), .01, .8)))          # a pane has two faces, each holds it down once
-    print(f"@ meter {q['world']}: light {lum:.3f}, colour {np.round(c / c.max(), 2).tolist()}, exposure {ev:.2f} (written {q['ev']}), window {nd:.2f}, {len(E)} wall pixels, {len(seen)} outside", flush=True); return ev, white.tolist(), nd
+    white = (c / c.max()) ** (.62 if inside else .45) * (np.array([.975, 1, 1.045]) if inside else 1); nd = q.get("nd", 1.0); n_ = 0
+    if inside and not q.get("held"):                           # a second look with the windows at half: what became darker is the view through them, and by how much tells how many faces of glass are in the way
+        C = snap(.5, 32); lum_ = lambda a: a @ [.2126, .7152, .0722]; a, b = lum_(px), lum_(np.stack([at(("Combined",), "." + c) for c in "RGB"], -1)); m = b < .6 * a; n_ = int(m.sum())
+        if n_ > 300: faces = float(np.median(np.log2(a[m] / np.maximum(b[m], 1e-6)))); eff = float(np.clip(.42 / (np.percentile(a[m], 45) * 2 ** ev), .004, 1)); nd = eff ** (1 / max(faces, 1))
+    print(f"@ meter {q['world']}: light {lum:.3f}, colour {np.round(c / c.max(), 2).tolist()}, exposure {ev:.2f} (written {q['ev']}), window {nd:.2f}, {len(E)} wall pixels, {n_} through glass", flush=True); return ev, white.tolist(), nd
 
 
 for name in views:
@@ -73,4 +80,5 @@ for name in views:
         clay(True, q.get("inside", False)); W = bpy.data.worlds.get("clay sky") or bpy.data.worlds.new("clay sky"); W.use_nodes = True; W.node_tree.nodes["Background"].inputs[0].default_value = (.9, .94, 1, 1); W.node_tree.nodes["Background"].inputs[1].default_value = 1.1; sc.world = W; vs.exposure = 1.6 if q.get("inside") else 0; vs.use_white_balance = False; sc.cycles.samples = min(samples, 160)
         for o in bpy.data.objects:
             if o.type == "LIGHT": o.hide_render = True
+    sc.cycles.adaptive_threshold = .012 * 2 ** (-max(vs.exposure, 0) / 2) if how != "clay" else .012          # the noise limit knows nothing of the exposure: a room brightened by six stops would stop far too early, and the denoiser paints patterns into it
     sc.render.filepath = f"{out}/{name}.png"; t = time.time(); bpy.ops.render.render(write_still=True); print(f"@ {name}: {time.time() - t:.0f} s, {width} px, {samples} samples", flush=True)

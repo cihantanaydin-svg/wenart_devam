@@ -87,7 +87,7 @@ stuff:
 pieces:
   sofa3:    {id: B072M1W86Y, seat: .47, back: .30, arm: .20, dye: [{colour: "#e6dcc8", depth: .8}]}
   sofa2:    {id: B07HZ65QC6, seat: .47, back: .30, arm: .20, dye: [{colour: "#e6dcc8", depth: .8}]}
-  armchair: {id: B07DBFFG4Q, dye: [{hue: [.40, .70], sat: .12, colour: "#e2d6bf", depth: .5}, {colour: "#7a5636", depth: .4, cloth: false}]}
+  armchair: {id: B07DBFFG4Q, dye: [{hue: [.40, .70], sat: .12, colour: "#e2d6bf", depth: .3, relief: .4}, {colour: "#7a5636", depth: .4, cloth: false}]}
   coffee:   {id: B07K7LVGHH, dye: [{colour: "#946c40", depth: .8, cloth: false}]}
   side:     {id: B07HSG8DPT}
   floorlamp: {id: B07B51FDV8, own: true}
