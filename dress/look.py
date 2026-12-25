@@ -17,8 +17,35 @@ def load(path):
     return e, [b - a for a, b in zip(lo, hi)], new
 
 
+def shoot(out, samples=100, lamps=True):
+    """the open scene on the pod: camera, size, exposure as they are here -> True, or False when no pod runs"""
+    import bpy, json, secrets, subprocess
+    if not os.path.exists(os.environ.get("DRESS_POD", "/home/user/work/pod.json")): return False
+    sc = bpy.context.scene; r = sc.render; vs = sc.view_settings; k = "v" + secrets.token_hex(3); cam = sc.camera; old = cam.name; cam.name = "cam " + k; w = sc.world or bpy.data.worlds.new("w"); sc.world = w; w.use_fake_user = True; t = bpy.data.texts.get("views"); keep = t.as_string() if t else None; t = t or bpy.data.texts.new("views"); t.clear()
+    for o in bpy.data.objects:
+        if o.type == "LIGHT" and "lamp" in o: o["watt"] = o.data.energy
+    t.write(json.dumps({k: dict(world=w.name, ev=vs.exposure, white=vs.white_balance_temperature if vs.use_white_balance else None, look=vs.look, lamps=lamps, ratio=r.resolution_y / r.resolution_x, meter=False)})); d = f"/tmp/{k}"; os.makedirs(d, exist_ok=True); bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=d + ".blend", copy=True); cam.name = old; t.clear(); keep and t.write(keep)
+    p = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "shot.py"), d + ".blend", d, str(round(r.resolution_x * r.resolution_percentage / 100)), str(samples), k], capture_output=True, text=True); os.remove(d + ".blend"); f = f"{d}/{k}.png"
+    if not os.path.exists(f): print(p.stdout[-600:], p.stderr[-600:]); return False
+    from PIL import Image
+    if not os.path.splitext(out)[1]: out += {"JPEG": ".jpg"}.get(r.image_settings.file_format, ".png")
+    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True); Image.open(f).convert("RGB").save(out, **({"quality": 93} if out.lower().endswith(("jpg", "jpeg")) else {})); print("done on the pod:", out, flush=True); return True
+
+
+def lend():
+    """while a pod runs, a test picture started on this machine is made there: four cores for many builders are slow"""
+    import bpy
+    here = bpy.ops.render
+    if type(here).__name__ == "Lent" or not os.path.exists(os.environ.get("DRESS_POD", "/home/user/work/pod.json")): return
+    class Lent:
+        def __getattr__(self, k): return getattr(here, k)
+        def render(self, *a, **k): sc = bpy.context.scene; return {"FINISHED"} if k.get("write_still") and not k.get("animation") and shoot(bpy.path.abspath(sc.render.filepath), max(sc.cycles.samples, 60)) else here.render(*a, **k)
+    bpy.ops.render = Lent()
+
+
 def studio(px=360, samples=24):
     import bpy
+    lend()
     bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = "CYCLES"; c = sc.cycles; c.samples = samples; c.use_denoising = True; c.max_bounces = 5
     sc.render.resolution_x = sc.render.resolution_y = px; sc.render.image_settings.file_format = "JPEG"; sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Medium High Contrast"
     w = bpy.data.worlds.new("w"); w.use_nodes = True; sc.world = w; w.node_tree.nodes["Background"].inputs[0].default_value = (.9, .93, 1, 1); w.node_tree.nodes["Background"].inputs[1].default_value = .7

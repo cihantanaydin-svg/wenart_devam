@@ -32,31 +32,41 @@ def basin(g, at, w=.44, d=.36, h=.115, mat=None, p=3.2, wall=.007):
 
 
 def tap(g, at, s, how="deck", high=.28, reach=.15):
-    """mixer: `deck` beside a bowl, `wall` out of the splashback, `low` on a basin"""
+    """mixer: `deck` beside a bowl, `wall` out of the splashback, `low` on a basin, `bridge` the old kind; in a kitchen `arc` (a slim swan neck) or `ell` (a slim post with a level arm): reach = to the middle of the sink"""
     m = s["tap"]; x, y, z = at
-    if how == "wall":
+    if how in ("arc", "ell"):
+        r = .0112; R = min(reach / 2, high * .42) if how == "arc" else .022; t = np.linspace(0, math.pi if how == "arc" else math.pi / 2, 26 if how == "arc" else 8); top = high - R; P = [(x, y, z + .004), (x, y, z + top * .5)] + [(x, y - R + R * math.cos(a), z + top + R * math.sin(a)) for a in t]
+        if how == "arc": P = [(px, y + (py - y) * reach / (2 * R), pz) for px, py, pz in P] + [(x, y - reach, z + top - .035)]; end = z + top - .035
+        else: P += [(x, y - reach + .016, z + high), (x, y - reach + .006, z + high - .002), (x, y - reach, z + high - .009), (x, y - reach, z + high - .03)]; end = z + high - .03
+        g.tube(P, r, m, n=28); g.lathe([(r * .7, -.018), (r + .0012, -.018), (r + .0018, -.016), (r + .0018, .012), (r, .014)], m, at=(x, y - reach, end), n=32, caps=False); g.lathe([(.0005, 0), (r * .78, 0)], dict(kind="lacquer", colour="#2a2b2b", gloss=.3), at=(x, y - reach, end - .0165), n=24)          # the outlet: a ring with its dark sieve
+        g.lathe([(.0255, 0), (.0255, .0035), (.0245, .005), (.0175, .0055), (.0175, .082), (.0165, .084), (r, .0845)], m, at=(x, y, z), n=48); g.tube([(x + .012, y, z + .050), (x + .040, y, z + .050)], .0125, m, n=32); g.lathe([(.0125, 0), (.0118, .0015), (.0005, .002)], m, at=(x + .040, y, z + .050), n=32).rotation_euler = (0, math.pi / 2, 0); g.tube([(x + .033, y, z + .055), (x + .037, y - .004, z + .085), (x + .046, y - .010, z + .128)], .0042, m, n=16, soft=1); return
+    if how == "bridge":                                        # the old kind: two valves with cross handles, a high arched spout between them
+        for e in (-1, 1): q = x + e * .09; g.lathe([(.027, 0), (.027, .005), (.017, .010), (.014, .045), (.018, .052), (.018, .066), (.010, .072), (.008, .088), (.0005, .092)], m, at=(q, y, z), n=36); [g.tube([(q - .034 * c, y - .034 * b, z + .080), (q + .034 * c, y + .034 * b, z + .080)], np.array([.0068, .0042]) if False else .0048, m, n=12) for c, b in ((1, 0), (0, 1))]; [g.lathe([(.0005, -.007), (.006, -.003), (.007, 0), (.006, .003), (.0005, .007)], m, at=(q + .036 * c, y + .036 * b, z + .080), n=16) for c, b in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+        h = min(high, .24); g.tube([(x - .09, y, z + .032), (x + .09, y, z + .032)], .0085, m); g.tube([(x, y, z + .02), (x, y, z + h * .62)] + [(x, y - reach / 2 + reach / 2 * math.cos(a), z + h * .62 + reach / 2 * math.sin(a)) for a in np.linspace(.15, math.pi, 14)] + [(x, y - reach, z + h * .62 - .03)], .0098, m, n=20); g.lathe([(.013, 0), (.013, .014), (.0098, .018)], m, at=(x, y - reach, z + h * .62 - .035), n=24); g.lathe([(.024, 0), (.024, .005), (.014, .012)], m, at=(x, y, z), n=32)
+    elif how == "wall":
         [g.lathe([(.028, 0), (.028, .006), (.024, .008)], m, at=(x + a, y, z), n=40).__setattr__("rotation_euler", (math.pi / 2, 0, 0)) for a in (0, .11)]; g.tube([(x, y, z), (x, y - reach * .92, z), (x, y - reach, z - .003), (x, y - reach, z - .022)], .0105, m, soft=1); g.tube([(x + .11, y, z), (x + .11, y - .05, z)], .015, m, n=28); g.tube([(x + .11, y - .045, z), (x + .11, y - .052, z + .075)], .0045, m)
     else:
         h = high if how == "deck" else .13; g.lathe([(.026, 0), (.026, .004), (.019, .006), (.0185, h - .02), (.017, h - .015)], m, at=at, n=40); g.tube([(x, y, z + h - .035), (x, y - reach * .5, z + h - .03), (x, y - reach, z + h - .035), (x, y - reach, z + h - .052)], .010, m, soft=2); g.lathe([(.0185, 0), (.0185, .03), (.017, .033), (.0005, .033)], m, at=(x, y, z + h - .013), n=40); g.tube([(x + .015, y, z + h + .008), (x + .075, y - .004, z + h + .016)], .0045, m)
 
 
-def vanity(g, w, d, s, bowls=(0.0,), top=.80, front="front", how="drawers", tap_="deck", bowl_mat=None, thick=.035, fluted=False, open_=0.0, up=.14, back=None):
-    """a hanging cabinet with a stone top and bowls on it. open_: width of an open shelf at the right end for towels; up: splashback height"""
-    g.tapmat = s["tap"]; z1 = top - thick; z0 = z1 - .42; X = w / 2; g.block((-X, -d, z1), (X, -.001, top), s["stone"], .003); body = s["wood"] if s.get("body") is None else s["body"]
+def vanity(g, w, d, s, bowls=(0.0,), top=.80, front="front", how="drawers", tap_="deck", bowl_mat=None, thick=.035, fluted=False, open_=0.0, up=.14, back=None, style="slab", pull="none", niche=False):
+    """a hanging cabinet with a stone top and bowls on it. open_: width of an open shelf at the right end for towels; up: splashback height; niche: it runs from wall to wall, the body as wide as the top"""
+    e = .001 if niche else .004; g.tapmat = s["tap"]; z1 = top - thick; z0 = z1 - .42; X = w / 2; g.block((-X, -d, z1), (X, -.001, top), s["stone"], .003); body = s["wood"] if s.get("body") is None else s["body"]
     if up: g.block((-X, -.015, top), (X, -.001, top + up), s["stone"], .002)
-    c = X - open_; g.block((-X + .004, -d + .025, z0), (c, -.002, z1 - .001), body, .001)
+    c = X - open_ - (e if niche and not open_ else 0); g.block((-X + e, -d + .025, z0), (c, -.002, z1 - .001), body, .001)
     if open_: g.block((c, -d + .012, z0), (X - .004, -.002, z0 + .018), body); g.block((X - .022, -d + .012, z0), (X - .004, -.002, z1 - .001), body); g.block((c, -.02, z0), (X - .004, -.002, z1 - .001), body); rolls(g, (c + open_ / 2 - .009, -d / 2, z0 + .018), open_ - .05, s, n=3)
-    n = max(1, round((c + X) / .62)); L = (c + X - .004) / n
+    n = max(1, round((c + X) / .62)); L = (c + X - e) / n
     for i in range(n):
-        a = -X + .004 + i * L
+        a = -X + e + i * L
         for k, (p, q) in enumerate(((z0, (z0 + z1) / 2 - .0015), ((z0 + z1) / 2 + .0015, z1 - .012)) if how == "drawers" else ((z0, z1 - .012),)):
             if fluted:
                 m = int((L - .003) / .022); [g.lathe([(.0095, 0), (.0095, q - p)], s[front], at=(a + .0015 + (j + .5) * (L - .003) / m, -d + .024, p), n=14) for j in range(m)]; g.block((a + .0015, -d + .018, p), (a + L - .0015, -d + .026, q), s[front], .001)
+            elif style != "slab": fronts(g, a, a + L, p, q, -d + .024, s, how=style, mat=front, pull=pull, row=1)
             else: g.block((a + .0015, -d + .004, p), (a + L - .0015, -d + .024, q), s[front], .0015, grain=0)
     for b in bowls:
         basin(g, (b, -d * .54, top), mat=bowl_mat)
         if tap_ == "wall": tap(g, (b - .055, -.016 if up else 0, top + .235), s, "wall", reach=.19)
-        else: tap(g, (b, -.075, top), s, "deck", .27, .15)
+        else: tap(g, (b, -.075, top), s, tap_, .27, .15)
 
 
 def mirror(g, w, h, s, shape="round", frame="wood", at=(0, 0, 1.5), t=.022):
@@ -70,21 +80,53 @@ def mirror(g, w, h, s, shape="round", frame="wood", at=(0, 0, 1.5), t=.022):
 def _arch(w, h, n=40): t = np.linspace(0, math.pi, n); r = w / 2; return np.vstack([np.c_[r * np.cos(t), h / 2 - r + r * np.sin(t)], [[-r, -h / 2]], [[r, -h / 2]]])
 
 
-def towel(g, at, w=.42, drop=.62, s=None, back=.42, mat="towel", seed=0, thick=.011):
-    """a folded towel over a bar at `at` (the middle of the bar, wall behind): two soft layers, hem, loose folds"""
-    r = np.random.default_rng(seed); x, y, z = at; n = 44; U = np.linspace(-w / 2, w / 2, n); ph = r.uniform(0, 6.28, 3)
-    path = [(y - .014 - .004, z - drop * (1 - t)) for t in np.linspace(0, 1, 30)] + [(y - .016 * math.cos(a), z + .016 * math.sin(a)) for a in np.linspace(.2, math.pi - .2, 8)] + [(y + .014, z - back * t) for t in np.linspace(0, 1, 20)]; L = np.r_[0, np.cumsum(np.hypot(*np.diff(np.array(path), axis=0).T))]; X = np.zeros((len(path), n, 3)); T = np.zeros((len(path), n, 2))
-    for i, (yy, zz) in enumerate(path):
-        f = max(0, (z - zz) / drop); front = -1 if i < 34 else 1; X[i] = np.c_[x + U * (1 - .03 * f) + .004 * np.sin(f * 7 + ph[0]), yy + front * (.006 * f * np.sin(U / w * 9 + ph[1]) + .008 * f), np.full(n, zz) + .003 * f * np.sin(U / w * 5 + ph[2])]; T[i] = np.c_[U, np.full(n, L[i])]
-    o = g.sheet(X, T, s[mat]); m = o.modifiers.new("t", "SOLIDIFY"); m.thickness = thick; m.offset = 0; m = o.modifiers.new("b", "BEVEL"); m.width = .0045; m.segments = 3; m.limit_method = "ANGLE"
-    for f in (.085, .10): g.sheet(np.array([[(x + u * .985, y - .018 - thick / 2 - .0008 - .006 * (1 - f / drop) * math.sin(u / w * 9 + ph[1]) - .008 * (1 - f / drop), z - drop + f + e) for u in U] for e in (0, .006)]), np.zeros((2, n, 2)), s.get("hem", dict(kind="lacquer", colour="#d6cfc0", gloss=.1)))
+def towel(g, at, w=.42, drop=.62, s=None, back=.42, mat="towel", seed=0, thick=.0075, bar=.0085, folds=None):
+    """a towel folded lengthwise and hung over a round bar at `at` (its middle, the wall behind): the layers show at both sides and at the lower edge, a woven band before the hem, pile of small loops where it is terry"""
+    from . import stuff
+    r = np.random.default_rng(seed); p = r.uniform(0, 6.28, 8); k = getattr(g, "bars", None); x, y, z = min(k, key=lambda q: abs(q[2] - at[2])) if k else at; terry = "terry" in str(s[mat].get("tex")); n = folds or (3 if terry else 2); t = thick * (1.12 if terry else 1.5); th = thick if terry else .0016; b = .5 * t; W = w - 2 * b
+    q = []                                                      # across: from the layer on the bar out to the one we see, folded over like a letter
+    for i in range(n):
+        m = 60 if i == n - 1 else 16; a = np.linspace(-1, 1, m) * (-1) ** (n - 1 - i); a = a * (1 if i else .93); q += [(a_ * W / 2, i * t) for a_ in a]
+        if i < n - 1: e = np.sign(a[-1]); q += [(e * (W / 2 + b * math.sin(f)), i * t + b * (1 - math.cos(f))) for f in np.linspace(0, math.pi, 9)[1:-1]]
+    q = np.array(q); A = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; way = -1 if r.random() < .5 else 1; q[:, 0] *= way; R = bar + th / 2 + .0006 + q[:, 1]; X, D = [], []; arc = np.linspace(0, math.pi, 13)
+    for v in np.r_[-np.linspace(back, 0, 22)[:-1], arc * 1e-3 + 5, np.linspace(0, drop, 60)[1:]]:
+        u = q[:, 0]; o = q[:, 1]
+        if v < 0: f = -v / drop; X.append(np.c_[x + u, y + R + .002 * f * np.sin(9 * u / w + p[0]), np.full(len(u), z + v) + o * 1.2]); D.append(np.c_[A, np.full(len(u), v)])
+        elif v >= 5: a = (v - 5) * 1e3; X.append(np.c_[x + u, y + R * np.cos(a), z + R * np.sin(a)]); D.append(np.c_[A, R * a])
+        else:
+            f = v / drop; lay = 1 + .7 * o / max(o.max(), 1e-6); X.append(np.c_[x + u * (1 - .035 * math.sin(math.pi * min(1, f * 1.3)) + .012 * f) + .005 * math.sin(4 * f + p[1]) * f, y - R - lay * (.0035 * f + .0065 * f * np.sin(7.5 * u / w + p[2] + 1.2 * f) + .0035 * f * np.sin(15 * u / w + p[3] - f) + .003 * math.sin(math.pi * f)), z - v + o * 1.2 + .0035 * f * np.sin(5 * u / w + p[4])]); D.append(np.c_[A, np.full(len(u), v + R.max() * math.pi)])
+    X, D = np.array(X), np.array(D); band = lambda v: (v > drop - .105) & (v < drop - .060)
+    o = g.sheet(X, D, s[mat], smooth=80); flat_ = dict(s[mat], tex="rough_linen", relief=.6, depth=.6, scale=.6); o.data.materials.append(stuff.make(s.get("hem", flat_))); c = np.empty(len(o.data.vertices) * 3); o.data.vertices.foreach_get("co", c); F = np.array([list(f.vertices) for f in o.data.polygons]); V = D.reshape(-1, 2)[F].mean(1)[:, 1] - R.max() * math.pi; hem = band(V) | (V > drop - .012) if terry else V > drop - .012; o.data.polygons.foreach_set("material_index", hem.astype(np.int32))
+    m = o.modifiers.new("t", "SOLIDIFY"); m.thickness = th; m.offset = 0; m = o.modifiers.new("b", "BEVEL"); m.width = min(.0022, th * .4); m.segments = 2; m.limit_method = "ANGLE"
+    if terry: loops(g, X, D, s[mat], lambda uv: band(uv[:, 1] - R.max() * math.pi) | (uv[:, 1] - R.max() * math.pi > drop - .012), th / 2, seed, side=way * (-1) ** (n - 1) * -1)
+    return o
+
+
+def loops(g, X, D, mat, none, off, seed=0, step=.0020, high=.0027, side=1):
+    """the pile of terry: some ten thousand small loops on the outer side of a sheet of points, standing off it. none: pattern places without pile"""
+    from . import stuff
+    from .garden import _raw, scatter
+    import bpy
+    r = np.random.default_rng(seed); a, b = X[:-1, 1:] - X[:-1, :-1], X[1:, :-1] - X[:-1, :-1]; N = np.cross(a, b); S = np.linalg.norm(N, axis=-1); N = N / np.maximum(S, 1e-12)[..., None] * side; k = np.floor(S / step ** 2 + r.random(S.shape)).astype(int); i, j = np.nonzero(k > 0); i, j = np.repeat(i, k[i, j]), np.repeat(j, k[i, j]); c = np.arange(len(i)) - np.repeat(np.r_[0, np.cumsum(k[k > 0])[:-1]], k[k > 0]); o_ = r.random((2, *S.shape)); u, v = ((o_[0][i, j] + c * .75487766) % 1)[:, None], ((o_[1][i, j] + c * .56984029) % 1)[:, None]; mix = lambda M: M[i, j] * (1 - u) * (1 - v) + M[i, j + 1] * u * (1 - v) + M[i + 1, j] * (1 - u) * v + M[i + 1, j + 1] * u * v
+    P, U, n = mix(X), mix(D), N[i, j]; m = ~none(U); P, n = P[m] + n[m] * off, n[m]; tilt = np.arccos(np.clip(n[:, 2], -1, 1)); turn = np.arctan2(n[:, 0], -n[:, 1]); q = stuff.make(dict(kind="yarn", colour=mat.get("dye", mat.get("colour", "#e8e2d6")))); kinds = []
+    for h in range(3):
+        V, F = [], []; w = high * .36 * (1 + .2 * h); c = np.linspace(0, math.pi, 6)
+        for f in c: d = np.array([math.cos(f) * w, .3 * w * math.sin(f) * (h - 1), high * math.sin(f) ** .8]); V += [d + [0, .00055, 0], d + [math.cos(f) * .00055, 0, .0005 * math.sin(f)], d - [0, .00055, 0], d - [math.cos(f) * .00055, 0, .0005 * math.sin(f)]]
+        F = [(e * 4 + l, e * 4 + (l + 1) % 4, e * 4 + 4 + (l + 1) % 4, e * 4 + 4 + l) for e in range(5) for l in range(4)]; R_ = r.uniform(0, 6.28); V = [(v[0] * math.cos(R_) - v[1] * math.sin(R_), v[0] * math.sin(R_) + v[1] * math.cos(R_), v[2]) for v in V]; z = _raw(f"terry {h}", V, F, [q], smooth=True); kinds.append(z.data); bpy.data.objects.remove(z)
+    g.take([scatter(f"{g.name} terry {len(bpy.data.objects)}", kinds, np.c_[P, turn, r.uniform(.8, 1.2, len(P)), tilt + r.normal(0, .25, len(P)), r.integers(0, 3, len(P))], g.col)])
 
 
 def rolls(g, at, w, s, n=3, r=.05, l=.32, mat="towel"):
-    """rolled towels lying side by side, the spiral seen from the front"""
-    k = max(1, min(n, int(w / (2 * r)))); n = k
+    """rolled towels lying side by side: folded double and rolled up, the spiral seen from the front, a little flat where they lie"""
+    n = max(1, min(n, int(w / (2 * r)))); terry = "terry" in str(s[mat].get("tex"))
     for i in range(n):
-        x = at[0] - (n - 1) * r * 1.02 + 2 * r * 1.02 * i; t = np.linspace(0, 2 * math.pi * 3.4, 90); q = .010 + (r - .014) * t / t[-1]; X = np.array([[(x + b * math.cos(a), at[1] + y, at[2] + r + b * math.sin(a)) for a, b in zip(t, q)] for y in np.linspace(-l / 2, l / 2, 6)]); L = np.r_[0, np.cumsum(np.hypot(np.diff(q * np.cos(t)), np.diff(q * np.sin(t))))]; o = g.sheet(X, np.dstack([np.broadcast_to(L, X.shape[:2]), X[..., 1]]), s[mat]); m = o.modifiers.new("t", "SOLIDIFY"); m.thickness = .0095; m.offset = 0; m = o.modifiers.new("b", "BEVEL"); m.width = .004; m.segments = 2
+        z = np.random.default_rng(31 * i + round(r * 1000)); p = z.uniform(0, 6.28, 6); x = at[0] - (n - 1) * r * 1.02 + 2 * r * 1.02 * i; turns = 2.7 + .4 * z.random(); a = np.linspace(0, 2 * math.pi * turns, 150); th = (r - .006) / turns; Y = np.linspace(-l / 2, l / 2, 26); X, D = [], []; b = .007 + (r - .5 * th - .006) * a / a[-1]; A = np.r_[0, np.cumsum(np.hypot(np.diff(b * np.cos(a)), np.diff(b * np.sin(a))))]
+        for y in Y: e = b * (1 + .025 * np.sin(2 * a + p[0] + 5 * y) + .02 * np.sin(3 * a + 9 * y + p[1])); c, d = e * np.cos(a + p[2]), e * np.sin(a + p[2]); d = np.where(d < 0, d * .93, d); f = .004 * np.sin(a * .5 + p[3]) * (1 if y > 0 else -1); X.append(np.c_[x + c, at[1] + y + f * (abs(y) > l / 2 - .03), at[2] + r * .93 + d]); D.append(np.c_[A, np.full(len(a), y)])
+        X, D = np.array(X), np.array(D); o = g.sheet(X, D, s[mat]); m = o.modifiers.new("t", "SOLIDIFY"); m.thickness = th * .92; m.offset = 0; m = o.modifiers.new("b", "BEVEL"); m.width = th * .25; m.segments = 2; m.limit_method = "ANGLE"
+        if terry:
+            for e in (0, -1): c = X[e] - [x, 0, at[2] + r * .93]; k = 1 + np.array([-.42, .42])[:, None, None] * th / np.maximum(np.linalg.norm(c[:, ::2], axis=1), .004)[None, :, None]; E = np.where([True, False, True], c[None] * k, c[None]) + [x, 0, at[2] + r * .93]; loops(g, E, np.zeros((2, len(a), 2)), s[mat], lambda uv: np.zeros(len(uv), bool), .0005, i + 7, side=-1 if e else 1)
+            q = X[:, -56:]
+            loops(g, q, D[:, -56:], s[mat], lambda uv: np.zeros(len(uv), bool), th * .45, i, side=-1)
 
 
 def shower(g, w, d, s, glass=("front",), door=.0, tray=True, h=2.0, head="round", at_wall="back"):
@@ -127,7 +169,12 @@ def bottles(g, at, s, seed=0, kinds=("pump", "jar", "low")):
 
 def ladder(g, w, h, s, bars=9):
     """a heated towel rail on the wall"""
-    m = s["tap"]; [g.tube([(x, -.055, .12), (x, -.055, h)], .014, m) for x in (-w / 2, w / 2)]; [g.tube([(-w / 2, -.055, z), (w / 2, -.055, z)], .009, m) for z in np.r_[np.linspace(.2, h * .55, bars // 2 + 1), np.linspace(h * .66, h - .05, bars // 2)]]; [g.tube([(x, -.055, z), (x, 0, z)], .008, m) for x in (-w / 2, w / 2) for z in (.25, h - .12)]
+    m = s["tap"]; r = .0135; y = -.062; low = .16; dome = [(r * math.cos(a), r * .55 * math.sin(a)) for a in np.linspace(0, math.pi / 2 - .02, 7)]
+    for x in (-w / 2, w / 2):
+        g.lathe([(max(a, .0005), low - b) for a, b in dome[::-1]] + [(max(a, .0005), h + b) for a, b in dome], m, at=(x, y, 0), n=36, smooth=50)          # closed round ends
+        for z in (low + .10, h - .12): g.tube([(x, y, z), (x, -.004, z)], .0075, m, n=20); g.lathe([(.0205, 0), (.0205, .005), (.0185, .0075), (.0085, .0085)], m, at=(x, -.0005, z), n=36).rotation_euler = (math.pi / 2, 0, 0)          # an arm to the wall with its plate
+    Z = np.r_[np.linspace(low + .06, h * .55, bars // 2 + 1), np.linspace(h * .66, h - .05, bars // 2)]; [g.tube([(-w / 2 + .002, y, z), (w / 2 - .002, y, z)], .0085, m, n=20) for z in Z]; g.bars = [(0, y, float(z)) for z in Z]          # towels hang over one of these
+    x = w / 2; g.tube([(x, y, low - .004), (x, y, low - .045), (x, y + .012, low - .058), (x, -.004, low - .058)], .009, m, n=20, soft=1); g.lathe([(.0205, 0), (.0205, .005), (.0185, .0075), (.0095, .0085)], m, at=(x, -.0005, low - .058), n=36).rotation_euler = (math.pi / 2, 0, 0); g.lathe([(.0135, 0), (.0165, .002), (.0165, .030), (.0145, .033), (.0005, .0335)], m, at=(x, y - .006, low - .044), n=36).rotation_euler = (math.pi / 2, 0, 0)          # and the valve below
 
 
 # ------------------------------------------------------------------ kitchens, wardrobes
@@ -148,10 +195,24 @@ def fronts(g, x0, x1, z0, z1, y, s, n=1, how="slab", mat="front", pull="bar", ro
 
 def sconce(g, s, how="tube", kelvin=2800, on=True, watt=5):
     """a wall lamp: a short tube that lights up and down, or a glass globe on an arm. Back at y = 0, its middle at z = 0"""
-    from .things import LUX, bulb
+    from .things import LUX, opal
     import bpy
     m = s.get("sconce", s["metal"])
-    if how == "globe": g.lathe([(.045, 0), (.045, .012), (.02, .016)], m, n=36).rotation_euler = (math.pi / 2, 0, 0); g.tube([(0, -.01, 0), (0, -.09, 0), (0, -.095, .02)], .008, m, soft=1); r = .06; g.lathe([(max(r * math.sin(a), .001), .02 + r - r * math.cos(a)) for a in np.linspace(.3, math.pi - .001, 30)], dict(kind="glow", kelvin=kelvin, strength=.42), at=(0, -.095, 0)).visible_shadow = False; L = ((0, -.095, .08),)
+    if how == "globe": g.lathe([(.045, 0), (.045, .012), (.02, .016)], m, n=36).rotation_euler = (math.pi / 2, 0, 0); g.tube([(0, -.01, 0), (0, -.09, 0), (0, -.095, .02)], .008, m, soft=1); r = .06; g.lathe([(max(r * math.sin(a), .001), .02 + r - r * math.cos(a)) for a in np.linspace(.3, math.pi - .001, 30)], opal(watt, 4 * math.pi * r * r, kelvin), at=(0, -.095, 0)).visible_shadow = False; L = ((0, -.095, .08),)
+    elif how == "shade":                                       # an arm with a small fabric shade
+        g.lathe([(.045, 0), (.045, .006), (.034, .012), (.012, .018)], m, n=36).rotation_euler = (math.pi / 2, 0, 0); g.tube([(0, -.015, 0), (0, -.06, -.035), (0, -.115, -.02), (0, -.12, .03)], .006, m, soft=3); g.lathe([(.014, 0), (.016, .004), (.010, .008), (.010, .05)], m, at=(0, -.12, .03), n=24); g.lathe([(.075, .045), (.048, .175)], s.get("lampshade", s.get("paper", s["linen"])), at=(0, -.12, 0), n=48).visible_shadow = False; g.lathe([(.0005, .075), (.012, .085), (.017, .105), (.010, .13), (.0005, .135)], dict(kind="glow", kelvin=kelvin, strength=1.5), at=(0, -.12, 0), n=20); L = ((0, -.12, .11),); how = "globe"
+    elif how == "lantern":                                     # metal frame, clear panes, a candle bulb: for outside walls
+        g.block((-.045, -.012, -.11), (.045, 0, .13), m, .003); g.tube([(0, -.01, .10), (0, -.06, .16), (0, -.10, .15), (0, -.10, .115)], .006, m, soft=2); c, a, b, h = -.10, .055, .075, .19; [g.tube([(x * a, c + y * a, -.09), (x * b, c + y * b, -.09 + h)], .0042, m, n=8) for x in (-1, 1) for y in (-1, 1)]; [g.block((-k, c - k, z), (k, c + k, z + t), m, .002) for k, z, t in ((a + .004, -.098, .010), (b + .006, -.09 + h, .008))]; g.add([(-b - .012, c - b - .012, -.082 + h), (b + .012, c - b - .012, -.082 + h), (b + .012, c + b + .012, -.082 + h), (-b - .012, c + b + .012, -.082 + h), (0, c, -.082 + h + .055)], [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4), (3, 2, 1, 0)], m, smooth=0)
+        for q in range(4): a0, a1 = math.pi / 4 + q * math.pi / 2, math.pi / 4 + (q + 1) * math.pi / 2; k0, k1 = a * 1.414, b * 1.414; g.add([(k0 * math.cos(a0), c + k0 * math.sin(a0), -.088), (k0 * math.cos(a1), c + k0 * math.sin(a1), -.088), (k1 * math.cos(a1), c + k1 * math.sin(a1), -.09 + h), (k1 * math.cos(a0), c + k1 * math.sin(a0), -.09 + h)], [(0, 1, 2, 3)], dict(kind="glass", still=True), smooth=0)
+        g.lathe([(.011, -.088), (.011, -.02), (.0005, -.02)], dict(kind="lacquer", colour="#efe6d2", gloss=.4), at=(0, c, 0), n=20); g.lathe([(.006, -.02), (.014, .0), (.010, .025), (.0005, .045)], dict(kind="glow", kelvin=kelvin, strength=2.0), at=(0, c, 0), n=18); L = ((0, c, .01),); how = "globe"
+    elif how == "cage":                                        # a bulkhead lamp: glass behind bars
+        o_ = [g.lathe([(.055, 0), (.058, .012), (.050, .020), (.046, .022)], m, n=40)]; r = .042; o_.append(g.lathe([(r, .02), (r, .085), (r * .9, .108), (r * .55, .124), (.0005, .128)], opal(watt, .035, kelvin), n=36)); o_[1].visible_shadow = False
+        for q in np.linspace(0, math.pi, 4, endpoint=False): o_.append(g.tube([(math.cos(q) * .05, math.sin(q) * .05, .015), (math.cos(q) * .05, math.sin(q) * .05, .10), (math.cos(q) * .034, math.sin(q) * .034, .130), (-math.cos(q) * .034, -math.sin(q) * .034, .130), (-math.cos(q) * .05, -math.sin(q) * .05, .10), (-math.cos(q) * .05, -math.sin(q) * .05, .015)], .0028, m, n=8, soft=2))
+        o_.append(g.lathe([(.050, .058), (.053, .058), (.053, .063), (.050, .063)], m, n=40))
+        for o in o_: o.rotation_euler = (math.pi / 2, 0, 0)
+        L = ((0, -.075, 0),); how = "globe"
+    elif how == "disc":                                        # a flat plate that washes the wall with light
+        g.lathe([(.0005, 0), (.10, 0), (.10, .012), (.0005, .012)], m, at=(0, -.05, 0), n=64).rotation_euler = (math.pi / 2, 0, 0); g.lathe([(.035, 0), (.035, .05)], m, n=36).rotation_euler = (math.pi / 2, 0, 0); o = g.lathe([(.055, 0), (.09, 0)], dict(kind="glow", kelvin=kelvin, strength=2.0), at=(0, -.0495, 0), n=64); o.rotation_euler = (math.pi / 2, 0, 0); L = ((0, -.03, .07), (0, -.03, -.07)); how = "globe"
     else: g.block((-.03, -.03, -.05), (.03, 0, .05), m, .003); g.lathe([(.034, -.085), (.036, -.085), (.036, .085), (.034, .085), (.034, -.085)], m, at=(0, -.066, 0), n=36); [g.lathe([(.0005, z), (.033, z)], dict(kind="glow", kelvin=kelvin, strength=2.2), at=(0, -.066, 0)) for z in (-.07, .07)]; L = ((0, -.066, -.09), (0, -.066, .09))
     for k, q in enumerate(L):
         l = bpy.data.lights.new(g.name + " light", "POINT" if how == "globe" else "SPOT"); l.energy = watt * LUX * (1 if how == "globe" else 3); l.shadow_soft_size = .03; l.use_temperature = True; l.temperature = kelvin; o = bpy.data.objects.new(l.name, l); g.col.objects.link(o); o.location = q; o["lamp"] = watt; g.obs.append(o)

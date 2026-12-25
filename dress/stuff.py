@@ -155,6 +155,21 @@ def grid(n, u, v, w, h, shift=0.0, loose=False):
     lx, ly = n.sub(x, n.mul(col, w)), n.sub(v, n.mul(row, h)); edge = n.low(n.low(lx, n.sub(w, lx)), n.low(ly, n.sub(h, ly))); return n.rand(row, col), lx, ly, edge
 
 
+def even(L, w, shift=0.0):
+    """where the tiles start on a stretch of length L, to be added to the place along it: the smallest cut piece of all rows as wide as can be, both ends alike. shift: how far each row starts behind the last, in tiles"""
+    rows = sorted({round(k * shift % 1, 4) for k in range(12)}); best = (-1, 0.0)
+    for x in [(w - L) / 2 % w, (2 * w - L) / 2 % w] + [w * k / 80 for k in range(80)]:
+        ends = [((w - (x + s * w) % w), (x + s * w + L) % w) for s in rows]; ends = [(w if a < .0025 else a, w if b < .0025 else b) for a, b in ends]; m = min(min(a, b, L) for a, b in ends) - .02 * sum(abs(a - b) for a, b in ends) / len(ends)
+        if m > best[0] + 1e-6: best = (m, x)
+    return best[1]
+
+
+def herring(n, u, v, w, l):
+    """herringbone at 45 degrees: pieces of w x l (l becomes a whole number of w); gives the same four things as grid"""
+    k = max(2, round(l / w)); q = .70710678 / w; x, y = n.mul(n.add(u, v), q), n.mul(n.sub(v, u), q); i, j = n.floor(x), n.floor(y); fx, fy = n.sub(x, i), n.sub(y, j); m = n.floor(n.div(n.sub(i, j), 2 * k)); r = n.sub(n.sub(i, j), n.mul(m, 2 * k)); up = n.math("GREATER_THAN", r, k - .5)          # up: this one runs the other way
+    pick = lambda a, b: n.add(n.mul(n.sub(1.0, up), a), n.mul(up, b)); lx, ly = n.mul(pick(n.add(r, fx), n.add(n.sub(2 * k - 1, r), fy)), w), n.mul(pick(fy, fx), w); edge = n.low(n.low(lx, n.sub(k * w, lx)), n.low(ly, n.sub(w, ly))); return n.rand(pick(j, i), m, n.mul(up, 5.0)), lx, ly, edge
+
+
 # ------------------------------------------------------------------ kinds
 def paint(n, k):
     """painted plaster: one even colour, the fine grain of a roller, no clouds"""
@@ -167,12 +182,12 @@ def render(n, k):
     p = n.node("ShaderNodeTexCoord", 3); w = k.get("weather", 1.0); g = n.noise(p, k.get("grain", 160.0), 4.0, .65); far = n.noise(p, .35, 3.0); fine = n.noise(p, 2.2, 4.0); u, v = n.uv(); z = n.split(n.node("ShaderNodeNewGeometry", 0))[2]
     runs = n.noise(n.xy(n.mul(u, 9.0), n.mul(v, .35)), 1.0, 3.0, .6); foot = n.mul(n.step(n.add(z, n.mul(n.sub(fine, .5), .5)), .05, .55, 1.0, 0.0), .13 * w)
     val = n.sub(n.sub(n.add(1 - .06 * w, n.mul(n.add(n.mul(far, .55), n.mul(fine, .45)), .12 * w)), foot), n.mul(n.step(runs, .60, .82), .045 * w)); q = n.node("ShaderNodeRGB"); q.default_value = rgb(k["colour"]); c = n.tone(q, n.add(1.0, n.mul(foot, 1.5)), val)
-    n.end(Base_Color=c, Roughness=.92, Specular_IOR_Level=.25, Normal=n.bump(n.add(n.mul(g, .0011 * k.get("relief", 1.0)), n.mul(fine, .0016 * k.get("relief", 1.0))), 1.0, 1.0, n.bevel(k.get("edge", .0025))))
+    n.end(Base_Color=c, Roughness=.92, Specular_IOR_Level=.25, Normal=n.bump(n.add(n.mul(g, .0011 * k.get("relief", 1.0)), n.mul(fine, .0004 * k.get("relief", 1.0))), 1.0, 1.0, n.bevel(k.get("edge", .0025))))
 
 
 def boards(n, k):
     """a floor of real planks: each board shows its own piece of the wood"""
-    u, v = n.uv(); w, l = k.get("wide", .18), k.get("long", 2.2); r, lx, ly, e = grid(n, u, v, l, w, loose=True); m = A.haven(k["wood"], k.get("res", "2k"))["size"]
+    u, v = n.uv(); w, l = k.get("wide", .18), k.get("long", 2.2); r, lx, ly, e = herring(n, u, v, w, l) if k.get("lay") == "herringbone" else grid(n, u, v, l, w, loose=True)
     M = _maps(n, k["wood"], n.add(lx, n.mul(r[0], 7.0)), n.add(ly, n.mul(r[1], 5.0)), turn=k.get("turn", k["wood"] in UPRIGHT), res=k.get("res", "2k"))
     c = n.tone(_tint(n, M["color"], k), k.get("sat", 1.0), n.add(k.get("val", 1.0) * (1 - k.get("differ", .22) / 2), n.mul(r[2], k.get("differ", .22)))) ; j = n.step(e, 0.0, k.get("joint", .0012)); c = n.mix(j, k.get("gap", "#3a2f25"), c)
     if k.get("screw"):                                         # two screws over every joist
@@ -182,16 +197,38 @@ def boards(n, k):
 
 
 def tiles(n, k):
-    """tiles with joints. size: [wide, high]; stone: a photographed surface, each tile its own piece; or one colour"""
-    u, v = n.uv(); v = n.sub(v, k.get("start", 0.0)); w, h = k["size"]; r, lx, ly, e = grid(n, u, v, w, h, k.get("shift", 0.0)); jw = k.get("joint", .002); flat = n.step(e, jw / 2, jw / 2 + .0006); differ = k.get("differ", .05)
+    """tiles with joints. size: [wide, high]; stone: a photographed surface, each tile its own piece; or one colour. lay: herringbone or diagonal; check: the colour of every second tile; mixed: colours of which each tile takes one"""
+    u, v = n.uv(); v = n.sub(v, k.get("start", 0.0)); w, h = k["size"]; lay = k.get("lay")
+    if lay == "diagonal": u, v = n.mul(n.add(u, v), .70710678), n.mul(n.sub(v, u), .70710678)
+    r, lx, ly, e = herring(n, u, v, h, w) if lay == "herringbone" else grid(n, u, v, w, h, k.get("shift", 0.0)); jw = k.get("joint", .002); flat = n.step(e, jw / 2, jw / 2 + .0006); differ = k.get("differ", .05)
     if k.get("stone"):
         M = _maps(n, k["stone"], n.add(lx, n.mul(r[0], 9.0)), n.add(ly, n.mul(r[1], 9.0)), res=k.get("res", "2k"), scale=k.get("scale", 1.0)); c = _tint(n, M["color"], k); g = _gloss(n, M.get("rough"), dict(k, gloss=k.get("gloss", .6))); nm = _normal(n, M, dict(relief=k.get("relief", .3)))
+    elif k.get("cut"): c, h_ = _stone(n, k["cut"], n.xy(n.add(lx, n.mul(r[0], 9.0)), n.add(ly, n.mul(r[1], 9.0)))); g = n.add(1 - k.get("gloss", .8), n.mul(r[1], .03)); nm = n.bump(h_, 1.0, 1.0) if h_ is not None else None
     else:
         c = n.node("ShaderNodeRGB"); c.default_value = rgb(k["colour"]); g = n.add(1 - k.get("gloss", .85), n.mul(r[1], .04)); nm = None
+    if k.get("check"): a_ = n.div(n.add(n.floor(n.div(u, w)), n.floor(n.div(v, h))), 2.0); c = n.mix(n.math("GREATER_THAN", n.frac(a_), .25), c, _dyed(n, c, k["check"], k.get("depth_", .8)) if k.get("stone") else _stone(n, k["check"], n.xy(n.add(lx, n.mul(r[0], 9.0)), n.add(ly, n.mul(r[1], 9.0))))[0] if isinstance(k["check"], dict) else k["check"])
+    for i_, q_ in enumerate(k.get("mixed", [])): c = n.mix(n.math("LESS_THAN", r[1], 1 - (i_ + 1) / (len(k["mixed"]) + 1)), c, _dyed(n, c, q_, .8) if k.get("stone") else q_)
     c = n.tone(c, k.get("sat", 1.0), n.add(k.get("val", 1.0) * (1 - differ / 2), n.mul(r[2], differ))); c = n.mix(flat, k.get("grout", "#b9b4ab"), c); g = n.add(n.mul(g, flat), n.mul(n.sub(1.0, flat), .9))
     b = n.add(n.mul(n.step(e, jw / 2, jw / 2 + .0022), k.get("depth", .0012)), n.mul(n.add(n.mul(n.sub(r[0], .5), lx), n.mul(n.sub(r[1], .5), ly)), k.get("tilt", .003)))
     if k.get("hand"): b = n.add(b, n.mul(n.noise(n.xy(n.add(lx, n.mul(r[0], 50)), n.add(ly, n.mul(r[1], 50))), 14.0, 2.0), .004 * k["hand"]))          # hand made: every tile waves a little
     n.end(Base_Color=c, Roughness=g, Specular_IOR_Level=.5, Normal=n.bump(b, 1.0, 1.0, nm))
+
+
+def _stone(n, k, v):
+    """a cut stone of our own -> colour, small height. how: marble (thin veins that branch and fade, soft clouds) or travertine (long quiet bands with small open pores). v: place on the slab (vector, metres)"""
+    big = k.get("scale", 1.0); w = n.t.nodes.new("ShaderNodeVectorMath"); w.operation = "ADD"; q = n.t.nodes.new("ShaderNodeTexNoise"); n.put(q, "Vector", v); n.put(q, "Scale", 1.6 / big); n.put(q, "Detail", 5.0); n.put(q, "Roughness", .55); m = n.t.nodes.new("ShaderNodeVectorMath"); m.operation = "SCALE"; n.t.links.new(q.outputs["Color"], m.inputs[0]); m.inputs["Scale"].default_value = .55 * big; n.put(w, 0, v); n.t.links.new(m.outputs[0], w.inputs[1]); p = w.outputs[0]
+    if k.get("how", "marble") == "marble":
+        line = lambda s_, wide, seed: n.step(n.math("ABSOLUTE", n.sub(n.noise(_moved(n, p, seed), s_ / big, 1.5, .4), .5)), 0.0, wide, 1.0, 0.0); fade = n.step(n.noise(_moved(n, v, 9.0), 1.1 / big, 2.0), .42, .62); a = n.mul(line(1.15, .020, 0.0), fade); b = n.mul(line(2.7, .012, 4.0), n.mul(fade, .45)); c = n.mul(line(6.5, .02, 7.0), .12); cloud = n.mul(n.step(n.noise(p, .9 / big, 4.0, .6), .45, .78), .30); f = n.math("ADD", n.math("MAXIMUM", a, n.math("MAXIMUM", b, c)), cloud, clamp=True); return n.mix(n.mul(f, k.get("veins", .8)), k.get("colour", "#eeece8"), k.get("vein", "#8d8f92")), None
+    x, y, _ = n.split(v); u_ = n.xy(n.mul(x, .55), n.add(n.mul(y, 7.0), n.mul(n.noise(v, .8, 2.0), 1.4))); band = n.noise(u_, 2.2 / big, 6.0, .62); fine = n.noise(n.xy(n.mul(x, 6.0), n.mul(y, 60.0)), 1.0, 3.0); pore = n.mul(n.step(n.noise(n.xy(n.mul(x, 22.0), n.mul(y, 95.0)), 1.0, 2.0, .6), .30, .36, 1.0, 0.0), n.step(band, .42, .60)); c = n.mix(n.step(band, .32, .70), k.get("colour", "#d9cbb4"), k.get("vein", "#bda98b")); c = n.mix(n.mul(fine, .22), c, "#efe6d6"); return n.mix(n.mul(pore, .55), c, "#8a765a"), n.mul(pore, -.0012)
+
+
+def _moved(n, v, d):
+    m = n.t.nodes.new("ShaderNodeVectorMath"); m.operation = "ADD"; n.put(m, 0, v); m.inputs[1].default_value = (d, d * 1.7, d * .6); return m.outputs[0]
+
+
+def stone(n, k):
+    """a polished or honed slab of marble or travertine (see _stone); tiles of it: kind tiles with cut: {how: ..}"""
+    u, v = n.uv(); s = n.split(n.node("ShaderNodeUVMap", at=dict(uv_map="piece"))); c, h = _stone(n, k, n.xy(n.add(u, n.mul(s[0], 7.0)), n.add(v, n.mul(s[1], 7.0)))); e = n.bevel(k.get("edge", .002)); n.end(Base_Color=c, Roughness=1 - k.get("gloss", .82), Specular_IOR_Level=.5, Normal=n.bump(h, 1.0, 1.0, e) if h is not None else e)
 
 
 def photo(n, k):
@@ -249,16 +286,19 @@ def mirror(n, k): n.end(Base_Color="#eef1f0", Metallic=1.0, Roughness=.01)
 
 
 def glow(n, k):
-    """a lamp shade or bulb that gives light: colour temperature and strength (W/m2)"""
-    b = n.node("ShaderNodeBlackbody", Temperature=k.get("kelvin", 2700)); e = n.node("ShaderNodeEmission", Color=b, Strength=k.get("strength", 8.0)); n.close(e)
+    """opal glass, a frosted bulb, the lens of a spot: a white glossy body that has form by day, and on top of it its light: colour temperature and strength (W/m2). soft: how much weaker the light is at the rim, where one looks along the glass"""
+    b = n.node("ShaderNodeBlackbody", Temperature=k.get("kelvin", 2900)); f = n.node("ShaderNodeLayerWeight", "Facing", Blend=.5); e = n.node("ShaderNodeEmission", Color=n.tone(b, 1.0, n.step(f, .1, 1.0, 1.0, 1 - k.get("soft", 0.0))) if k.get("soft") else b, Strength=k.get("strength", 8.0))
+    p = n.node("ShaderNodeBsdfPrincipled", Roughness=k.get("rough", .16)); p.node.inputs["Base Color"].default_value = rgb(k.get("body", "#f3f0ea")); p.node.inputs["Specular IOR Level"].default_value = .5; a = n.t.nodes.new("ShaderNodeAddShader"); n.t.links.new(p, a.inputs[0]); n.t.links.new(e, a.inputs[1]); n.close(a.outputs[0])
 
 
 def water(n, k):
-    """pool water: small waves, clear, light goes in and comes back coloured by the depth"""
+    """pool water: small waves, clear, light goes in and comes back coloured by the depth. net: how strong the lines of gathered sunlight are on the floor"""
     p = n.node("ShaderNodeTexCoord", 3); h = n.add(n.mul(n.noise(p, 2.1, 2.0), .016), n.mul(n.noise(p, 7.5, 2.0), .0035)); nm = n.bump(h, 1.0, k.get("waves", .55)); lp = n.node("ShaderNodeLightPath", None)
     r = n.node("ShaderNodeBsdfRefraction", Color=rgb(k.get("colour", "#e4f7f7")), Roughness=0.0, IOR=1.33, Normal=nm); g = n.node("ShaderNodeBsdfGlossy", Color=(1, 1, 1, 1), Roughness=0.0, Normal=nm); f = n.node("ShaderNodeFresnel", IOR=1.33, Normal=nm)
-    q = n.node("ShaderNodeBsdfDiffuse", Color=rgb(k.get("body", "#58b7b6"))); d = n.node("ShaderNodeMixShader", None); n.put(d, 0, k.get("milk", .16)); n.put(d, 1, r); n.put(d, 2, q)          # light scattered in the water: without it the shaded part of a pool is black
-    a = n.node("ShaderNodeMixShader", None); n.put(a, 0, f); n.put(a, 1, d.outputs[0]); n.put(a, 2, g); t = n.node("ShaderNodeBsdfTransparent", Color=rgb(k.get("through", "#cdeef0"))); b = n.node("ShaderNodeMixShader", None); n.put(b, 0, lp.outputs["Is Shadow Ray"]); n.put(b, 1, a.outputs[0]); n.put(b, 2, t); n.close(b.outputs[0])
+    q = n.node("ShaderNodeBsdfDiffuse", Color=rgb(k.get("body", "#66c3c2"))); d = n.node("ShaderNodeMixShader", None); n.put(d, 0, k.get("milk", .20)); n.put(d, 1, r); n.put(d, 2, q)          # light scattered in the water: without it the shaded part of a pool is black
+    a = n.node("ShaderNodeMixShader", None); n.put(a, 0, f); n.put(a, 1, d.outputs[0]); n.put(a, 2, g); w_ = n.node("ShaderNodeVectorMath", None, at=dict(operation="ADD")); n.put(w_, 0, p); d_ = n.t.nodes.new("ShaderNodeTexNoise"); n.put(d_, "Vector", p); n.put(d_, "Scale", 1.7); n.put(w_, 1, d_.outputs["Color"])          # the waves gather the sun into a net of bright lines on the floor: each ray takes its brightness where it goes through the surface
+    net = n.add(*(n.mul(n.math("POWER", n.step(n.math("ABSOLUTE", n.sub(n.noise(w_.outputs[0], s_, 1.0, .4), .5)), .0, wide_, 1.0, 0.0), 2.0), h_) for s_, wide_, h_ in ((2.1, .060, 1.35), (3.9, .075, .70)))); th = rgb(k.get("through", "#cdeef0")); f_ = n.add(1 - .40 * k.get("net", 1.0), n.mul(net, k.get("net", 1.0))); q_ = n.node("ShaderNodeCombineXYZ", None); [n.put(q_, i, n.mul(f_, th[i])) for i in range(3)]
+    t = n.node("ShaderNodeBsdfTransparent", Color=q_.outputs[0]); b = n.node("ShaderNodeMixShader", None); n.put(b, 0, lp.outputs["Is Shadow Ray"]); n.put(b, 1, a.outputs[0]); n.put(b, 2, t); n.close(b.outputs[0])
 
 
 def unseen(n, k): n.close(n.node("ShaderNodeBsdfTransparent", Color=(1, 1, 1, 1)))
@@ -267,7 +307,7 @@ def unseen(n, k): n.close(n.node("ShaderNodeBsdfTransparent", Color=(1, 1, 1, 1)
 def flat(n, k): n.close(n.node("ShaderNodeEmission", Color=rgb(k["colour"]), Strength=1.0))
 
 
-KINDS = {f.__name__: f for f in (paint, render, boards, tiles, photo, wood, cloth, lacquer, metal, ceramic, glass, frosted, clear, mirror, glow, water, unseen, flat)}
+KINDS = {f.__name__: f for f in (paint, render, boards, tiles, stone, photo, wood, cloth, lacquer, metal, ceramic, glass, frosted, clear, mirror, glow, water, unseen, flat)}
 
 
 def make(spec):

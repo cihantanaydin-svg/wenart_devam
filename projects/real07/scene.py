@@ -6,7 +6,7 @@ from shapely.ops import unary_union
 from projects.real07 import model as M, ground as G, villa as V
 from dress import garden as K, site as D, tags as T
 
-_, SH = M.load(); FR = M.places(SH); BACK = "derelict_airfield_01"                               # the photographed land and clouds behind it all
+_, SH = M.load(); FR = M.places(SH); BACK = "kloofendal_48d_partly_cloudy_puresky"               # the photographed sky; the land to the horizon is ours
 MAIN = "B block"       # the villa that is furnished and shown: its garden front looks to the morning sun
 LAT, NORTH = 39.0, 0.0                                       # sun of the middle of Turkey (no place is named on the sheets); y of the site plan is north
 
@@ -50,11 +50,14 @@ def layout(site):
 
 
 def outside(F):
-    """terrace and pool deck: a seat before the closed wall between the two garden doors, two loungers beside the pool, pots in the free corners, lamps at doors"""
-    F.lounge(11.58, 12.22, .5, 180, w=1.55, chairs=((-.25, -1.62, 172),), table=(.15, -.86)); [F.lounger(5.05, y, .15, 0, seed=k) for k, y in enumerate((16.6, 18.9))]
-    F.pot_out(15.25, 14.0, .5, 0, 1.55); F.pot_out(14.75, 14.1, .5, 1, size=.62, grass=True); F.pot_out(6.2, 14.0, .5, 2, 1.35, size=.9)
+    """terrace and pool deck: a sofa on the closed wall between the two garden doors looks to the pool, a chair on each side of it; two loungers side by side with their feet to the water; pots at closed walls, 80 cm of terrace free before the step;
+    two chairs on the balcony; lamps at doors, lanterns and low garden lights for the evening"""
+    F.lounge(11.58, 12.22, .5, 180, w=1.55, chairs=((-1.36, -.95, 90), (1.36, -.95, 270)), table=(0, -1.02)); [F.lounger(5.20, y, .15, 90, seed=k) for k, y in enumerate((16.75, 18.45))]; F.table_out(4.95, 17.6, .15, .22, .40, ("glass",))
+    F.pot_out(15.22, 12.25, .5, 0, 1.5, size=.95); F.pot_out(6.35, 12.35, .5, 2, 1.45); F.pot_out(7.02, 12.10, .5, 1, size=.62, grass=True)
+    F.seat_out(12.02, 13.35, 3.5, 188); F.seat_out(11.02, 13.35, 3.5, 172); F.table_out(11.52, 13.45, 3.5, .20, .44, ("glass",)); F.pot_out(12.12, 12.15, 3.5, 4, 1.45, size=.8)
+    F.lantern(12.60, 12.02, .5); F.lantern(10.58, 12.0, .5, .75); F.lantern(4.60, 15.95, .15); F.lantern(4.86, 15.74, .15, .7); [F.path_light(16.98, y, 0) for y in (2.6, 6.6, 10.6, 14.6)]; [F.path_light(3.95, y, 0) for y in (10.4, 14.0)]
     for x in (10.92, 12.24): F.lamp_wall(x, 11.7, 2.45, 180)
-    F.lamp_wall(7.15, 11.7, 2.45, 180); F.lamp_wall(8.75, 11.7, 5.45, 180); F.lamp_wall(9.45, 0, 2.45, 0); F.lamp_wall(4.05, 0, 2.45, 0); F.doormat(10.75, -.42, .5, 0); F.pot_out(9.35, -.42, .5, 3, size=.75, grass=True); F.pot_out(8.05, -.40, .15, 4, 1.25, size=.85)
+    F.lamp_wall(7.15, 11.7, 2.45, 180); F.lamp_wall(8.75, 11.7, 5.45, 180); F.lamp_wall(9.45, 0, 2.45, 0); F.lamp_wall(4.05, 0, 2.45, 0); F.doormat(10.75, -.42, .5, 0); F.pot_out(9.35, -.42, .5, 3, size=.75, grass=True); F.pot_out(5.75, -.42, .15, 4, 1.35, size=.9)
 
 
 def garden():
@@ -62,4 +65,4 @@ def garden():
     s = SH["site"]; P = G.plants(s); plot = G.plot_of(s); w = {p.full: p for p in D.kept(M.OUT + "/model.pkl").parts}
     from dress.tags import cut_at
     lawn = cut_at([w["site/land/garden"]], -.01); bed = [(*f.out([(x, y)])[0], r, h) for f in FR.values() for x, y, r, h in G.bed_plants(SH["ground"])]; beds = [h for g in FR for h in K.holes(w[f"{g}/4 garden/flower beds"])]
-    road = cut_at([w["site/land/roads"]], -.01); return dict(lawn=lawn - unary_union([b.buffer(.1) for b in beds]) - cut_at([w["site/garden wall/garden wall"]], .5).buffer(.03), drives=[cut_at([w["site/paving/drives and paths"]], -.05)], land=cut_at([w["site/land/land around"]], -.01), plot=plot, road=road, trees=P["tree"], palms=P["palm"], shrubs=P["ball"] + P["star"], bed=bed, beds=beds)
+    road = cut_at([w["site/land/roads"]], -.01); return dict(lawn=lawn - unary_union([b.buffer(.1) for b in beds]) - cut_at([w["site/garden wall/garden wall"]], .5).buffer(.03), drives=[cut_at([w["site/paving/drives and paths"]], -.05)], land=cut_at([w["site/land/land around"]], -.01), plot=plot, border=.95, road=road, trees=P["tree"], palms=P["palm"], shrubs=P["ball"] + P["star"], bed=bed, beds=beds)

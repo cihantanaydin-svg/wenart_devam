@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 import numpy as np
 import bpy, bmesh, mathutils
+from shapely.geometry import Polygon
 from . import stuff
 
 
@@ -37,15 +38,30 @@ class Group:
         """a board or box between two corners"""
         (x0, y0, z0), (x1, y1, z1) = lo, hi; V = [(x, y, z) for z in (z0, z1) for y in (y0, y1) for x in (x0, x1)]; return self.add(V, [(0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)], mat, grain, round_=min(r, .45 * min(abs(x1 - x0), abs(y1 - y0), abs(z1 - z0))), **k)
 
-    def lathe(self, prof, mat, at=(0, 0, 0), n=64, smooth=40, **k):
-        """a turned shape: prof = [(radius, height)] from below"""
+    def plate(self, poly, z0, z1, mat, r=.0015, grain=0, up="z", **k):
+        """any flat outline with its holes (shapely) as a board of even thickness with a small round at its edges: worktops, cutting boards. up="y": it stands, the outline is seen from the front, z0 and z1 are its front and back"""
+        from .tags import _tri
+        V, F = [], []; put = (lambda p, z: (float(p[0]), float(p[1]), z)) if up == "z" else (lambda p, z: (float(p[0]), z, float(p[1]))); ccw = lambda c: c if (c[1] - c[0])[0] * (c[2] - c[0])[1] > (c[1] - c[0])[1] * (c[2] - c[0])[0] else c[::-1]; e = 1 if up == "z" else -1
+        steps = [(r, z0), (r * .3, z0 + r * .3), (0, z0 + r), (0, z1 - r), (r * .3, z1 - r * .3), (r, z1)] if r else [(0, z0), (0, z1)]; caps = []
+        for q in getattr(poly, "geoms", [poly]):
+            R = []
+            for c, hole in [(q.exterior, False)] + [(c, True) for c in q.interiors]:
+                P = np.asarray(c.coords)[:-1]; P = P if c.is_ccw != hole else P[::-1]; n = len(P); a = P - np.roll(P, 1, 0); a /= np.maximum(np.linalg.norm(a, axis=1), 1e-12)[:, None]; b = np.roll(a, -1, 0); m, l = np.c_[a[:, 1], -a[:, 0]], np.c_[b[:, 1], -b[:, 0]]; m = (m + l) / np.maximum(1 + (m * l).sum(1), .3)[:, None]; K = len(V)          # m: outwards, longer at corners
+                for d, z in steps: V += [put(p, z) for p in P - m * d]
+                F += [tuple((K + j * n + i, K + j * n + (i + 1) % n, K + (j + 1) * n + (i + 1) % n, K + (j + 1) * n + i)[::e]) for j in range(len(steps) - 1) for i in range(n)]; R.append(P - m * r)
+            for c in _tri(Polygon(R[0], R[1:])):
+                for z, s in ((z0, -1), (z1, 1)): K = len(V); V += [put(p, z) for p in ccw(c)[::s * e]]; F.append((K, K + 1, K + 2))
+        o = self.add(V, F, mat, grain, smooth=k.pop("smooth", 40), **k); return o
+
+    def lathe(self, prof, mat, at=(0, 0, 0), n=64, smooth=40, caps=True, **k):
+        """a turned shape: prof = [(radius, height)] from below. caps=False: open at both ends (a paper lantern)"""
         V, F, uv = [], [], []; L = np.r_[0, np.cumsum([math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(prof, prof[1:])])]
         for r, z in prof: V += [(r * math.cos(2 * math.pi * i / n), r * math.sin(2 * math.pi * i / n), z) for i in range(n)]
         for j in range(len(prof) - 1):
             ra = max(prof[j][0], prof[j + 1][0])
             for i in range(n): b = (i + 1) % n; F.append((j * n + i, j * n + b, j * n + n + b, j * n + n + i)); u0, u1 = 2 * math.pi * ra * i / n, 2 * math.pi * ra * (i + 1) / n; uv += [(u0, L[j]), (u1, L[j]), (u1, L[j + 1]), (u0, L[j + 1])]
         for j, up in ((0, False), (len(prof) - 1, True)):
-            if prof[j][0] > 1e-4: c = [j * n + i for i in range(n)]; F.append(c if up else c[::-1]); uv += [(V[i][0], V[i][1]) for i in F[-1]]
+            if caps and tuple(prof[0]) != tuple(prof[-1]) and prof[j][0] > 1e-4: c = [j * n + i for i in range(n)]; F.append(c if up else c[::-1]); uv += [(V[i][0], V[i][1]) for i in F[-1]]
         return self.add(V, F, mat, smooth=smooth, uv=uv, at=at, **k)
 
     def tube(self, path, r, mat, n=16, closed=False, smooth=50, soft=0, **k):

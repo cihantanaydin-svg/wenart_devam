@@ -2,6 +2,10 @@
 import bpy, json, os, sys, time
 
 a = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]; f, out, width, samples, views = a[0], a[1], int(a[2]), int(a[3]), a[4:]
+if os.path.exists(os.environ.get("DRESS_POD", "/home/user/work/pod.json")):          # here, not on the pod: a running pod takes the work
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    from dress import pod
+    if pod.lend(f, out, width, samples, views): print("@ done on the pod", flush=True); os._exit(0)
 t = time.time(); bpy.ops.wm.open_mainfile(filepath=f); print(f"@ opened in {time.time() - t:.0f} s", flush=True); p = bpy.context.preferences.addons["cycles"].preferences
 for k in ("OPTIX", "CUDA"):
     try: p.compute_device_type = k; p.get_devices()
@@ -20,20 +24,51 @@ def clay(on, inside=False):
         elif not on and "was" in o: o.hide_render = bool(o["was"]); del o["was"]
 
 
+def meter(sc, q, out):
+    """the light meter of the photographer: a small picture first, in which every pixel tells its material; on a painted or rendered wall of known colour the light is known. Exposure so that a white wall in the common light of the room comes out
+    nearly white; white balance so that most of the colour of the light goes and a little warmth stays; the view through the windows is held down as with two exposures. Outside the sunlit walls count"""
+    import math, numpy as np, OpenImageIO as oiio
+    r = sc.render; vl = bpy.context.view_layer; im = r.image_settings; keep = r.resolution_x, r.resolution_y, sc.cycles.samples, r.filepath; r.resolution_x, r.resolution_y, sc.cycles.samples = 480, round(480 * q["ratio"]), 40; im.media_type = "MULTI_LAYER_IMAGE"; im.file_format = "OPEN_EXR_MULTILAYER"; im.color_depth = "32"; r.filepath = f"{out}/meter.exr"; vl.use_pass_material_index = vl.use_pass_z = True; spec = {}; green = {m for c in bpy.data.collections if c.name.startswith("garden") for o in c.all_objects for m in getattr(o.data, "materials", ()) or ()}
+    for k, m in enumerate(bpy.data.materials):
+        if m.node_tree and "view" in m.node_tree.nodes: m.node_tree.nodes["view"].outputs[0].default_value = 1.0
+        m.pass_index = 30000 if m in green else k + 1 if m.get("spec") else 0
+        if m.get("spec") and m not in green: spec[k + 1] = json.loads(m["spec"])
+    bpy.ops.render.render(write_still=True); f = oiio.ImageInput.open(r.filepath); C, i = {}, 0
+    while f.seek_subimage(i, 0): e = f.spec(); b = f.read_image(i, 0, 0, e.nchannels, oiio.FLOAT); C.update({f"{e.get_string_attribute('name')}.{n}": b[..., k] for k, n in enumerate(e.channelnames)}); i += 1          # every pass may be a part of its own
+    f.close(); os.remove(r.filepath); vl.use_pass_material_index = vl.use_pass_z = False; im.media_type = "IMAGE"; im.file_format = "PNG"; im.color_depth = "8"; r.resolution_x, r.resolution_y, sc.cycles.samples, r.filepath = keep
+    at = lambda w, end=(): next(v for n, v in C.items() if any(x in n for x in w) and (not end or n.endswith(end))); px = np.stack([at(("Combined",), "." + c) for c in "RGB"], -1); idx, z = at(("IndexMA", "Material Index", "MaterialIndex")), at(("Depth",))
+    lin = lambda c: np.array([v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in (int(c.lstrip("#")[k:k + 2], 16) / 255 for k in (0, 2, 4))]); E = []
+    for k, s in spec.items():
+        f = np.abs(idx - k) < .01
+        if f.sum() > 8 and (s["kind"] in ("paint", "render") or s["kind"] == "tiles" and "colour" in s and not s.get("check")): c = lin(s["colour"]); E.append(np.c_[px[f] / np.maximum(c, .02), np.full(f.sum(), c.mean())])
+    if sum(map(len, E)) < 400: print("@ meter: no wall to measure", flush=True); return None
+    E = np.vstack(E); l = E[:, :3] @ [.2126, .7152, .0722]; inside = q.get("inside"); cut = np.percentile(l, (15, 85) if inside else (55, 95)); f = (l >= cut[0]) & (l <= cut[1]); c = np.median(E[f, :3], 0); lum = float(np.median(l[f])); dark = float(np.median(E[:, 3])); want = (.80 if inside else 1.75) / .8 * min(1, dark / .8) ** (.30 if inside else .15); ev = math.log2(want / lum); ev = min(ev, 1.6 + .3 * (ev - 1.6)) if not inside else ev; ev += q.get("bright", 0)          # a court in the shade stays a little darker than one in the sun
+    white = (c / c.max()) ** (.68 if inside else .45); nd = q.get("nd", 1.0); seen = px[(np.abs(idx - 30000) < .01) | (z > 1e5)]
+    if inside and len(seen) > 400: nd = float(np.clip(.50 / (np.median(seen @ [.2126, .7152, .0722]) * 2 ** ev), .06, .6))
+    print(f"@ meter {q['world']}: light {lum:.3f}, colour {np.round(c / c.max(), 2).tolist()}, exposure {ev:.2f} (written {q['ev']}), window {nd:.2f}, {len(E)} wall pixels, {len(seen)} outside", flush=True); return ev, white.tolist(), nd
+
+
 for name in views:
     v, _, how = name.partition("+"); clay(False); q = V[v]; sc = bpy.context.scene; sc.camera = bpy.data.objects[f"cam {v}"]; sc.world = bpy.data.worlds[q["world"]]
     for o in bpy.data.objects:                                   # what belongs to one light or one view only
         w = o.get("only")
         if w: o.hide_render = v not in w.split(",")
     for o in bpy.data.objects:
-        if o.type == "LIGHT" and "lamp" in o: o.data.energy = o["watt"] if q["lamps"] else 0
+        if o.type == "LIGHT" and "lamp" in o: o.data.energy = o["watt"] * q.get("dim", 1.0) if q["lamps"] else 0
+        elif o.type == "LIGHT" and "full" in o: o.data.energy = o["full"] * q.get("sun", 1.0)
     for m in bpy.data.materials:
         if m.node_tree and "view" in m.node_tree.nodes: m.node_tree.nodes["view"].outputs[0].default_value = q.get("nd", 1.0)
         if m.get("glow") is not None:
             for n in m.node_tree.nodes:
-                if n.type == "EMISSION": n.inputs["Strength"].default_value = m["glow"] if q["lamps"] else m["glow"] * .02
-    sc.render.resolution_x = width; sc.render.resolution_y = round(width * q["ratio"]); sc.render.resolution_percentage = 100; sc.cycles.samples = int(samples * q.get("more", 1)); sc.cycles.device = "GPU" if gpu else "CPU"; sc.cycles.denoising_use_gpu = bool(gpu); sc.cycles.use_denoising = True; vs = sc.view_settings; vs.exposure = q["ev"]; vs.look = q["look"]; vs.use_white_balance = bool(q["white"])
+                if n.type == "EMISSION": n.inputs["Strength"].default_value = m["glow"] * q.get("dim", 1.0) if q["lamps"] else m["glow"] * .001
+    sc.render.image_settings.file_format = "PNG"; sc.render.resolution_x = width; sc.render.resolution_y = round(width * q["ratio"]); sc.render.resolution_percentage = 100; sc.cycles.samples = int(samples * q.get("more", 1)); sc.cycles.device = "GPU" if gpu else "CPU"; sc.cycles.denoising_use_gpu = bool(gpu); sc.cycles.use_denoising = True; vs = sc.view_settings; vs.exposure = q["ev"]; vs.look = q["look"]; vs.use_white_balance = bool(q["white"])
     if q["white"]: vs.white_balance_temperature = q["white"]
+    if how != "clay" and q.get("meter", True):
+        vs.use_white_balance = False; g = meter(sc, q, out)
+        if g:
+            vs.exposure = g[0]; vs.use_white_balance = True; vs.white_balance_whitepoint = g[1]
+            for m in bpy.data.materials:
+                if m.node_tree and "view" in m.node_tree.nodes: m.node_tree.nodes["view"].outputs[0].default_value = g[2]
     if how == "clay":
         clay(True, q.get("inside", False)); W = bpy.data.worlds.get("clay sky") or bpy.data.worlds.new("clay sky"); W.use_nodes = True; W.node_tree.nodes["Background"].inputs[0].default_value = (.9, .94, 1, 1); W.node_tree.nodes["Background"].inputs[1].default_value = 1.1; sc.world = W; vs.exposure = 1.6 if q.get("inside") else 0; vs.use_white_balance = False; sc.cycles.samples = min(samples, 160)
         for o in bpy.data.objects:

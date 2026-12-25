@@ -15,6 +15,7 @@ def style(name):
 
 
 def settings(sc, samples=128, gpu=False):
+    from . import look; look.lend()
     sc.render.engine = "CYCLES"; c = sc.cycles; c.samples = samples; c.use_adaptive_sampling = True; c.adaptive_threshold = .012; c.use_denoising = True; c.denoiser = "OPENIMAGEDENOISE"; c.denoising_input_passes = "RGB_ALBEDO_NORMAL"; c.denoising_prefilter = "ACCURATE"
     c.max_bounces = 14; c.diffuse_bounces = 7; c.glossy_bounces = 6; c.transmission_bounces = 12; c.transparent_max_bounces = 48; c.volume_bounces = 0; c.caustics_reflective = c.caustics_refractive = False; c.sample_clamp_indirect = 6; c.sample_clamp_direct = 0; c.blur_glossy = .4; c.use_light_tree = True
     sc.render.use_persistent_data = True; sc.render.image_settings.file_format = "PNG"; sc.render.film_transparent = False; c.pixel_filter_type = "BLACKMAN_HARRIS"; c.filter_width = 1.4
@@ -42,9 +43,11 @@ def views(S, V, names, st, site, sty):
     for n in names:
         v = V[n]; az, el = light.sun_at(S.LAT, v.get("day", 172), v["hour"]); k = f"{v.get('day', 172)}_{v['hour']}"
         if k not in suns: old = set(bpy.data.objects); w = light.sky(az, el, S.NORTH, clouds=v.get("clouds", .8), haze=v.get("haze", 1.3), back=v.get("back", getattr(S, "BACK", None))); w.name = "sky " + k; w.use_fake_user = True; suns[k] = (w.name, [o for o in bpy.data.objects if o not in old], [])
-        suns[k][2].append(n); c = light.camera(v["eye"], v["to"], v.get("lens", 24), v.get("shift", 0), stop=v.get("stop"), focus=v.get("focus"), level=v.get("level", True), ratio=v.get("ratio", 9 / 16)); c.name = f"cam {n}"; note[n] = dict(world=suns[k][0], ev=v.get("ev", 0), white=v.get("white"), look=v.get("look", "AgX - Medium High Contrast"), lamps=v.get("lamps", False), ratio=v.get("ratio", 9 / 16), nd=v.get("nd", .42 if v.get("room") else 1.0), inside=bool(v.get("room")), more=v.get("more", 1))
+        suns[k][2].append(n); c = light.camera(v["eye"], v["to"], v.get("lens", 24), v.get("shift", 0), stop=v.get("stop"), focus=v.get("focus"), level=v.get("level", True), ratio=v.get("ratio", 9 / 16)); c.name = f"cam {n}"; note[n] = dict(world=suns[k][0], ev=v.get("ev", 0), white=v.get("white"), look=v.get("look", "AgX - Medium High Contrast"), lamps=v.get("lamps", False), ratio=v.get("ratio", 9 / 16), nd=v.get("nd", .42 if v.get("room") else 1.0), inside=bool(v.get("room")), more=v.get("more", 1), meter=v.get("meter", v["hour"] < 19.2 and v["hour"] > 5), bright=v.get("bright", 0), dim=v.get("dim", 1.0), sun=v.get("sun", .5 if v.get("room") else 1.0))
     for w, obs, who in suns.values():
-        for o in obs: o["only"] = ",".join(who)
+        for o in obs:
+            o["only"] = ",".join(who)
+            if o.type == "LIGHT": o["full"] = o.data.energy
     from . import garden as G
     G.around(S.garden(), [dict(V[n], name=n) for n in names]); rooms = sorted({r for n in names for r in (V[n].get("room") or "all").split(",")}); F = furnish.Furnish(site, S.MAIN, S.layout(site), st); F.run(None if "all" in rooms and not hasattr(S, "FURNISHED") else [r for r in rooms if r != "all"] + (list(S.FURNISHED) if "all" in rooms else []))
     if "all" in rooms:                                          # who looks from outside sees every window of every house

@@ -103,5 +103,6 @@ def clashes(F, say=print):
             if m in FLAT + ON + SOFT + ("skirting", "switch", "socket", "picture", "mirror", "spot", "pendant", "pendant_table", "pendant_bed") or min(z1, q1) - max(z0, q0) < .02: continue
             k = a.intersection(b).area; pair = {n, m}
             if pair & {"chair", "deskchair"} and pair & {"table", "table_small", "desk"}: k -= .16             # a chair pushed under its table
+            if n == m == "counter": k -= .06                      # in a corner the plinth of one runs in to that of the other
             if k > .008: bad.append((r.key, f"{n} + {m}", f"{k * 1e4:.0f} cm2 in one another", tuple(np.round(a.intersection(b).centroid.coords[0], 2).tolist())))
     say(f"furniture: {len(L)} things, {len(bad)} clashes"); [say("  !", *b) for b in bad]; return bad

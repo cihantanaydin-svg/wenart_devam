@@ -25,22 +25,53 @@ def role(part, space, side, rules, kinds, cover={}, zone=None):
 def finish(style, r, texts=()):
     """the style's entry for a tag: the room's own, else the one for all rooms"""
     if r == "out/unseen": return dict(kind="unseen")            # sides and underside of water lie on the pool shell: only its top is a surface
-    F = style["finishes"]; a, b = r.split("/", 1)
+    F = style["finishes"]; a, b = r.split("/", 1); S = style.get("stuff", {})
+    if r == "out/fitting" and r not in F: return S.get("doorset", S.get("handle", S.get("metal", dict(kind="metal", colour="#4a4d4f", gloss=.6))))
     for k in (r, f"{a}/{b.split('/')[0]}", "*/" + b, "out/" + b):         # in/door falls back to the door of the house
         if k in F:
             v = F[k]; return finish(style, v) if isinstance(v, str) else v
     raise KeyError(f"style {style['name']} has no finish for {r}")
 
 
-def maps(T, space, side, rooms, back, along):
-    """place of each corner on its surface in metres: from the left corner of the room and its floor, boards along `along` (x or y of the building)"""
+def maps(T, space, side, rooms, back, along, tile=None):
+    """place of each corner on its surface in metres: from the left corner of the room and its floor, boards along `along` (x or y of the building).
+    tile: the finish of a tiled surface: the tiler shifts his grid on each wall and floor so that no narrow strip is left at an end"""
     n = np.cross(T[1] - T[0], T[2] - T[0]); n = n / max(np.linalg.norm(n), 1e-12); r = rooms.get(space); L = T if back is None else np.c_[back.into(T[:, :2]), T[:, 2] - back.dz]
     if abs(n[2]) > .9999:
-        o = r.area.bounds[:2] if r else (0, 0); q = L[:, :2] - o; return q if along == "x" else np.c_[q[:, 1], -q[:, 0]]
+        o = r.area.bounds[:2] if r else (0, 0); q = L[:, :2] - o; b = r.area.bounds if r else (0, 0, 0, 0); X, Y = b[2] - b[0], b[3] - b[1]; e = tile and r and not tile.get("lay"); w, h = tile["size"] if e else (1, 1)
+        if along == "x": return q + (stuff.even(X, w, tile.get("shift", 0)), stuff.even(Y, h)) if e else q
+        return np.c_[q[:, 1], -q[:, 0]] + ((stuff.even(Y, w, tile.get("shift", 0)), X + stuff.even(X, h)) if e else (0, 0))
     if abs(n[2]) < 1e-3:
         m = np.cross(L[1] - L[0], L[2] - L[0]); m = m[:2] / max(np.linalg.norm(m[:2]), 1e-12); m = m * np.sign(m @ (back.into([n[:2] + back.o])[0] if back is not None else n[:2])); u = np.array([-m[1], m[0]]); s = L[:, :2] @ u
+        if r and tile and not tile.get("lay"):
+            w, h = tile["size"]; c, H = L[:, :2].mean(0), r.z1 - r.z0; E = [(abs((c - a) @ m), (min(a @ u, b @ u), max(a @ u, b @ u))) for a, b, k in wall_lines(r) if k @ m > .99 and min(a @ u, b @ u) - .02 < c @ u < max(a @ u, b @ u) + .02]; d, (t0, t1) = min(E, default=(9, (0, 0)))
+            if d < .16: rest = H % h; return np.c_[s - t0 + stuff.even(t1 - t0, w, tile.get("shift", 0)), L[:, 2] - r.z0 + (stuff.even(H, h) if .003 < rest < .3 * h else 0)]
         o = (np.asarray(r.area.exterior.coords) @ u).min() if r else 0; return np.c_[s - o, L[:, 2] - (r.z0 if r else 0)]
     u = np.cross([0, 0, 1.0], n); u /= max(np.linalg.norm(u), 1e-12); return np.c_[T @ u, T @ np.cross(n, u)]
+
+
+def wall_lines(r, had={}):
+    """the straight walls of a room: ends and direction into the room"""
+    k = (r.key, r.area.wkb)
+    if k not in had: from .furnish import _edges; had[k] = _edges(r.area.simplify(.004))
+    return had[k]
+
+
+def fittings(T, own):
+    """the knob, the pull, the letter slot of a door that is one solid with its leaf: small things that stand out beyond its outermost large face"""
+    out = np.zeros(len(T), bool); n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); a = np.linalg.norm(n, axis=1); n = n / np.maximum(a, 1e-15)[:, None]
+    for k in np.unique(own):
+        i = np.nonzero(own == k)[0]; f = i[np.abs(n[i, 2]) < .1]
+        if not len(f): continue
+        q = n[f[a[f].argmax()]]; o = T[i] @ q; flat = np.abs(n[i] @ q) > .99; lv, inv = np.unique(np.round(o.mean(1)[flat], 3), return_inverse=True); s = np.bincount(inv, a[i][flat]); big = lv[s > .10 * s.sum()]
+        if not len(big): continue
+        for e in (-1, 1):
+            t = (e * big).max(); j = i[(e * o).max(1) > t + .004]
+            if not len(j): continue
+            _, v = np.unique(np.round(T[j].reshape(-1, 3), 4), axis=0, return_inverse=True); c = pieces(np.zeros((v.max() + 1, 3)), v.reshape(-1, 3))
+            for g in np.unique(c) if len(np.unique(c)) < 4 else ():          # more than three are the raised fields of a panelled door
+                if np.ptp(T[j[c == g]].reshape(-1, 3), axis=0).max() < .45: out[j[c == g]] = True
+    return out
 
 
 def pieces(V, F):
@@ -105,16 +136,21 @@ class Lock:
             if fit or p.kind in ("glass", "water", "ground"):
                 V, F = mesh(p.solid); T = V[F]; own = pieces(V, F); uv, rnd = bars(T, own) if p.kind != "ground" else (T[:, :, :2] * 1.0, None); sp, sd = self.sides(T, own, R, f) if fit else (["out"] * len(T), ["wall"] * len(T))
             else:
-                q = done[i]; T, sp, sd = q.V, q.space, q.side; rnd = None; along = self.s.get("along", {}); uv = np.array([maps(t, a, b, key, f, along.get(a, "x")) for t, a, b in zip(T, sp, sd)])
-            slots, mats, idx = {}, [], []; zone = self.s.get("zone")          # a project may part the ground round a house: street side, garden side
+                q = done[i]; T, sp, sd = q.V, q.space, q.side; rnd = None; along = self.s.get("along", {}); tile = {k: self.tiled(p, *k) for k in set(zip(sp, sd))}; uv = np.array([maps(t, a, b, key, f, along.get(a, "x"), tile[a, b]) for t, a, b in zip(T, sp, sd)])
+            fix = fittings(T, own) if p.kind == "door" and not self.flat else None; slots, mats, idx = {}, [], []; zone = self.s.get("zone")          # a project may part the ground round a house: street side, garden side
             top = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])[:, 2] > 0 if p.kind == "water" else None
             for j, (a, b) in enumerate(zip(sp, sd)):
-                k = (a, b) if self.flat else "out/unseen" if top is not None and not top[j] else role(p, a, b, self.s.get("rules", ()), self.s["kinds"], self.s.get("cover", {}), None if zone is None else zone(T[j].mean(0), p.group))
+                k = (a, b) if self.flat else "out/unseen" if top is not None and not top[j] else "out/fitting" if fix is not None and fix[j] else role(p, a, b, self.s.get("rules", ()), self.s["kinds"], self.s.get("cover", {}), None if zone is None else zone(T[j].mean(0), p.group))
                 if k not in slots: slots[k] = len(mats); mats.append(stuff.make(self.colour(a, b) if self.flat else finish(self.style, k)))
                 idx.append(slots[k])
             nrm = soft_normals(T) if p.kind in ("roof", "wall", "guard", "garden", "door", "pipe") and not self.flat else None
             o = mesh_object(p.full, T, uv, idx, mats, rnd, nrm, collection("building")); o["part"] = i; o["full"] = p.full; made.append(o)
         return made
+
+    def tiled(self, p, space, side):
+        """the finish of a face in a room if it is laid with tiles"""
+        if self.flat or space == "out": return None
+        k = finish(self.style, role(p, space, side, self.s.get("rules", ()), self.s["kinds"], self.s.get("cover", {}))); return k if k["kind"] == "tiles" else None
 
     def sides(self, T, own, R, f):
         """doors and frames: a whole piece is either outside (its outer face sees the garden) or inside"""

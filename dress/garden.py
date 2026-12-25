@@ -59,7 +59,7 @@ def leaf(n, k):
 
 
 stuff.KINDS["leaf"] = leaf
-GRASS = dict(kind="leaf", foot="#5a6a34", tip="#8ea455", dry=.6)
+GRASS = dict(kind="leaf", foot="#5a6a34", tip="#8ea455", dry=.6, patch=1.25)
 
 
 def tuft(seed, n=420, size=.30, high=.045, mat=None):
@@ -73,12 +73,23 @@ def tuft(seed, n=420, size=.30, high=.045, mat=None):
     o = _raw(f"tuft {seed}", V, F, [mat or stuff.make(GRASS)], uv=uv, smooth=True); o.data.uv_layers.new(name="piece").data.foreach_set("uv", np.asarray(pc, np.float32).ravel()); me = o.data; bpy.data.objects.remove(o); return me
 
 
+def clover(seed, mat=None):
+    """a hand of clover and plantain between the grass"""
+    g = np.random.default_rng(seed); n = 130; r = .13 * np.sqrt(g.random(n)); a = g.uniform(0, 6.28, n); C = np.c_[r * np.cos(a), r * np.sin(a), g.uniform(.018, .045, n)]; N = np.c_[g.normal(0, .35, (n, 2)), np.ones(n)]; N /= np.linalg.norm(N, axis=1)[:, None]; P, F, uv, pc = _leaves(g, C, N, .017, np.full(n, .05), up=0.0); o = _raw(f"clover {seed}", P, F, [mat or stuff.make(dict(kind="leaf", foot="#4f6a32", tip="#7c9a4d", dry=0.0))], uv=uv); o.data.uv_layers.new(name="piece").data.foreach_set("uv", pc.astype(np.float32).ravel()); me = o.data; bpy.data.objects.remove(o); return me
+
+
 def lawn(area, z=0.0, eyes=None, near=34.0, step=.17, seed=1, high=.045, mat=None):
-    """real blades up to `near` metres from the camera, thinner behind; farther away the ground texture does it"""
+    """real blades up to `near` metres from the camera, thinner behind; farther away the ground texture does it. Mown, but not a carpet: higher and lower spots, some clover, longer blades that hang over the edge"""
+    from clay.solid import polys
     g = np.random.default_rng(seed); x0, y0, x1, y1 = area.bounds; X, Y = np.meshgrid(np.arange(x0, x1, step), np.arange(y0, y1, step)); P = np.c_[X.ravel(), Y.ravel()] + g.uniform(-step * .6, step * .6, (X.size, 2)); P = P[contains_xy(area.buffer(-.13), P[:, 0], P[:, 1])]
     if eyes is not None: d = np.min([np.hypot(*(P - np.asarray(e)[:2]).T) for e in eyes], axis=0); P = P[(d < near) & (g.random(len(P)) < np.clip(1.6 - d / near * 1.2, .25, 1))]
-    n = len(P); wave = .5 + .5 * np.sin(P[:, 0] * .9 + 1.7 * np.sin(P[:, 1] * .55)) * np.cos(P[:, 1] * .7)
-    return scatter("lawn", [tuft(s, high=high, mat=mat) for s in range(6)], np.c_[P, np.full(n, z), g.uniform(0, 6.28, n), g.uniform(.85, 1.15, n) * (.9 + .25 * wave), np.zeros(n), g.integers(0, 6, n)])
+    W = [(q * math.cos(a), q * math.sin(a), g.uniform(0, 6.28)) for q in (.35, .8, 1.9, 4.3) for a in g.uniform(0, 6.28, 3)]; wave = lambda P: np.clip(.5 + .42 * sum(np.sin(P[:, 0] * a + P[:, 1] * b + c) for a, b, c in W) / 2.4, 0, 1)          # waves in all directions: no pattern one can see
+    n = len(P); w = wave(P); kind = np.where(g.random(n) < .05 + .14 * (w > .72), 6, g.integers(0, 6, n)); R = [np.c_[P, np.full(n, z), g.uniform(0, 6.28, n), g.uniform(.86, 1.12, n) * (.88 + .36 * w), g.normal(0, .06, n), kind]]; c = P[(w < .36) & (g.random(n) < .30)]; m = len(c); R.append(np.c_[c + g.normal(0, .06, (m, 2)), np.full(m, z), g.uniform(0, 6.28, m), g.uniform(.8, 1.2, m), np.zeros(m), np.full(m, 7)])
+    for q in polys(area.buffer(-.045)):                         # the edge, where the mower does not reach
+        for r in (q.exterior, *q.interiors):
+            E = np.array([r.interpolate(v).coords[0] for v in np.arange(0, r.length, .075)]) + g.normal(0, .018, (len(np.arange(0, r.length, .075)), 2)); E = E if eyes is None else E[np.min([np.hypot(*(E - np.asarray(e)[:2]).T) for e in eyes], axis=0) < min(near, 24)]; m = len(E)
+            if m: R.append(np.c_[E, np.full(m, z), g.uniform(0, 6.28, m), g.uniform(.55, 1.25, m) * (.8 + .5 * wave(E)), g.normal(0, .12, m), g.integers(8, 11, m)])
+    return scatter("lawn", [tuft(s, high=high, mat=mat) for s in range(6)] + [tuft(6, n=260, high=high * 1.7, mat=mat), clover(7), *(tuft(s, n=60, size=.09, high=high * 1.7, mat=mat) for s in (8, 9, 10))], np.vstack(R))
 
 
 # ------------------------------------------------------------------ trees and shrubs
@@ -111,43 +122,69 @@ def _green(m):
         mx.inputs[0].default_value = .45; t.links.new(b.outputs[0], mx.inputs[1]); t.links.new(tr.outputs[0], mx.inputs[2]); t.links.new(al, a.inputs[0]); t.links.new(tp.outputs[0], a.inputs[1]); t.links.new(mx.outputs[0], a.inputs[2]); t.links.new(a.outputs[0], out.inputs[0])
 
 
-def frond(seed, long=1.9, n=46):
-    """a palm leaf: arched rib, leaflets on both sides that hang a little"""
-    g = np.random.default_rng(seed); V, F, uv, pc = [], [], [], []; t = np.linspace(0, 1, 13); rib = np.c_[long * (t - .12 * t ** 3), np.zeros(13), long * (.42 * t - .78 * t ** 2.2)]; at = lambda s: np.array([np.interp(s, t, rib[:, k]) for k in range(3)])
-    for i in range(12):
-        r0, r1 = .016 * (1 - t[i] * .85), .016 * (1 - t[i + 1] * .85); k = len(V); V += [rib[i] + (0, r0, 0), rib[i] + (0, -r0, 0), rib[i] + (0, 0, r0), rib[i + 1] + (0, r1, 0), rib[i + 1] + (0, -r1, 0), rib[i + 1] + (0, 0, r1)]; F += [(k, k + 2, k + 5, k + 3), (k + 2, k + 1, k + 4, k + 5), (k + 1, k, k + 3, k + 4)]; uv += [(0, .9)] * 12; pc += [(.3, .7)] * 12
+def husk(n, k):
+    """dead fibre: old leaf bases and bark, grey where the sun bleached them, brown in the gaps"""
+    u, v = n.uv(); w = n.uv("piece"); p = n.node("ShaderNodeTexCoord", 3); f = n.noise(n.xy(n.mul(u, 420.0), n.mul(v, 16.0), n.mul(w[0], 9.0)), 1.0, 3.0, .6); a = n.noise(p, 11.0, 3.0, .6); b = n.noise(p, 55.0, 4.0, .65); c = n.mix(n.step(n.add(n.mul(w[0], .30), n.mul(a, .75)), .25, .80), k.get("old", "#77634b"), k.get("grey", "#a2927c")); c = n.mix(n.step(n.add(v, n.mul(b, .05)), .0, .085), k.get("deep", "#2f261d"), c); c = n.mix(n.step(b, .56, .74, 0.0, .55), c, k.get("deep", "#2f261d"))
+    n.end(Base_Color=n.tone(c, k.get("sat", 1.0), n.add(.50, n.mul(f, .95))), Roughness=.92, Specular_IOR_Level=.2, Normal=n.bump(n.add(n.add(n.mul(f, .004), n.mul(a, .006)), n.mul(b, .005)), 1.0, 1.0))
+
+
+stuff.KINDS["husk"] = husk
+
+
+def frond(seed, long=1.9, n=74, age=.5):
+    """a leaf of a date palm: stem with a broad foot, stiff folded leaflets in two rows that stand up like a V. age: 0 = young and straight, 1 = old and hanging"""
+    g = np.random.default_rng(seed); V, F, uv, pc = [], [], [], []; m = 24; t = np.linspace(0, 1, m + 1); th = -(.45 + 1.05 * age) * t ** 1.7; d_ = np.c_[np.cos(th), np.zeros(m + 1), np.sin(th)]; rib = np.vstack([[0, 0, 0], np.cumsum((d_[1:] + d_[:-1]) / 2, axis=0) * long / m]); at = lambda s: np.array([np.interp(s, t, rib[:, k]) for k in range(3)])
+    for i in range(m):                                          # the stem: flat on top, thick at its foot
+        k = len(V)
+        for j in (i, i + 1): wide = .004 + .013 * (1 - t[j]) ** 1.3 + .034 * math.exp(-t[j] * 26); deep = wide * .75; up = np.array([-d_[j][2], 0, d_[j][0]]); V += [rib[j] + (0, wide, 0) + up * deep * .3, rib[j] + (0, -wide, 0) + up * deep * .3, rib[j] - up * deep]
+        F += [(k, k + 3, k + 4, k + 1), (k + 1, k + 4, k + 5, k + 2), (k + 2, k + 5, k + 3, k)]; uv += [(0, .95)] * 12; pc += [(.3, .85)] * 12
     for j in range(n):
-        s = .14 + .85 * (j / (n - 1)); p = at(s); d = at(min(s + .02, 1)) - at(s - .02); d /= np.linalg.norm(d); l = long * .27 * math.sin(math.pi * (.10 + .86 * s)) ** .8 * g.uniform(.88, 1.08); q = g.random(2)
+        s0 = .15 + .85 * (j + .5) / n; tip = max(0.0, (s0 - .80) / .20)
         for side in (-1, 1):
-            u = d * .62 + np.array([0, side * .80, .16 + g.normal(0, .06)]); u /= np.linalg.norm(u); w = np.cross(u, [0, 0, 1.0]); w = w / np.linalg.norm(w) * .013 * (1.1 - .3 * s); k = len(V)
-            for f, z in ((0, .55), (.35, 1), (.72, .75), (1, 0)): c = p + u * l * f + np.array([0, 0, -.30 * l * f * f]); V += [c - w * z, c + w * z] if z else [c]
-            F += [(k, k + 1, k + 3, k + 2), (k + 2, k + 3, k + 5, k + 4), (k + 4, k + 5, k + 6)]; uv += [(0, 0), (1, 0), (1, .35), (0, .35), (0, .35), (1, .35), (1, .72), (0, .72), (0, .72), (1, .72), (.5, 1)]; pc += [q] * 11
-    o = _raw(f"frond {seed}", V, F, [stuff.make(dict(kind="leaf", foot="#4d5a2a", tip="#76883f", dry=.35))], uv=uv, smooth=False); o.data.uv_layers.new(name="piece").data.foreach_set("uv", np.asarray(pc, np.float32).ravel()); me = o.data; bpy.data.objects.remove(o); return me
+            s = min(.998, s0 + g.uniform(-.004, .004)); p = at(s); d = at(min(s + .02, 1)) - at(s - .02); d /= np.linalg.norm(d); up = np.array([-d[2], 0, d[0]]); l = long * .205 * min(1.0, .45 + 2.6 * (s - .13)) * (1 - .62 * tip ** 1.4) * g.uniform(.9, 1.08); a = math.radians(62 - 30 * s - 18 * tip + g.normal(0, 3)); lift = .52 - .5 * age * .6 + g.normal(0, .10)
+            u = d * math.cos(a) + (np.array([0, side, 0]) * math.cos(lift) + up * math.sin(lift)) * math.sin(a); w = np.cross(u, up); w /= np.linalg.norm(w); nrm = np.cross(w, u); b = .0135 * (1.08 - .35 * s); fall = (.10 + .30 * age) * l * g.uniform(.6, 1.4); k = len(V); q = g.random(2); turn = g.normal(0, .25); w, nrm = w * math.cos(turn) + nrm * math.sin(turn), nrm * math.cos(turn) - w * math.sin(turn)
+            for f, z in ((0, .5), (.30, 1.0), (.68, .78), (1, 0)): c = p + u * l * f - np.array([0, 0, 1.0]) * fall * f * f; V += [c, c + w * b * z + nrm * b * z * .55, c - w * b * z + nrm * b * z * .55] if z else [c]
+            for r in (0, 3): F += [(k + r, k + r + 1, k + r + 4, k + r + 3), (k + r, k + r + 3, k + r + 5, k + r + 2)]; v0, v1 = (0, .3) if r == 0 else (.3, .68); uv += [(.5, v0), (1, v0), (1, v1), (.5, v1), (.5, v0), (.5, v1), (0, v1), (0, v0)]
+            F += [(k + 6, k + 7, k + 9), (k + 6, k + 9, k + 8)]; uv += [(.5, .68), (1, .68), (.5, 1), (.5, .68), (.5, 1), (0, .68)]; pc += [q] * 22
+    o = _raw(f"frond {seed}", V, F, [stuff.make(dict(kind="leaf", foot="#55613a", tip="#8a985c", dry=.35))], uv=uv, smooth=False); o.data.uv_layers.new(name="piece").data.foreach_set("uv", np.asarray(pc, np.float32).ravel()); me = o.data; bpy.data.objects.remove(o); return me
+
+
+def boots(name, high, r_of, seed=0, step=.0105, wide=.068, tall=.15):
+    """the trunk of a date palm: the cut feet of its old leaves in close spirals round it"""
+    g = np.random.default_rng(seed); V, F, uv, pc, slot = [], [], [], [], []; n = 28; Z = np.linspace(0, high, 30)
+    for z in Z: V += [(r_of(z) * .96 * math.cos(2 * math.pi * i / n), r_of(z) * .96 * math.sin(2 * math.pi * i / n), z) for i in range(n)]
+    for j in range(len(Z) - 1): F += [(j * n + i, j * n + (i + 1) % n, j * n + n + (i + 1) % n, j * n + n + i) for i in range(n)]
+    F.append([(len(Z) - 1) * n + i for i in range(n)]); c = 4 * n * (len(Z) - 1) + n; uv += [(0, -.02)] * c; pc += [(.1, .1)] * c; slot += [0] * len(F); N = int((high - .02) / step)
+    for q in range(N):
+        z = .01 + q * step + g.normal(0, .006); top = max(0.0, 1 - (high - z) / .55); a0 = q * 2.39996 + g.normal(0, .05); r = r_of(z); hw = wide * g.uniform(.9, 1.1) * (1 + .15 * top); h = tall * g.uniform(.8, 1.15) * (1 + .55 * top); out = g.uniform(.030, .050) * (1 + 1.1 * top); k = len(V); rnd = (g.random() * (1 - .75 * top), g.random())
+        skew, w = g.normal(0, .012) * (1 - .6 * top), g.uniform(.52, .76)
+        for dz, dr, s in ((-.015, -.012, 1.0), (.45 * h, .45 * out, .97), (.90 * h, out, w + .06), (h, .86 * out, w), (h * .97, -.006, w + .04)):          # five points across: the outer two go into the trunk, so nobody sees behind it
+            for e, q_ in ((-1.06, -.6), (-.92, .72), (0, 1.12), (.92, .72), (1.06, -.6)): a = a0 + (e * s + g.normal(0, .03)) * hw / r; rr = r + (dr * q_ if q_ > 0 else -.02) + g.normal(0, .0016); V.append((rr * math.cos(a), rr * math.sin(a), max(0, z + dz + skew * e * (dz > .5 * h) + g.normal(0, .003))))
+        for j in range(4):
+            for e in range(4): b = k + 5 * j + e; F.append((b, b + 1, b + 6, b + 5)); u0, u1 = (e / 2 - 1) * hw, (e / 2 - .5) * hw; v0, v1 = ((0, .42 * h), (.42 * h, .93 * h), (.93 * h, h), (h, h + .03))[j]; uv += [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]; pc += [rnd] * 4; slot.append(1 if j == 3 else 0)
+    o = _raw(name, V, F, [stuff.make(dict(kind="husk")), stuff.make(dict(kind="husk", old="#8a6f4d", grey="#b39a76", deep="#5d4a34"))], slot=slot, uv=uv, smooth=True); o.data.set_sharp_from_angle(angle=.6); o.data.uv_layers.new(name="piece").data.foreach_set("uv", np.asarray(pc, np.float32).ravel()); me = o.data; bpy.data.objects.remove(o); return me
 
 
 def palm(seed=0, high=4.45, crown=1.75):
-    """a young date palm: ringed trunk with leaf stubs, forty leaves from upright to hanging"""
+    """a date palm: a trunk of old leaf feet, thicker under the crown; sixty leaves in one spiral from hanging to upright, the youngest still closed like a spear"""
     name = f"palm {seed} {high:.1f}"; c = bpy.data.collections.get(name)
     if c: return c
-    c = bpy.data.collections.new(name); g = np.random.default_rng(seed); n, m = 40, 90; V, F, uv = [], [], []
-    for j in range(m + 1):
-        z = high * j / m; r = (.17 + .05 * math.exp(-z * 3) + .035 * math.exp(-(high - z) * 2.5)) * (1 + .045 * ((j % 3) / 2 - .5))
-        for i in range(n): a = 2 * math.pi * i / n; q = r * (1 + .03 * math.sin(7 * a + j * 1.3)); V.append((q * math.cos(a), q * math.sin(a), z))
-    for j in range(m):
-        for i in range(n): a, b = j * n + i, j * n + (i + 1) % n; F.append((a, b, b + n, a + n)); uv += [(i * .03, j * .05), (i * .03 + .03, j * .05), (i * .03 + .03, j * .05 + .05), (i * .03, j * .05 + .05)]
-    o = _raw(name + " trunk", V, F, [stuff.make(dict(kind="photo", tex="palm_tree_bark", relief=1.6, val=.62, sat=.8))], uv=uv, smooth=True, col=c); L = [frond(s, crown * k) for s, k in ((1, 1.0), (2, 1.08), (3, .94), (4, 1.0))]
-    for k in range(46):
-        f = k / 45; up = math.radians(66 - 104 * f ** 1.15 + g.normal(0, 4)); a = k * 2.39996 + g.normal(0, .08); o = bpy.data.objects.new(f"{name} leaf {k}", L[k % 4]); o.rotation_euler = (g.normal(0, .15), -up, a); o.location = (.09 * math.cos(a), .09 * math.sin(a), high - .02 - .22 * f); s = 1.0 - .25 * abs(f - .55); o.scale = (s, s, s); c.objects.link(o)
+    c = bpy.data.collections.new(name); g = np.random.default_rng(seed); r_of = lambda z: .150 + .055 * math.exp(-z * 3.2) + .060 * math.exp(-max(0.0, high - .12 - z) * 4.0); o = bpy.data.objects.new(name + " trunk", boots(name + " trunk", high, r_of, seed)); c.objects.link(o); L = [frond(10 + k, crown * s, age=a) for k, (a, s) in enumerate(((.95, 1.0), (.70, 1.06), (.50, 1.06), (.32, 1.0), (.12, .86)))]; n = 64
+    for k in range(n):
+        f = k / (n - 1); up = math.radians(-42 + 122 * f ** .92 + g.normal(0, 3.5)); a = k * 2.39996 + g.normal(0, .07); r = .19 * (1 - f) + .015; o = bpy.data.objects.new(f"{name} leaf {k}", L[min(4, int(f * 5 + g.uniform(-.3, .3)) if f > .05 else 0)]); o.rotation_euler = (g.normal(0, .22), -up, a); o.location = (r * math.cos(a), r * math.sin(a), high - .16 + .30 * f); s = g.uniform(.93, 1.05); o.scale = (s, s, s); c.objects.link(o)
     return c
 
 
-def hedge(line, z, wide=.8, high=1.4, seed=0, mat=None):
-    """a clipped hedge along a line: small leaves on a soft body"""
-    g = np.random.default_rng(seed); n = int(line.length * (2 * high + wide) * 620); s = g.uniform(0, line.length, n); side = g.random(n); per = 2 * high + wide; q = side * per; P = []
-    for a, b in zip(s, q):
-        p = np.asarray(line.interpolate(a).coords[0]); d = np.asarray(line.interpolate(min(a + .1, line.length)).coords[0]) - np.asarray(line.interpolate(max(a - .1, 0)).coords[0]); d /= np.linalg.norm(d); m = np.array([-d[1], d[0]]); u, h = (-wide / 2, b) if b < high else (wide / 2, b - high) if b < 2 * high else (b - 2 * high - wide / 2, high); r = g.uniform(-.09, .03) + .03 * math.sin(a * 3.1 + h * 4); k = np.sign(u) if b < 2 * high else 0
-        P.append((*(p + m * (u + k * r)), z + h + (r if b >= 2 * high else 0), g.uniform(0, 6.28), g.uniform(.7, 1.2), g.uniform(-.9, .9), g.integers(0, 4)))
-    return scatter(f"hedge {seed}", [sprig(k, mat) for k in range(4)], P)
+def hedge(line, z, wide=.8, high=1.4, seed=0, mat=None, leaf_=.040, many=2400, spec=None):
+    """a clipped hedge along a line: three pieces of about a metre, set one after the other and turned round by chance"""
+    g = np.random.default_rng(seed); k = max(1, round(line.length / 1.1)); L = line.length / k; kinds = []; out = []
+    for q in range(min(3, k)):
+        n = int((2 * high + wide) * (L + .06) * many); x = g.uniform(-L / 2 - .03, L / 2 + .03, n); t = g.random(n) * (2 * high + wide); side = np.where(t < high, -1, np.where(t < 2 * high, 1, 0)); deep = g.random(n) ** 1.7 * .16; wave = .022 * np.sin(x * 2 * np.pi / L + 1) * np.sin(t * 5 + q) + .018 * np.sin(x * 4 * np.pi / L + 2 * q) * np.cos(t * 9) + np.where(g.random(n) < .05, g.uniform(0, .07, n), 0)
+        r = wide / 2 - deep + wave; C = np.where((side == 0)[:, None], np.c_[x, t - 2 * high - wide / 2, high - deep + wave], np.c_[x, side * r, np.where(t < high, t, t - high)]); e = np.clip((C[:, 2] - high + .10) / .10, 0, 1); C[:, 1] -= side * .05 * e ** 2; N = np.where((side == 0)[:, None], (0.0, 0.0, 1.0), np.c_[np.zeros(n), side, .25 * np.ones(n)]) + g.normal(0, .42, (n, 3)); N /= np.linalg.norm(N, axis=1)[:, None]; C[:, 2] = np.maximum(C[:, 2], .01); a, b, c = L / 2 + .02, wide / 2 - .13, high - .13
+        kinds.append(_shrub(f"hedge {seed} {q}", _leaves(g, C, N, leaf_, deep), ([(-a, -b, 0), (a, -b, 0), (a, -b, c), (-a, -b, c), (-a, b, 0), (a, b, 0), (a, b, c), (-a, b, c)], [(0, 1, 2, 3), (5, 4, 7, 6), (3, 2, 6, 7), (4, 0, 3, 7), (1, 5, 6, 2)]), mat or stuff.make(spec or dict(kind="leaf", **BOX))))
+    for j in range(k):
+        p, d = (np.asarray(line.interpolate(min(max(v, 0), line.length)).coords[0]) for v in ((j + .5) * L, (j + .5) * L + .1)); d = d - p; out += copies(kinds[int(g.integers(len(kinds)))], [(*p, z, math.atan2(d[1], d[0]) + math.pi * int(g.integers(2)), 1.0)], collection("garden"), f"hedge {seed} {j}")
+    return out
 
 
 def sprig(seed, mat=None, n=9):
@@ -158,18 +195,46 @@ def sprig(seed, mat=None, n=9):
 
 
 # ------------------------------------------------------------------ the land around
-def ground_plane(z=-.02, r=900, hole=None, spec=None):
+def field(n, k):
+    """open land: grass, dry grass and darker spots that run into each other, no even green"""
+    q = n.split(n.node("ShaderNodeNewGeometry", 0)); q = n.xy(q[0], q[1]); a, b, c_ = n.noise(q, .035, 4.0, .6), n.noise(q, .22, 4.0, .62), n.noise(q, 3.0, 4.0, .65); c = n.mix(n.step(n.add(n.mul(a, .6), n.mul(b, .4)), .42, .60), k.get("green", "#56662f"), k.get("dry", "#878050")); c = n.mix(n.step(b, .54, .70, 0.0, .7), c, k.get("dark", "#3a4824")); n.end(Base_Color=n.tone(c, 1.0, n.add(.60, n.mul(c_, .7))), Roughness=.95, Specular_IOR_Level=.1, Normal=n.bump(c_, 1.0, .05))
+
+
+stuff.KINDS["field"] = field
+
+
+def ground_plane(z=-.02, r=1520, hole=None, spec=None):
     from clay.solid import polys; from .tags import _tri
-    g = box(-r, -r, r, r); g = g - hole if hole is not None else g; T = np.array([np.c_[t if np.cross(np.r_[t[1] - t[0], 0], np.r_[t[2] - t[0], 0])[2] > 0 else t[::-1], np.full(3, z)] for t in _tri(g)]); return mesh_object("far land", T, T[:, :, :2], np.zeros(len(T)), [stuff.make(spec or dict(kind="photo", tex="leafy_grass", dye="#7d8a4c", depth=.7))], col=collection("land"))
+    g = box(-r, -r, r, r); g = g - hole if hole is not None else g; T = np.array([np.c_[t if np.cross(np.r_[t[1] - t[0], 0], np.r_[t[2] - t[0], 0])[2] > 0 else t[::-1], np.full(3, z)] for t in _tri(g)]); return mesh_object("far land", T, T[:, :, :2], np.zeros(len(T)), [stuff.make(spec or dict(kind="field"))], col=collection("land"))
 
 
-def house(at, size, floors=2, turn=0.0, seed=0, wall="#ddd6c9", roof="#8d5a45", lit=.3):
-    """a finished, quiet neighbour: hip roof with eaves and gutter, windows with frames, sills and shutters, a plinth, a balcony, a chimney; some windows are lit in the evening"""
-    g = np.random.default_rng(seed); w, d = size; h = 3.0 * floors + .35; c, s = math.cos(turn), math.sin(turn); z0 = at[2] if len(at) > 2 else 0; T, slot = [], []
+def pane(n, k):
+    """a window of a house one does not look into: curtains at its sides, a dim room between them, the sky in the glass; a few have a lamp on, far weaker than the house of the picture. Map: 0..1 over the window"""
+    u, v = n.uv(); w = n.uv("piece"); fold = n.mul(n.add(n.math("SINE", n.mul(n.add(u, n.mul(n.noise(n.xy(u, w[0]), 3.0), .16)), 95.0)), 1.0), .5); open_ = n.add(-.10, n.mul(w[0], .52)); side = n.math("ABSOLUTE", n.sub(u, n.add(.44, n.mul(w[1], .12)))); cloth_ = n.step(side, n.sub(open_, .012), n.add(open_, .012)); blind = n.math("GREATER_THAN", w[1], .72); down = n.step(v, n.add(.30, n.mul(w[0], .5)), n.add(.31, n.mul(w[0], .5))); cloth_ = n.math("MAXIMUM", n.mul(cloth_, n.sub(1.0, blind)), n.mul(blind, down))
+    room = n.mix(n.step(v, .05, .95), "#1b1917", "#4a443c"); linen = n.tone(n.mix(blind, "#a9a397", "#8f8b82"), 1.0, n.add(.62, n.mul(fold, .38))); c = n.mix(cloth_, room, linen); on = n.math("LESS_THAN", n.frac(n.mul(n.add(w[0], w[1]), 7.31)), k.get("lit", .12))
+    light_ = n.mul(on, n.mul(k.get("strength", .0045), n.add(n.mul(n.sub(1.0, cloth_), n.add(.35, n.mul(n.step(v, .2, 1.0), .75))), n.mul(cloth_, n.mul(n.add(.30, n.mul(fold, .22)), n.add(.45, n.mul(v, .7)))))))
+    n.end(Base_Color=c, Roughness=.03, Specular_IOR_Level=.9, IOR=1.55, Emission_Color=n.node("ShaderNodeBlackbody", Temperature=k.get("kelvin", 3000)), Emission_Strength=light_, Normal=n.bump(n.noise(n.xy(u, v, n.mul(w[0], 9.0)), 1.6, 1.0), 1.0, .006))
+
+
+def louvre(n, k):
+    """the slats of a shutter, painted"""
+    v = n.uv()[1]; f = n.frac(n.div(v, .052)); p = n.node("ShaderNodeTexCoord", 3); q = n.node("ShaderNodeRGB"); q.default_value = stuff.rgb(k["colour"]); n.end(Base_Color=n.tone(q, 1.0, n.mul(n.add(.45, n.mul(n.step(f, .0, .30), .55)), n.add(.88, n.mul(n.noise(p, 6.0, 3.0), .24)))), Roughness=.55, Specular_IOR_Level=.4, Normal=n.bump(n.mul(f, .024), 1.0, 1.0))
+
+
+stuff.KINDS.update(pane=pane, louvre=louvre)
+ROOFS = ("clay_roof_tiles_03", "roof_09", "clay_roof_tiles_02", "roof_07")
+
+
+def house(at, size, floors=2, turn=0.0, seed=0, wall="#ddd6c9", roof="#8d5a45", lit=.12):
+    """a finished, quiet neighbour: hip roof of clay tiles with ridges, eaves, gutter and downpipes, windows with frames, curtains, sills and louvred shutters, a plinth, a balcony, a chimney; a few windows are lit in the evening"""
+    g = np.random.default_rng(seed); w, d = size; h = 3.0 * floors + .35; c, s = math.cos(turn), math.sin(turn); z0 = at[2] if len(at) > 2 else 0; T, slot, own, rnd = [], [], {}, {}
     put = lambda p: (at[0] + p[0] * c - p[1] * s, at[1] + p[0] * s + p[1] * c, p[2] + z0)
     def quad(a, b, cc, dd, k): T.extend([(put(a), put(b), put(cc)), (put(a), put(cc), put(dd))]); slot.extend([k, k])
     def box_(lo, hi, k):
         (a, b, e), (a1, b1, e1) = lo, hi; P = [(a, b, e), (a1, b, e), (a1, b1, e), (a, b1, e), (a, b, e1), (a1, b, e1), (a1, b1, e1), (a, b1, e1)]; [quad(*(P[i] for i in f), k) for f in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7))]
+    def tube(a, b, r_, k, m=6):                                 # a round bar between two points: ridge tiles, pipes
+        a, b = np.array(a, float), np.array(b, float); d = (b - a) / np.linalg.norm(b - a); u = np.cross(d, (0, 0, 1.0) if abs(d[2]) < .9 else (1.0, 0, 0)); u /= np.linalg.norm(u); w_ = np.cross(d, u); R_ = [r_ * (math.cos(2 * math.pi * i / m) * u + math.sin(2 * math.pi * i / m) * w_) for i in range(m)]; [quad(tuple(a + R_[i]), tuple(a + R_[(i + 1) % m]), tuple(b + R_[(i + 1) % m]), tuple(b + R_[i]), k) for i in range(m)]
+    def window(a, b, cc, dd): own[len(T)] = [(0, 0), (1, 0), (1, 1)]; own[len(T) + 1] = [(0, 0), (1, 1), (0, 1)]; rnd[len(T)] = rnd[len(T) + 1] = g.random(2); quad(a, b, cc, dd, 1)
     shut = g.random() < .6
     def side(o, u, n, long, main):
         o, u, n = map(np.array, (o, u, n)); P = lambda a, z, t=0.0: tuple(np.r_[o + u * a - n * t, z]); m = max(1, int(long / 3.3)); gap = long / m
@@ -177,56 +242,91 @@ def house(at, size, floors=2, turn=0.0, seed=0, wall="#ddd6c9", roof="#8d5a45", 
         for i in range(m):
             a0, a1 = gap * i, gap * (i + 1); q = min(float(g.choice([1.1, 1.4, 1.7])), gap * .5); b0, b1 = (a0 + a1 - q) / 2, (a0 + a1 + q) / 2; z = 0.0; quad(P(a0, 0), P(b0, 0), P(b0, h), P(a0, h), 0); quad(P(b1, 0), P(a1, 0), P(a1, h), P(b1, h), 0)
             for f in range(floors):
-                door = main and (f > 0) and (i % 2 == 0); e0, e1 = 3.0 * f + (.1 if door else .95), 3.0 * f + 2.45; quad(P(b0, z), P(b1, z), P(b1, e0), P(b0, e0), 0); quad(P(b0, e0, .16), P(b1, e0, .16), P(b1, e1, .16), P(b0, e1, .16), 4 if g.random() < lit else 1); [quad(*x, 0) for x in ((P(b0, e0), P(b1, e0), P(b1, e0, .16), P(b0, e0, .16)), (P(b0, e1, .16), P(b1, e1, .16), P(b1, e1), P(b0, e1)), (P(b0, e0), P(b0, e0, .16), P(b0, e1, .16), P(b0, e1)), (P(b1, e0, .16), P(b1, e0), P(b1, e1), P(b1, e1, .16)))]
-                [slab(x0, x1, y0, y1, .10, .155, 3) for x0, x1, y0, y1 in ((b0, b0 + .06, e0, e1), (b1 - .06, b1, e0, e1), (b0, b1, e0, e0 + .06), (b0, b1, e1 - .06, e1), ((b0 + b1) / 2 - .035, (b0 + b1) / 2 + .035, e0, e1))]; slab(b0 - .06, b1 + .06, e0 - .05, e0, -.05, .02, 3); z = e1
-                if shut and not door: [slab(x, x + q / 2, e0, e1, -.045, -.005, 5) for x in (b0 - q / 2 - .02, b1 + .02)]
+                door = main and (f > 0) and (i % 2 == 0); e0, e1 = 3.0 * f + (.1 if door else .95), 3.0 * f + 2.45; quad(P(b0, z), P(b1, z), P(b1, e0), P(b0, e0), 0); window(P(b0, e0, .16), P(b1, e0, .16), P(b1, e1, .16), P(b0, e1, .16)); [quad(*x, 0) for x in ((P(b0, e0), P(b1, e0), P(b1, e0, .16), P(b0, e0, .16)), (P(b0, e1, .16), P(b1, e1, .16), P(b1, e1), P(b0, e1)), (P(b0, e0), P(b0, e0, .16), P(b0, e1, .16), P(b0, e1)), (P(b1, e0, .16), P(b1, e0), P(b1, e1), P(b1, e1, .16)))]
+                [slab(x0, x1, y0, y1, .10, .155, 3) for x0, x1, y0, y1 in ((b0, b0 + .06, e0, e1), (b1 - .06, b1, e0, e1), (b0 + .06, b1 - .06, e0, e0 + .06), (b0 + .06, b1 - .06, e1 - .06, e1), ((b0 + b1) / 2 - .035, (b0 + b1) / 2 + .035, e0 + .06, e1 - .06))]; slab(b0 - .06, b1 + .06, e0 - .05, e0, -.05, .02, 3); z = e1
+                if shut and not door:
+                    for x in (b0 - q / 2 - .02, b1 + .02): slab(x + .05, x + q / 2 - .05, e0 + .06, e1 - .06, -.036, -.005, 4); [slab(x0, x1, y0, y1, -.050, -.005, 5) for x0, x1, y0, y1 in ((x, x + .055, e0, e1), (x + q / 2 - .055, x + q / 2, e0, e1), (x + .055, x + q / 2 - .055, e0, e0 + .07), (x + .055, x + q / 2 - .055, e1 - .07, e1), (x + .055, x + q / 2 - .055, (e0 + e1) / 2 - .03, (e0 + e1) / 2 + .03))]
                 if door: slab(b0 - .5, b1 + .5, 3.0 * f - .06, 3.0 * f + .10, -1.15, .0, 0); [slab(x, x + .02, 3.0 * f + .1, 3.0 * f + 1.05, -1.12, -1.10, 6) for x in np.arange(b0 - .48, b1 + .49, .12)]; slab(b0 - .5, b1 + .5, 3.0 * f + 1.03, 3.0 * f + 1.07, -1.13, -1.09, 6)
             quad(P(b0, z), P(b1, z), P(b1, h), P(b0, h), 0)
         slab(0, long, 0, .45, -.02, .0, 7)
     X, Y = w / 2, d / 2; side((-X, -Y), (1, 0), (0, -1), w, True); side((X, -Y), (0, 1), (1, 0), d, False); side((X, Y), (-1, 0), (0, 1), w, False); side((-X, Y), (0, -1), (-1, 0), d, False); o = .6; A_, B_ = X + o, Y + o; r = min(A_, B_) * .46; k = abs(A_ - B_) + .01; R = [(-k, 0, h + .12 + r), (k, 0, h + .12 + r)] if X > Y else [(0, -k, h + .12 + r), (0, k, h + .12 + r)]; e_ = h + .12; E = [(-A_, -B_, e_), (A_, -B_, e_), (A_, B_, e_), (-A_, B_, e_)]
     if X > Y: quad(E[0], E[1], R[1], R[0], 2); quad(E[2], E[3], R[0], R[1], 2); T += [(put(E[1]), put(E[2]), put(R[1])), (put(E[3]), put(E[0]), put(R[0]))]
     else: quad(E[1], E[2], R[1], R[0], 2); quad(E[3], E[0], R[0], R[1], 2); T += [(put(E[0]), put(E[1]), put(R[0])), (put(E[2]), put(E[3]), put(R[1]))]
-    slot.extend([2, 2]); quad((-A_, -B_, h), (-A_, B_, h), (A_, B_, h), (A_, -B_, h), 3); [quad((a[0], a[1], h), (b[0], b[1], h), b, a, 6) for a, b in zip(E, E[1:] + E[:1])]; box_((X * .3, -.3, h + r * .5), (X * .3 + .6, .3, h + r + .7), 0)
-    T = np.array(T, float); n_ = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); n_ /= np.maximum(np.linalg.norm(n_, axis=1), 1e-9)[:, None]; uv = np.zeros((len(T), 3, 2)); up = np.abs(n_[:, 2]) > .35; a = np.stack([-n_[:, 1], n_[:, 0]], 1); a /= np.maximum(np.linalg.norm(a, axis=1), 1e-9)[:, None]; uv[..., 0] = np.einsum("ijk,ik->ij", T[:, :, :2], a); uv[..., 1] = np.where(up[:, None], np.einsum("ijk,ik->ij", T, np.cross(n_, np.c_[a, np.zeros(len(a))])), T[:, :, 2])
-    return mesh_object(f"neighbour {seed}", T, uv, slot, [stuff.make(m) for m in (dict(kind="render", colour=wall), dict(kind="lacquer", colour="#1d2426", gloss=.93), dict(kind="photo", tex="roof_tiles", to=roof, much=.55), dict(kind="lacquer", colour="#e8e6e0"), dict(kind="glow", kelvin=2800, strength=.035), dict(kind="lacquer", colour=str(g.choice(["#5b6b5c", "#6b5a48", "#50606b"])), gloss=.3), dict(kind="lacquer", colour="#3a3c3d", gloss=.4), dict(kind="render", colour="#a59c8e"))], col=collection("land"))
+    slot.extend([2, 2]); quad((-A_, -B_, h), (-A_, B_, h), (A_, B_, h), (A_, -B_, h), 3); [quad((a[0], a[1], h), (b[0], b[1], h), b, a, 6) for a, b in zip(E, E[1:] + E[:1])]; cx = X * .3; box_((cx, -.3, h + r * .5), (cx + .6, .3, h + r + .62), 0); box_((cx - .07, -.37, h + r + .62), (cx + .67, .37, h + r + .72), 7); [tube((cx + .16 + .28 * i, 0, h + r + .7), (cx + .16 + .28 * i, 0, h + r + .98), .09, 8) for i in (0, 1)]
+    up_ = lambda p: (p[0], p[1], p[2] + .03); [tube(up_(a), up_(b), .085, 8) for a, b in ((R[0], R[1]), *(((E[0], R[0]), (E[3], R[0]), (E[1], R[1]), (E[2], R[1])) if X > Y else ((E[0], R[0]), (E[1], R[0]), (E[2], R[1]), (E[3], R[1]))))]; [tube((a[0] * 1.008, a[1] * 1.008, e_ - .06), (b[0] * 1.008, b[1] * 1.008, e_ - .06), .065, 6) for a, b in zip(E, E[1:] + E[:1])]
+    for x_, y_ in ((-X - .06, -Y + .25), (X + .06, Y - .25)): tube((x_, y_, .1), (x_, y_, h - .45), .045, 6); tube((x_, y_, h - .45), (x_ + math.copysign(o - .08, x_), y_, h + .04), .045, 6)
+    paint_ = str(g.choice(["#5b6b5c", "#6b5a48", "#50606b"])); T = np.array(T, float); n_ = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); n_ /= np.maximum(np.linalg.norm(n_, axis=1), 1e-9)[:, None]; uv = np.zeros((len(T), 3, 2)); up = np.abs(n_[:, 2]) > .35; a = np.stack([-n_[:, 1], n_[:, 0]], 1); a /= np.maximum(np.linalg.norm(a, axis=1), 1e-9)[:, None]; uv[..., 0] = np.einsum("ijk,ik->ij", T[:, :, :2], a); uv[..., 1] = np.where(up[:, None], np.einsum("ijk,ik->ij", T, np.cross(n_, np.c_[a, np.zeros(len(a))])), T[:, :, 2]); pc = np.zeros((len(T), 2))
+    for i, q in own.items(): uv[i] = q; pc[i] = rnd[i]
+    return mesh_object(f"neighbour {seed}", T, uv, slot, [stuff.make(m) for m in (dict(kind="render", colour=wall, weather=2.2, relief=2.0), dict(kind="pane", lit=lit), dict(kind="photo", tex=ROOFS[seed % len(ROOFS)], res="1k", to=roof, much=.28, relief=1.3, deep=.04), dict(kind="lacquer", colour="#e8e6e0"), dict(kind="louvre", colour=paint_), dict(kind="lacquer", colour=paint_, gloss=.3), dict(kind="lacquer", colour="#3a3c3d", gloss=.4), dict(kind="render", colour="#a59c8e", weather=2.0), dict(kind="lacquer", colour=roof, gloss=.1))], piece=pc, col=collection("land"))
 
 
-def bushes(items, name="bushes", mat=None, seed=3, leaf_size=1.0, dense=1.0):
-    """round shrubs. items: (x, y, radius, height [, z]); leaves on and just under a soft uneven dome"""
-    g = np.random.default_rng(seed); P = []
-    for q in items:
-        x, y, r, h = q[:4]; z = q[4] if len(q) > 4 else 0; n = int(2 * math.pi * r * (r + h) / 2 * 1500 * dense); u = g.random(n); a = g.uniform(0, 6.28, n); s = np.sqrt(1 - u ** 2); ph = g.uniform(0, 6.28, 3); bump = 1 + .10 * np.sin(3 * a + ph[0]) * s + .08 * np.sin(5 * a + 6 * u + ph[1]) + g.uniform(-.22, .04, n)
-        P += list(np.c_[x + r * s * np.cos(a) * bump, y + r * s * np.sin(a) * bump, z + .05 + (h - .05) * u * bump, g.uniform(0, 6.28, n), g.uniform(.8, 1.35, n) * leaf_size, g.uniform(-1.2, 1.2, n), g.integers(0, 4, n)])
-    return scatter(name, [sprig(k + 10 * seed, mat) for k in range(4)], P)
+def _leaves(g, C, N, leaf_, deep, up=.35):
+    """a leaf of six corners at every point C, its face turned to N -> corners, faces, map, "piece" (new shoots light, leaves inside the shrub darker). deep: how far each one sits under the outside (m)"""
+    n = len(C); U = np.cross(N, g.normal(0, 1, (n, 3))) + (0, 0, up); U -= N * (U * N).sum(1)[:, None]; U /= np.linalg.norm(U, axis=1)[:, None]; W = np.cross(N, U); l = (leaf_ * g.uniform(.7, 1.15, n))[:, None]; b = l * .27
+    P = np.stack([C, C + U * l * .34 + W * b + N * b * .28, C + U * l * .70 + W * b * .74 + N * b * .20, C + U * l - N * l * .10, C + U * l * .70 - W * b * .74 + N * b * .20, C + U * l * .34 - W * b + N * b * .28], 1).reshape(-1, 3); k = np.arange(n)[:, None] * 6; F = np.concatenate([k + [0, 1, 2, 3], k + [0, 3, 4, 5]], 1).reshape(-1, 4)
+    uv = np.tile(np.array([(.5, 0), (1, .34), (1, .7), (.5, 1), (.5, 0), (.5, 1), (0, .7), (0, .34)], np.float32), (n, 1)); young = np.clip(1 - deep * 5, 0, 1) * g.random(n) ** .5; return P, F, uv, np.repeat(np.c_[young * .97, np.clip(1.05 - deep * 4.2 + g.normal(0, .15, n), 0, 1.15)], 8, axis=0)
+
+
+def _shrub(name, parts, core, mat):
+    """leaves and the dark inside behind them (nobody looks through a shrub) as one mesh"""
+    P, F, uv, pc = parts; Q, G_ = core; F = np.vstack([F, np.asarray(G_) + len(P)]); m = len(G_); P = np.vstack([P, Q]); o = _raw(name, P, F, [mat, stuff.make(dict(kind="lacquer", colour="#1c2412", gloss=.0))], slot=np.r_[np.zeros(len(F) - m, int), np.ones(m, int)], uv=np.vstack([uv, np.zeros((4 * m, 2))])); o.data.uv_layers.new(name="piece").data.foreach_set("uv", np.vstack([pc, np.zeros((4 * m, 2))]).astype(np.float32).ravel()); me = o.data; bpy.data.objects.remove(o); return me
+
+
+def bush(name, r=1.0, h=1.2, leaf_=.042, many=2600, seed=0, loose=.5, mat=None, spec=None):
+    """one shrub: leaves all over an uneven body. r, h: metres; leaf_: length of a leaf; many: leaves per m2; loose: 0 = clipped, 1 = as it grows"""
+    g = np.random.default_rng(seed); lob = [(g.normal(0, 1, 3), g.uniform(.5, 1)) for _ in range(9)]; lob = [(d / np.linalg.norm(d), k) for d, k in lob]; body = lambda D: 1 - .16 * loose + loose * sum(.20 * k * np.exp(-((1 - D @ d) / .16)) for d, k in lob)
+    n = int(2 * math.pi * r * (r + h) / 2 * many); u = g.random(n) ** .9 * 1.12 - .12; a = g.uniform(0, 2 * np.pi, n); s = np.sqrt(np.maximum(1 - u * u, 0)); D = np.c_[s * np.cos(a), s * np.sin(a), u]; fine = 1 + (.035 + .05 * loose) * np.sin(9 * D[:, 0] + 3 + seed) * np.sin(8 * D[:, 1] + 1) * np.sin(7 * D[:, 2] + 2)
+    out = np.where(g.random(n) < .16 * loose, g.uniform(0, .16, n), 0) * loose; deep = g.random(n) ** 1.6 * .20; C = D * (body(D) * fine * (1 - deep) + out)[:, None] * (r, r, h) + (0, 0, .04 * h); C[:, 2] = np.maximum(C[:, 2], .01); N = D / (r, r, h); N /= np.linalg.norm(N, axis=1)[:, None]; N = N + g.normal(0, .42 + .15 * loose, (n, 3)); N /= np.linalg.norm(N, axis=1)[:, None]
+    m, q = 14, 10; E = np.linspace(-.12, math.pi / 2, q + 1); A = 2 * np.pi * np.arange(m) / m; Q = np.vstack([(lambda d: d * (body(d) * .80)[:, None] * (r, r, h) + (0, 0, .04 * h))(np.c_[math.cos(e) * np.cos(A), math.cos(e) * np.sin(A), np.full(m, math.sin(e))]) for e in E]); Q[:, 2] = np.maximum(Q[:, 2], -.02)
+    return _shrub(name, _leaves(g, C, N, leaf_, deep), (Q, [(j * m + i, j * m + (i + 1) % m, j * m + m + (i + 1) % m, j * m + m + i) for j in range(q) for i in range(m)]), mat or stuff.make(spec or dict(kind="leaf", **BOX)))
+
+
+BOX = dict(foot="#3d4f26", tip="#6f8a3f", dry=.75, straw="#9db258", patch=.35)         # box, privet: dark leaves, light green new shoots
+WILD = dict(foot="#46552f", tip="#7f9150", dry=.7, straw="#a9b06a", patch=.5)          # what grows by itself farther away
+
+
+def bushes(items, name="bushes", mat=None, seed=3, leaf_size=1.0, dense=1.0, loose=.5, spec=None):
+    """round shrubs. items: (x, y, radius, height [, z]). Three shrubs are made for each size and stand there many times, turned: light in memory"""
+    g = np.random.default_rng(seed); items = [q for q in items if q[2] > .05]; made = {}; out = []; col = collection("garden")
+    for k, q in enumerate(items):
+        x, y, r, h = q[:4]; z = q[4] if len(q) > 4 else 0; w = min((.18, .30, .50, .85, 1.3), key=lambda v: abs(math.log(v / r))); j = int(g.integers(0, 3 if len(items) > 5 else 2)); f = min((.7, 1.1, 1.6, 2.4), key=lambda v: abs(math.log(v * r / h)))
+        if (w, f, j) not in made: made[w, f, j] = bush(f"{name} {w} {f} {j}", w, w * f, .042 * leaf_size, min(2600 * dense / leaf_size ** 2, 26000 / (w * w * 3.14 * (1 + f))), seed * 100 + j, loose, mat, spec)
+        out += copies(made[w, f, j], [(x, y, z, g.uniform(0, 6.28), (r / w, r / w, h / (w * f)))], col, f"{name} {k}")
+    return out
 
 
 def lavender(items, name="lavender", seed=8):
     """grey-green cushions with flower spikes on thin stems"""
     g = np.random.default_rng(seed); src = []
     for k in range(3):
-        a = tuft(seed * 10 + k, n=260, size=.20, high=.34, mat=stuff.make(dict(kind="leaf", foot="#6d785c", tip="#98a386", dry=.05, patch=.3))); src.append(a)
+        a = tuft(seed * 10 + k, n=260, size=.20, high=.34, mat=stuff.make(dict(kind="leaf", foot="#66704f", tip="#93a07c", dry=.05, patch=.3))); src.append(a)
     for k in range(3):
         V, F, uv, pc = [], [], [], []; r = np.random.default_rng(seed + 90 + k)
         for _ in range(34):
             x, y = r.normal(0, .07, 2); a = math.atan2(y, x) + r.normal(0, .3); l = r.uniform(.42, .60); t = r.uniform(.15, .40); top = np.array([x + math.cos(a) * l * t, y + math.sin(a) * l * t, l * math.cos(t)]); low = np.array([x * .5, y * .5, .12]); d = (top - low) / np.linalg.norm(top - low); w = np.cross(d, r.normal(0, 1, 3)); w /= np.linalg.norm(w); q = r.random(2); c = len(V); V += [low - w * .001, low + w * .001, top + w * .001, top - w * .001]; F.append((c, c + 1, c + 2, c + 3)); uv += [(0, 0), (1, 0), (1, .3), (0, .3)]; pc += [q] * 4; s_ = r.uniform(.045, .075)
             for h in np.linspace(0, 1, 9): b = top - d * s_ * (1 - h); m = np.cross(d, r.normal(0, 1, 3)); m /= np.linalg.norm(m); e = b + m * .0075 * (1.1 - .6 * h) + d * .009; c = len(V); n_ = np.cross(d, m) * .004; V += [b, e + n_, e + d * .004, e - n_]; F.append((c, c + 1, c + 2, c + 3)); uv += [(.5, .8), (1, .95), (.5, 1), (0, .95)]; pc += [q] * 4
-        o = _raw(f"spikes {k}", V, F, [stuff.make(dict(kind="leaf", foot="#7f8a68", tip="#7a5fa8", dry=.0, patch=.2))], uv=uv); o.data.uv_layers.new(name="piece").data.foreach_set("uv", np.asarray(pc, np.float32).ravel()); src.append(o.data); bpy.data.objects.remove(o)
+        o = _raw(f"spikes {k}", V, F, [stuff.make(dict(kind="leaf", foot="#7f8a68", tip="#7c7199", dry=.9, straw="#958fa2", patch=.2))], uv=uv); o.data.uv_layers.new(name="piece").data.foreach_set("uv", np.asarray(pc, np.float32).ravel()); src.append(o.data); bpy.data.objects.remove(o)
     P = []
     for q in items:
         x, y, r_ = q[:3]
-        for _ in range(max(3, int(9 * r_ / .3))): a, d = g.uniform(0, 6.28), r_ * .8 * math.sqrt(g.random()); P += [(x + d * math.cos(a), y + d * math.sin(a), 0, g.uniform(0, 6.28), g.uniform(.8, 1.1), 0, k) for k in (int(g.integers(0, 3)), int(g.integers(3, 6)))]
+        for _ in range(max(3, int(9 * r_ / .3))): a, d = g.uniform(0, 6.28), r_ * .8 * math.sqrt(g.random()); P += [(x + d * math.cos(a), y + d * math.sin(a), q[4] if len(q) > 4 else 0, g.uniform(0, 6.28), size, 0, k) for size in (g.uniform(.72, 1.12),) for k in (int(g.integers(0, 3)), int(g.integers(3, 6)))]
     return scatter(name, src, P)
 
 
 def tall_grass(items, name="grasses", seed=5, mat=None):
     """ornamental grass: arching blades with pale tips"""
-    mat = mat or stuff.make(dict(kind="leaf", foot="#5b6a33", tip="#a9a566", dry=.8)); src = [tuft(seed * 10 + k, n=170, size=.16, high=.62, mat=mat) for k in range(3)]; g = np.random.default_rng(seed); return scatter(name, src, [(q[0], q[1], 0, g.uniform(0, 6.28), q[3] / .62 * g.uniform(.9, 1.15), g.normal(0, .05), g.integers(0, 3)) for q in items])
+    mat = mat or stuff.make(dict(kind="leaf", foot="#5b6a33", tip="#a9a566", dry=.8)); src = [tuft(seed * 10 + k, n=170, size=.16, high=.62, mat=mat) for k in range(3)]; g = np.random.default_rng(seed); return scatter(name, src, [(q[0], q[1], q[4] if len(q) > 4 else 0, g.uniform(0, 6.28), q[3] / .62 * g.uniform(.9, 1.15), g.normal(0, .05), g.integers(0, 3)) for q in items])
 
 
 def soil(area, z=.012, spec=None, name="soil"):
     """earth, bark or gravel over the ground of a bed"""
     from .tags import _tri
     T = np.array([np.c_[t if (t[1] - t[0])[0] * (t[2] - t[0])[1] - (t[1] - t[0])[1] * (t[2] - t[0])[0] > 0 else t[::-1], np.full(3, z)] for t in _tri(area)]); return mesh_object(name, T, T[:, :, :2], np.zeros(len(T)), [stuff.make(spec or dict(kind="photo", tex="wood_chips", val=.8))], col=collection("garden"))
+
+
+def kept_in(q, beds):
+    """a plant that would grow over the edge of its bed moves in"""
+    b = min(beds, key=lambda b: b.distance(Point(q[:2])), default=None); f = None if b is None else b.buffer(-min(q[2] * .85, .3)); return q if f is None or f.is_empty or f.contains(Point(q[:2])) else (*f.exterior.interpolate(f.exterior.project(Point(q[:2]))).coords[0], *q[2:])
 
 
 def holes(part):
@@ -237,8 +337,8 @@ def holes(part):
 
 
 def quarter(plot, taken, seed=1, eye=None, first=24.0, z=0.0):
-    """the neighbourhood: two rows of quiet houses round the plot with trees between them, then tree belts out to the horizon. taken: ground that stays free (roads, the plot)"""
-    g = np.random.default_rng(seed); L = collection("land"); used = []; trees = []; front = []; W = ("#c9bda8", "#d6cbb8", "#b9a890", "#cdc3b4", "#bfae9a"); R = ("#8d5a45", "#9a6a52", "#7a5a4a", "#6b6460"); n = 0
+    """the neighbourhood: a screen of shrubs and small trees where the next plots begin, two rows of quiet houses with trees between them, tree belts and low hills at the horizon. taken: ground that stays free (roads, the plot); eye: ground that must stay free for cameras (an outline)"""
+    taken = taken if eye is None else taken | eye; g = np.random.default_rng(seed); L = collection("land"); used = []; trees = []; front = []; W = ("#c9bda8", "#d6cbb8", "#b9a890", "#cdc3b4", "#bfae9a"); R = ("#8d5a45", "#9a6a52", "#7a5a4a", "#6b6460"); n = 0
     for ring, gap in ((first + 10, 38.0), (first + 44, 46.0)):
         line = plot.buffer(ring, join_style=1).exterior; s = g.uniform(0, 8)
         while s < line.length - 12:
@@ -253,38 +353,70 @@ def quarter(plot, taken, seed=1, eye=None, first=24.0, z=0.0):
                 if free.distance(Point(p)) > 2.2: break
             else: continue
             k = int(g.choice(4, p=(.28, .27, .3, .15))); high = g.uniform(5, 8) if k != 2 else g.uniform(8, 13); trees.append((k, p, high))
-    B = []                                                      # hedges and bushes at the foot of it all: no bare line where land begins
-    for _ in range(330):
-        p = np.asarray(plot.buffer(g.uniform(first - 1, first + 26), join_style=1).exterior.interpolate(g.random(), normalized=True).coords[0]); r_ = g.uniform(.7, 1.7)
+    B = []                                                      # shrubs at the foot of it all: no bare line where land begins
+    for _ in range(420):
+        p = np.asarray(plot.buffer(g.uniform(first - 1, first + 30), join_style=1).exterior.interpolate(g.random(), normalized=True).coords[0]); r_ = g.uniform(.7, 1.7)
         if free.distance(Point(p)) > r_ + .3: B.append((*p, r_, g.uniform(1.0, 2.4), z))
-    bushes(B, "far bushes", seed=9, leaf_size=2.6, dense=.28)
+    ring = plot.buffer(4.6, join_style=1).exterior; t = 0.0      # the green screen on the next plot: whoever looks over the garden wall sees leaves, not an empty field
+    while t < ring.length:
+        p = np.asarray(ring.interpolate(t).coords[0]) + g.normal(0, .35, 2); r_ = g.uniform(1.0, 1.6); t += r_ * g.uniform(1.0, 1.7)
+        if free.distance(Point(p)) > r_ + .5: B.append((*p, r_, r_ * g.uniform(1.3, 2.0), z))
+        if g.random() < .16: q = np.asarray(plot.buffer(g.uniform(7.5, 11), join_style=1).exterior.interpolate(g.random(), normalized=True).coords[0]); free.distance(Point(q)) > 2.5 and trees.append((int(g.choice([0, 1, 3])), q, g.uniform(4.5, 6.5)))
+    bushes(B, "far bushes", seed=9, leaf_size=1.9, dense=1.25, loose=1.0, spec=dict(kind="leaf", **WILD)); hills()
     for k, (id, h0) in enumerate(kinds):
         c, _ = plant(id, "1k"); copies(c, [(*p, z - .05, g.uniform(0, 6.28), h / h0) for q, p, h in trees if q == k], L, f"far {id}")
     return used
 
 
-def pavement(plot, road, drives, wide=1.5, high=.11, spec=None):
-    """a paved footpath along the plot where a road runs, with a kerb of stone, lowered where cars cross. drives: outlines of the ways over it"""
+def pavement(plot, road, drives=(), wide=1.5, high=.055, spec=None):
+    """a paved footpath along the plot where a road runs, with a low kerb of stone that cars can cross: one even plane that rises from 1.5 cm at the wall to the kerb, so no steps, ramps or gaps where a gate or a drive comes in"""
     from .tags import _tri
     from clay.solid import polys
-    ring = plot.buffer(wide, join_style=2, mitre_limit=2) - plot; walk = ring & road.buffer(.05); kerb = (plot.buffer(wide + .14, join_style=2, mitre_limit=2) - plot.buffer(wide, join_style=2, mitre_limit=2)) & road.buffer(.05); low = unary_union([d.buffer(.4) for d in drives]) if drives else Polygon(); m = [stuff.make(spec or dict(kind="tiles", size=[.3, .3], stone="concrete_floor_01", to="#a8a297", much=.45, gloss=.12, joint=.006, grout="#6f6a60", differ=.16, tilt=.006)), stuff.make(dict(kind="tiles", size=[1.0, .5], stone="concrete_floor_01", to="#b9b5ac", much=.4, gloss=.15, joint=.008, grout="#7d786f", differ=.1))]; out = []
-    for area, z, k in ((walk - low, high, 0), (walk & low, .025, 0), (kerb - low, high + .01, 1), (kerb & low, .03, 1)):
+    P_ = lambda d: plot.buffer(d, join_style=2, mitre_limit=2); near = road.buffer(.05); lift = lambda q: .015 + (high - .015) * min(plot.exterior.distance(Point(q)), wide) / wide; m = [stuff.make(spec or dict(kind="tiles", size=[.3, .3], stone="concrete_floor_01", to="#b4aea3", much=.45, gloss=.12, joint=.005, grout="#7d776c", differ=.13, tilt=.006)), stuff.make(dict(kind="tiles", size=[1.0, .5], stone="concrete_floor_01", to="#b9b5ac", much=.4, gloss=.15, joint=.008, grout="#7d786f", differ=.1))]; out = []
+    for area, up, k in (((P_(wide) - plot) & near, 0.0, 0), ((P_(wide + .14) - P_(wide)) & near, .006, 1)):
         T, uv = [], []
-        for t in _tri(area): t = t if (t[1] - t[0])[0] * (t[2] - t[0])[1] - (t[1] - t[0])[1] * (t[2] - t[0])[0] > 0 else t[::-1]; T.append(np.c_[t, np.full(3, z)]); uv.append(t)
+        for t in _tri(area): t = t if (t[1] - t[0])[0] * (t[2] - t[0])[1] - (t[1] - t[0])[1] * (t[2] - t[0])[0] > 0 else t[::-1]; T.append(np.c_[t, [lift(q) + up for q in t]]); uv.append(t)
         for q in polys(area):
             for r in [q.exterior, *q.interiors]:
-                c = np.asarray(r.coords); L = np.r_[0, np.cumsum(np.hypot(*np.diff(c, axis=0).T))]
-                for i, (a, b) in enumerate(zip(c, c[1:])): T += [np.array([(*a, 0), (*b, 0), (*b, z)]), np.array([(*a, 0), (*b, z), (*a, z)])]; uv += [np.array([(L[i], 0), (L[i + 1], 0), (L[i + 1], z)]), np.array([(L[i], 0), (L[i + 1], z), (L[i], z)])]
+                c = np.asarray(r.coords); L = np.r_[0, np.cumsum(np.hypot(*np.diff(c, axis=0).T))]; z = [lift(v) + up for v in c]
+                for i, (a, b) in enumerate(zip(c, c[1:])): T += [np.array([(*a, -.02), (*b, -.02), (*b, z[i + 1])]), np.array([(*a, -.02), (*b, z[i + 1]), (*a, z[i])])]; uv += [np.array([(L[i], 0), (L[i + 1], 0), (L[i + 1], z[i + 1])]), np.array([(L[i], 0), (L[i + 1], z[i + 1]), (L[i], z[i])])]
         if T: out.append(mesh_object("pavement", np.array(T), np.array(uv), np.zeros(len(T)), [m[k]], col=collection("land")))
     return out
 
 
-def hills(r=1500, high=130, seed=3):
+def border(area, line, z=0.0, seed=4, wide=.95, spec=None):
+    """a planted strip along the garden wall: earth, low balls, lavender and grasses in loose groups, taller shrubs behind them. area: the lawn it is cut from; line: the wall's line -> the ground it takes"""
+    from clay.solid import polys
+    g = np.random.default_rng(seed); strip = unary_union([q for q in polys((area & line.buffer(wide)).buffer(-.12, join_style=2).buffer(.12, join_style=2)) if q.area > 1.2])
+    if strip.is_empty: return strip
+    soil(strip, z + .015, name=f"border {seed}"); low, tall, lav, grass = [], [], [], []; L = line.length; s = 0.0
+    while s < L:
+        what = g.choice(["lav", "grass", "low", "tall"], p=[.30, .22, .20, .28]); n = int(g.integers(3, 7)) if what in ("lav", "grass") else int(g.integers(1, 4))
+        for _ in range(n):
+            r = dict(lav=.26, grass=.24, low=g.uniform(.24, .34), tall=g.uniform(.38, .50))[what]; p = np.asarray(line.interpolate(min(s, L)).coords[0]); q = np.asarray(line.interpolate(min(s + .05, L)).coords[0]) - np.asarray(line.interpolate(max(s - .05, 0)).coords[0]); q = q / max(np.linalg.norm(q), 1e-9); side = np.array([-q[1], q[0]]); d = g.uniform(r + .06, max(wide - r - .04, r + .07)) if what != "tall" else r + .10
+            for e in (1, -1):                                   # the strip lies on one side of the line
+                c = p + side * e * d
+                if strip.buffer(-r * .7).contains(Point(c)): dict(lav=lav, grass=grass, low=low, tall=tall)[what].append((*c, r, dict(lav=.5, grass=g.uniform(.5, .8), low=r * g.uniform(1.3, 1.7), tall=g.uniform(1.05, 1.45))[what], z))
+            s += r * g.uniform(1.3, 1.9)
+        s += g.uniform(.1, .5)
+    if lav: lavender(lav, f"border lavender {seed}", seed=seed + 20)
+    if grass: tall_grass(grass, f"border grasses {seed}", seed=seed + 5)
+    bushes(low, f"border balls {seed}", seed=seed + 30, loose=.15); bushes(tall, f"border shrubs {seed}", seed=seed + 31, loose=.9, spec=dict(kind="leaf", **WILD)); return strip
+
+
+def hills(r=1500, high=150, seed=3):
     """low hills far away, pale with distance"""
     g = np.random.default_rng(seed); n = 260; a = np.linspace(0, 2 * math.pi, n, endpoint=False); ph = g.uniform(0, 6.28, 8); V, F = [], []
     for j, (q, k) in enumerate(((1.0, 0), (1.16, .55), (1.4, 1.0), (1.9, 1.25))):
         h = high * k * (.45 + .22 * np.sin(3 * a + ph[0]) + .16 * np.sin(7 * a + ph[1]) + .10 * np.sin(13 * a + ph[2] + j) + .05 * np.sin(29 * a + ph[3])); V += list(np.c_[r * q * np.cos(a), r * q * np.sin(a), np.maximum(h, 0) - 1.5])
-    F = [(j * n + i, j * n + (i + 1) % n, j * n + n + (i + 1) % n, j * n + n + i) for j in range(3) for i in range(n)]; F = [f[::-1] for f in F]; return _raw("hills", V, F, [stuff.make(dict(kind="lacquer", colour="#8c9a96", gloss=.0))], smooth=True, col=collection("land"))
+    F = [(j * n + i, j * n + (i + 1) % n, j * n + n + (i + 1) % n, j * n + n + i) for j in range(3) for i in range(n)]; F = [f[::-1] for f in F]; return _raw("hills", V, F, [stuff.make(dict(kind="field", green="#64766c", dry="#7b8779", dark="#52645f"))], smooth=True, col=collection("land"))
+
+
+def sight(views):
+    """the ground between each outside camera and what it looks at, and the place where it stands: no shrub grows there"""
+    out = []
+    for v in views: e, t = (np.asarray(v[k][:2], float) for k in ("eye", "to")); d = (t - e) * min(1.0, 14 / np.linalg.norm(t - e)); n = np.array([-d[1], d[0]]) * 18 / v.get("lens", 24); out.append(unary_union([Point(e).buffer(3), Polygon([e, e + d + n, e + d - n]).buffer(.5)]))
+    return unary_union(out) if out else None
 
 
 def shapely_box(p, w, d, a):
@@ -292,19 +424,54 @@ def shapely_box(p, w, d, a):
     return affinity.translate(affinity.rotate(box(-w / 2, -d / 2, w / 2, d / 2), a, use_radians=True, origin=(0, 0)), *p)
 
 
+# ------------------------------------------------------------------ pools
+def pool_sun():
+    """the sun inside a pool. Water bends it: it comes down steeper than outside, so the walls throw short shadows; a second sun with the bent direction lights the shells of the pools only, the first one everything else. Plants throw no shadow into the water
+    (a bent ray would need it at another place than the first sun shows it on the deck)"""
+    sc = bpy.context.scene; suns = [o for o in bpy.data.objects if o.type == "LIGHT" and o.data.type == "SUN"]; b = collection("building"); wet = [o for o in b.objects if any(m and '"water"' in m.get("spec", "") for m in o.data.materials)]; size = lambda o: (np.array(o.bound_box).min(0), np.array(o.bound_box).max(0)); shells = []; bpy.context.view_layer.update()
+    for w in wet:
+        lo, hi = size(w)
+        for o in b.objects:
+            p, q = size(o)
+            if o not in wet and o not in shells and p[2] < lo[2] + .05 and (p[:2] > lo[:2] - 1.2).all() and (q[:2] < hi[:2] + 1.2).all() and (p[:2] < lo[:2] + .05).all() and (q[:2] > hi[:2] - .05).all(): shells.append(o)
+    if not shells or not suns: return shells
+    def group(name, obs, how):
+        c = bpy.data.collections.get(name)
+        if c is None: c = bpy.data.collections.new(name); [c.objects.link(o) for o in obs]; [setattr(q.light_linking, "link_state", how) for q in c.collection_objects]
+        return c
+    dry, inside = group("not the pools", shells, "EXCLUDE"), group("only the pools", shells, "INCLUDE"); walls = bpy.data.collections.get("throws shadow in pools") or bpy.data.collections.new("throws shadow in pools")
+    if b.name not in walls.children: walls.children.link(b)
+    for o in suns:
+        d = o.matrix_world.to_quaternion() @ mathutils.Vector((0, 0, 1)); i = math.acos(max(-1, min(1, d.z))); r = math.asin(math.sin(i) / 1.33); h = mathutils.Vector((d.x, d.y, 0)); h = h.normalized() * math.sin(r) if h.length > 1e-6 else h; l = o.data.copy(); l.angle = math.radians(3.5); l.energy = o.data.energy * .95 * math.cos(i) / math.cos(r); q = bpy.data.objects.new("sun in the water", l); sc.collection.objects.link(q); q.rotation_euler = mathutils.Vector((h.x, h.y, math.cos(r))).to_track_quat("Z", "Y").to_euler()
+        for k in ("only",): q[k] = o.get(k, "")
+        q["full"] = l.energy; o.light_linking.receiver_collection = dry; q.light_linking.receiver_collection = inside; q.light_linking.blocker_collection = walls
+    return shells
+
+
 # ------------------------------------------------------------------ all of it
 def around(g, views):
     """everything outside the walls, the same in every style. g (projects/<p>/scene.py: garden()): plot, road (outlines), z (level of the street), lawn, beds (outlines, or pairs (outline, level)), trees, palms, shrubs (x, y, radius [, level]), bed (x, y, radius, height) of the plants in
-    the beds, drives, first (distance of the first neighbours), levels: f(x, y) -> height of the ground where it is not flat"""
+    the beds, drives, first (distance of the first neighbours), levels: f(x, y) -> height of the ground where it is not flat, border: a planted strip of this width (m) along the inside of the plot line, cut out of the lawn; border_free: ground where it stops"""
     r = np.random.default_rng(7); col = collection("garden"); out = [v for v in views if v.get("room") is None]; at = g.get("levels") or (lambda x, y: g.get("z", 0.0)); z = lambda q, k: q[k] if len(q) > k else at(q[0], q[1]); lawns = g.get("lawn"); lawns = lawns if isinstance(lawns, list) else [(lawns, g.get("z", 0.0))] if lawns is not None else []
+    if g.get("border"):
+        free = unary_union([q for q in (g.get("border_free"),) if q is not None] + [Point(v["eye"][:2]).buffer(2.5) for v in out] + [Point(q[:2]).buffer(.55) for q in [*g.get("trees", []), *g.get("palms", [])]]); line = g["plot"].buffer(-g.get("wall", .2), join_style=2).exterior
+        for k, (a, h) in enumerate(lawns): b = border((a - free) & g["plot"], line, h, seed=4 + k, wide=g["border"]); lawns[k] = (a - b.buffer(.02), h)
+    for k, (a, h) in enumerate(lawns):                          # scraps between steps and walls are no lawn: earth and a few low plants
+        from clay.solid import polys
+        q = [p for p in polys(a) if p.area < 2.4 and g["plot"].contains(p.representative_point())]; lawns[k] = (a - unary_union(q), h)
+        for j, p in enumerate(q):
+            if p.area > .05: soil(p, h + .012, name=f"scrap {k} {j}"); c = np.asarray(p.representative_point().coords[0]); w = min(.32, max(.12, p.buffer(-.12).area ** .5 * .4)); p.area > .25 and bushes([(*c, w, w * 1.3, h)], f"scrap {k} {j}", seed=40, loose=.2)
     for k, (a, h) in enumerate(lawns): lawn(a, h, eyes=[v["eye"] for v in out] or [views[0]["eye"]], near=38 if out else 30, step=.17 if out else .22, seed=k + 1)
     for k, b in enumerate(g.get("beds", [])): b, h = b if isinstance(b, tuple) else (b, g.get("z", 0.0)); soil(b, h + .012, name=f"soil {k}")
     B = g.get("bed", [])
-    if B: lavender(B[::2]); tall_grass(B[1::4]); bushes([(*q[:3], q[3]) for q in B[3::4]], "box balls", seed=6)
-    if g.get("shrubs"): bushes([(q[0], q[1], q[2] * 1.05, 1.25, z(q, 3)) for q in g["shrubs"]], "shrubs", seed=3, leaf_size=.95, dense=1.7)
+    if B:
+        B = [kept_in(q, [b[0] if isinstance(b, tuple) else b for b in g.get("beds", [])]) for q in B]
+        lavender(B[::2]); tall_grass(B[1::4]); bushes([(*q[:3], q[3]) for q in B[3::4]], "box balls", seed=6, loose=.12)
+    if g.get("shrubs"): bushes([(q[0], q[1], q[2] * 1.02, 1.2, z(q, 3)) for q in g["shrubs"]], "shrubs", seed=3, leaf_size=.95, dense=1.7, loose=.45)
     for i, q in enumerate(g.get("trees", [])):
         c, s = plant(("island_tree_01", "island_tree_02", "tree_small_02")[i % 3]); k = 2 * q[2] / max(s[0], s[1]) * 1.12; copies(c, [(q[0], q[1], z(q, 3), r.uniform(0, 6.28), k)], col, f"tree {i}")
     for i, q in enumerate(g.get("palms", [])): copies(palm(i % 3), [(q[0], q[1], z(q, 3), r.uniform(0, 6.28), r.uniform(.94, 1.08))], col, f"palm {i}")
     plot, road = g["plot"], g.get("road"); h = g.get("z", 0.0)
     if road is not None and g.get("pavement", True): pavement(plot, road, g.get("drives", []))
-    ground_plane(h - .02, hole=g.get("hole") or plot.buffer(13.9, join_style=2, mitre_limit=2)); quarter(plot, unary_union([plot.buffer(3)] + ([road] if road is not None else [])), first=g.get("first", 14), z=h)
+    ground_plane(h - .02, hole=g.get("hole") or plot.buffer(13.9, join_style=2, mitre_limit=2)); quarter(plot, unary_union([plot.buffer(2.2)] + ([road] if road is not None else [])), eye=sight(out), first=g.get("first", 14), z=h)
+    pool_sun()

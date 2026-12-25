@@ -1,8 +1,14 @@
 # Scandinavian: light, warm, honest. White walls, pale oak, wool and linen, one dark accent.
 name: scandinavian
+about:
+  palette: ["#f1eee7 wall", "#d0b48a pale oak", "#cbc2b1 oatmeal wool", "#a9b1a1 sage", "#b0845a cognac, only small", "#1f2020 one black line"]
+  woods: one pale oak, everywhere the same tone
+  metal: black, thin; brushed steel only at taps
+  full: two thirds of every wall and every top stay empty
+  never: ["dark or red wood", "high gloss", "gold or brass", "marble with strong veins", "heavy or patterned curtains", "classical mouldings, urns, chandeliers", "more than three colours beside white and oak", "cold white lamps"]
 finishes:
   # ---- outside
-  out/wall:       {kind: render, colour: "#efebe2"}
+  out/wall:       {kind: render, colour: "#efebe2", weather: 1.7, relief: 1.6, edge: .005}
   out/trim:       {kind: render, colour: "#e4dfd4", grain: 260, relief: .6}
   out/eaves:      {kind: lacquer, colour: "#f1eee6", gloss: .25}
   out/chimney:    out/wall
@@ -41,15 +47,15 @@ finishes:
   "*/concrete":   {kind: photo, tex: brushed_concrete_2, to: "#b5b1a9", much: .6, gloss: .3}
   "bath/wall":    {kind: tiles, size: [.075, .30], colour: "#efece4", gloss: .84, joint: .002, grout: "#cfc9bd", shift: .5, hand: 1.3, differ: .15}
   "bath/reveal":  "*/wall"
-  "stair/floor":  {kind: wood, wood: silver_oak_veneer_01, tint: "#efdcc2", gloss: .4}
+  "stair/floor":  {kind: wood, wood: silver_oak_veneer_01, dye: "#cdb38b", depth: 1.3, gloss: .42}
   "stair/wall":   "*/wall"
   "stair/ceiling": "*/ceiling"
   "stair/reveal": "*/wall"
 
 # ---- the family: pale oak, oatmeal wool, linen, one black line
 stuff:
-  wood:    {kind: wood, wood: silver_oak_veneer_01, tint: "#ecd6b6", gloss: .38}
-  front:   {kind: wood, wood: silver_oak_veneer_01, tint: "#ecd6b6", gloss: .38}
+  wood:    {kind: wood, wood: silver_oak_veneer_01, dye: "#d0b48a", depth: 1.15, gloss: .38}
+  front:   {kind: wood, wood: silver_oak_veneer_01, dye: "#d0b48a", depth: 1.15, gloss: .38}
   metal:   {kind: lacquer, colour: "#1f2020", gloss: .5}
   tap:     {kind: metal, colour: "#b9b4ab", gloss: .68}
   trim:    {kind: lacquer, colour: "#f3f0e9", gloss: .45}
@@ -65,7 +71,7 @@ stuff:
   accent:  {kind: cloth, tex: hessian_380, dye: "#b0845a", relief: 1.2}
   sheet:   {kind: cloth, tex: cotton_jersey, dye: "#f1ece2", relief: .5, crease: .35}
   duvet:   {kind: cloth, tex: rough_linen, dye: "#e6dece", relief: 1.0, crease: .5}
-  kitchen: {kind: wood, wood: silver_oak_veneer_01, tint: "#ecd6b6", gloss: .38}
+  kitchen: {kind: wood, wood: silver_oak_veneer_01, dye: "#d0b48a", depth: 1.15, gloss: .38}
   upper:   {kind: lacquer, colour: "#efece4", gloss: .3}
   closet:  {kind: lacquer, colour: "#ece8df", gloss: .3}
   splash:  {kind: tiles, size: [.065, .20], colour: "#ece8dd", gloss: .85, joint: .002, grout: "#d8d3c8", hand: 1, differ: .06}
@@ -81,32 +87,34 @@ stuff:
 pieces:
   sofa3:    {id: B07B4D84F8, seat: .44, back: .30, arm: .10, dye: [{under: .125, colour: "#1f2020", cloth: false}, {colour: "#cbc2b1", depth: .8}]}
   sofa2:    {id: B07B4FZK8X, seat: .44, back: .28, arm: .10, dye: [{under: .125, colour: "#1f2020", cloth: false}, {colour: "#cbc2b1", depth: .8}]}
-  armchair: {id: B071J7Q9X4, dye: [{sat: .66, colour: "#cfa67a", depth: .7, cloth: false}, {colour: "#a9b1a1", depth: .45}]}
-  coffee:   {id: B072ZK885D, dye: [{colour: "#d8b88c", depth: .9, cloth: false}]}
+  armchair: {id: B071J7Q9X4, dye: [{sat: .66, colour: "#c9a97c", depth: .6, cloth: false}, {colour: "#a9b1a1", depth: .45}]}
+  coffee:   {id: B072ZK885D, dye: [{colour: "#cfb389", depth: .5, cloth: false}]}
   side:     {id: B07B7J5XSQ}
   floorlamp: {id: B07374K536, own: true}
-  plant:    {id: potted_plant_02, high: .95, dye: [{hue: [0, .10], sat: .35, colour: "#e2ddd2", depth: .5, cloth: false}]}
-  plant2:   {id: potted_plant_01, high: 1.5, dye: [{hue: [0, .10], sat: .35, colour: "#e2ddd2", depth: .5, cloth: false}]}
-  table:    {id: B075YMXWZC, most: .25, dye: [{colour: "#cfa877", cloth: false, depth: .8}]}
-  chair:    {id: B084RZVHD2, dye: [{sat: .45, colour: "#d2ab79", depth: .8, cloth: false}]}
-  table_small: {id: B075YMXWZC, most: .25, dye: [{colour: "#cfa877", cloth: false, depth: .8}]}
-  sideboard: {id: B07HSLVMP2, w: 1.6, dye: [{colour: "#d8bd96", cloth: false, depth: .7}]}
-  console:  {id: B07VDD563W, w: 1.2}
-  night:    {id: B07RR3K7M8, own: true, dye: [{colour: "#d9bb90", cloth: false, depth: .8}]}
+  plant:    {id: potted_plant_01, part: [leaves, stem], high: .85, planter: {r: .16, high: .30, form: taper, mat: pot}}
+  plant2:   {id: pachira_aquatica_01, part: [_d], high: 1.45, planter: {r: .19, high: .36, form: basket}}
+  table:    {id: B075YMXWZC, most: .25, dye: [{colour: "#cdb187", cloth: false, depth: .6}]}
+  chair:    {id: B084RZVHD2, dye: [{sat: .45, colour: "#cdb187", depth: .6, cloth: false}]}
+  table_small: {id: B075YMXWZC, most: .25, dye: [{colour: "#cdb187", cloth: false, depth: .6}]}
+  sideboard: {id: B07HSLVMP2, w: 1.6, dye: [{colour: "#cfb389", cloth: false, depth: .6}]}
+  console:  {id: B07QGG24Z5, w: 1.25, dye: [{sat: .28, colour: "#d9bb90", cloth: false, depth: .8}]}
+  night:    {id: B07RR3K7M8, own: true, dye: [{colour: "#cfb389", cloth: false, depth: .6}]}
   tablelamp: {id: B0825CP3NS, own: true}
-  desk:     {id: B07K6N3XKZ, dye: [{colour: "#d9bb90", cloth: false, depth: .8}]}
-  deskchair: {id: B084RZVHD2, dye: [{sat: .45, colour: "#d2ab79", depth: .8, cloth: false}]}
+  desk:     {id: B07K6N3XKZ, dye: [{colour: "#cfb389", cloth: false, depth: .6}]}
+  deskchair: {id: B084RZVHD2, dye: [{sat: .45, colour: "#cdb187", depth: .6, cloth: false}]}
   pendant_table: {shade: dome, size: .40, drop: 1.05, count: 2, mat: shade}
   pendant:  {shade: paper, size: .60, drop: .55}
+  pendant_hall: {shade: paper, size: .44, drop: .45, kelvin: 3000}
 decor:
-  rug:      {how: loop, in: .52}
-  bed:      {frame: wood, mat: wood, head: .96, duvet: duvet, accent: accent, throw_mat: wool}
+  rug:      {how: tuft, art: B0719STF79, in: .40}
+  bed:      {frame: wood, mat: wood, head: .96, duvet: [duvet, sheet, duvet], accent: [accent, wool, linen], throw_mat: [wool, accent, knit]}          # a list: every bedroom takes the next one
   kitchen:  {fronts: slab, pull: none, top: .02, oven_under: false, upper_mat: upper, tall_mat: upper, shelf: true}
   closet:   {how: slab, pull: bar}
   fruit:    "#e0b93a"
   cushions: [{mat: linen, size: [.50, .50]}, {mat: wool, size: [.45, .45]}, {mat: accent, size: [.50, .34]}, {mat: knit, size: [.48, .48]}]
   curtains: {side: .30, over: .16, sheer: true, stack: .24}
-  books:    ["#d8cfc0", "#7d8b83", "#b9a58c", "#efe9dd", "#4c4f50"]
+  runner:   {how: flat, colour: "#b3a48b", wide: .80, long: 2.7}
+  books:    ["#d8cfc0", "#7d8b83", "#b9a58c", "#efe9dd", "#7f8785"]
   art:      shapes
   stems:    leaf
   vase:     round

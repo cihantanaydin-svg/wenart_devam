@@ -1,0 +1,157 @@
+"""A small cloth solver in numpy. A sheet is a grid of points that keeps the lengths of its pattern, falls, lies on things and on itself; two sheets sewn at the edge are a bag that keeps its volume.
+Fine grids (8 to 15 mm) settle in seconds, that is where seams pucker and wool falls into small folds. Results are stored: the same cloth is not computed twice."""
+from __future__ import annotations
+import hashlib, math, os
+import numpy as np
+
+VERSION = 1                                                     # another number here: every stored cloth is computed again
+
+
+class Solid:
+    """what the cloth lies on: a grid of distances to the surface of some objects, negative inside. Closed meshes are taken as they are; library models with open shells are solid below their top"""
+    def __init__(self, obs, cell=.02, near=.09, low=None):
+        import bpy
+        from mathutils.bvhtree import BVHTree
+        from scipy import ndimage as nd
+        bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); V, T, sets = [], [], []; n = 0; key = hashlib.sha256(repr((cell, near, low, VERSION)).encode())
+        for o in obs:
+            if o.type != "MESH" or not len(o.data.polygons): continue
+            e = o.evaluated_get(dg); m = e.to_mesh(); m.calc_loop_triangles(); v = np.empty(len(m.vertices) * 3, np.float32); m.vertices.foreach_get("co", v); M = np.array(o.matrix_world); v = v.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3]; t = np.empty(len(m.loop_triangles) * 3, np.int32); m.loop_triangles.foreach_get("vertices", t); t = t.reshape(-1, 3); e.to_mesh_clear()
+            if np.linalg.det(M[:3, :3]) < 0: t = t[:, ::-1]
+            key.update(np.round(v, 3).astype(np.float32).tobytes()); E = np.sort(np.vstack([t[:, :2], t[:, 1:], t[:, ::2]]), axis=1); _, c = np.unique(E, axis=0, return_counts=True); sets.append((BVHTree.FromPolygons(v.tolist(), t.tolist()), bool((c == 2).all()), v.min(0), v.max(0))); V.append(v); T.append(t + n); n += len(v)
+        self.key = key.hexdigest(); V = np.vstack(V); self.c = cell; self.lo = lo = V.min(0) - near - 2 * cell; hi = V.max(0) + near + 2 * cell; N = np.ceil((hi - lo) / cell).astype(int) + 1; full = np.zeros(N, bool); z = lo[2] + cell * np.arange(N[2])
+        for tree, closed, a, b in sets:                         # which grid points lie inside: a ray down every column
+            for i in range(max(0, int((a[0] - lo[0]) / cell)), min(N[0], int((b[0] - lo[0]) / cell) + 2)):
+                for j in range(max(0, int((a[1] - lo[1]) / cell)), min(N[1], int((b[1] - lo[1]) / cell) + 2)):
+                    p = [float(lo[0] + cell * i) + 1e-5, float(lo[1] + cell * j) + 1e-5, float(b[2]) + .01]; deep, top = 0, None
+                    for _ in range(60):
+                        h, q, _, _ = tree.ray_cast(p, (0, 0, -1))
+                        if h is None: break
+                        if not closed: full[i, j] |= (z < h.z) & (z > (a[2] if low is None else low)); break
+                        if deep <= 0 < deep + (1 if q.z > 0 else -1): top = h.z
+                        was = deep; deep += 1 if q.z > 0 else -1
+                        if was > 0 >= deep and top is not None: full[i, j] |= (z < top) & (z > h.z)
+                        p[2] = h.z - 1e-5
+        d = np.where(full, -(nd.distance_transform_edt(full) - .5), nd.distance_transform_edt(~full) - .5) * cell; tree = BVHTree.FromPolygons(V.tolist(), np.vstack(T).tolist()); I = np.argwhere((np.abs(d) < 2.6 * cell)); sign = np.where(full[tuple(I.T)], -1.0, 1.0)
+        d[tuple(I.T)] = sign * np.array([(tree.find_nearest(p)[3] or 0.0) for p in (lo + cell * I).tolist()]); self.d = d.astype(np.float32); self.n = np.array(N)
+
+    def at(self, P):
+        """distance to the surface at points (n, 3)"""
+        q = (P - self.lo) / self.c; i = np.clip(np.floor(q).astype(np.int32), 0, self.n - 2); f = np.clip(q - i, 0, 1).astype(np.float32); s1 = int(self.n[2]); s0 = int(self.n[1]) * s1; k = i[:, 0] * s0 + i[:, 1] * s1 + i[:, 2]; D = self.d.ravel(); x, y, z = f.T
+        c00 = D[k] * (1 - z) + D[k + 1] * z; c01 = D[k + s1] * (1 - z) + D[k + s1 + 1] * z; c10 = D[k + s0] * (1 - z) + D[k + s0 + 1] * z; c11 = D[k + s0 + s1] * (1 - z) + D[k + s0 + s1 + 1] * z; d = (c00 * (1 - y) + c01 * y) * (1 - x) + (c10 * (1 - y) + c11 * y) * x; o = q - np.clip(q, 0, self.n - 1); return d + np.sqrt((o * o).sum(1)) * self.c
+
+    def out(self, P):
+        """the way out of the solid at these points"""
+        e = .7 * self.c; g = np.stack([self.at(P + v) - self.at(P - v) for v in (np.eye(3, dtype=np.float32) * e)], axis=1); return g / np.maximum(np.linalg.norm(g, axis=1), 1e-6)[:, None]
+
+
+def _pull(A, B, l, k, squeeze=1.0, stick=False):
+    """points A and B come back to their distance l. squeeze below 1: they give way when pushed together; stick: only pushed apart, never pulled"""
+    D = B - A; r = np.sqrt(np.einsum("...i,...i", D, D)) + 1e-9; c = (r - l) / r * (.5 * k)
+    if stick: c = np.minimum(c, 0)
+    elif squeeze < 1: c = np.where(c < 0, c * squeeze, c)
+    D *= c[..., None]; A += D; B -= D
+
+
+def areas(X):
+    """the area vector of every point of the sheets"""
+    a, b = np.empty_like(X), np.empty_like(X); a[:, :, 1:-1] = X[:, :, 2:] - X[:, :, :-2]; a[:, :, 0] = X[:, :, 1] - X[:, :, 0]; a[:, :, -1] = X[:, :, -1] - X[:, :, -2]; b[:, 1:-1] = X[:, 2:] - X[:, :-2]; b[:, 0] = X[:, 1] - X[:, 0]; b[:, -1] = X[:, -1] - X[:, -2]; N = np.cross(a, b) * .25
+    if len(X) == 2: N[1] *= -1
+    return N
+
+
+def settle(X, D, solid=None, secs=1.0, sub=1200, g=9.8, stretch=1.0, squeeze=1.0, shear=.25, bend=.05, bend2=0.0, gap=.004, own=0.0, mu=.6, drag=2.0, stuff=None, fill=.25, air=0.0, weld=None, pin=None, keep=None, hold=0.0, tie=None, tied=0.0, stop=.4, ease=None, limp=None, name="", store=None):
+    """X (sheets, rows, columns, 3): where the points start; D (rows, columns, 2): the pattern, it gives the lengths. gap: how far the points stay off the solid (minus: they sink in); own: distance the cloth keeps to itself; stuff, fill: how thick the filling between two sheets is at every point, how firmly it pushes; air: pressure as well;
+    weld: points where the two sheets are sewn together; pin: points that do not move; keep, hold: a filling remembers this shape, how strongly; tie, tied: a place every point is drawn to; squeeze below 1: the threads give way when pushed together; stop: damping at the end; ease (rows, columns[, 2]): how much longer (minus: shorter, as in a seam) the threads are than the pattern, across and along; limp (0 to 1 per point): where the stiffness against bending is lost, as in an ironed fold"""
+    X = np.array(X, np.float32); D = np.asarray(D, np.float32); path = None
+    if store:
+        h = hashlib.sha256(X.tobytes() + D.tobytes() + (solid.key if solid else "").encode() + repr((VERSION, secs, sub, g, stretch, squeeze, shear, bend, bend2, gap if np.ndim(gap) == 0 else float(np.sum(gap)), own, mu, drag, air, fill, hold, tied, stop, name)).encode() + b"".join(np.asarray(q).tobytes() for q in (weld, pin, keep, ease, stuff, tie, limp) if q is not None)); path = f"{store}/{h.hexdigest()[:24]}.npy"
+        if os.path.exists(path): return np.load(path)
+    L, ny, nx, _ = X.shape; dt = 1.0 / sub; V = np.zeros_like(X); n = L * ny * nx; S = slice; links = []; E = None if ease is None else np.broadcast_to(np.asarray(ease, np.float32)[..., None] if np.ndim(ease) == 2 else ease, (ny, nx, 2)); long = lambda a, b, ax=None: np.sqrt(((D[b] - D[a]) ** 2).sum(-1)) * np.float32(1 if E is None else 1 + .5 * (E[a] + E[b])[..., ax] if ax is not None else 1 + .5 * (E[a] + E[b]).mean(-1))
+    for step, k in ((1, stretch), (2, bend), (4, bend2)):       # threads, then stiffness against bending over two and four cells; in colours: no point twice at a time
+        for c in range(2 * step if k else 0):
+            for ax, m in ((1, nx), (0, ny)):
+                a, b = S(c, m - step, 2 * step), S(c + step, m, 2 * step); a, b = ((S(None), a), (S(None), b)) if ax else ((a,), (b,)); links.append((X[(S(None), *a)], X[(S(None), *b)], long(a, b, 1 - ax), k if limp is None or step == 1 else k * (1 - np.maximum(limp[a], limp[b])).astype(np.float32), squeeze, step > 1))
+    for c in (0, 1) if shear else ():
+        r0, r1 = S(c, ny - 1, 2), S(c + 1, ny, 2); links += [(X[:, r0, a], X[:, r1, b], long((r0, a), (r1, b)), shear, 1.0, False) for a, b in ((S(0, nx - 1), S(1, nx)), (S(1, nx), S(0, nx - 1)))]
+    links = [q for q in links if q[0].size]
+    fixed = X[:, pin].copy() if pin is not None else None; G = np.float32(g * dt * dt); steps = int(secs * sub); pairs = None; near = None; flat = np.tile(D.reshape(-1, 2), (L, 1)); sheet = np.repeat(np.arange(L), ny * nx); gp = np.broadcast_to(np.asarray(gap, np.float32), (L, ny, nx)).reshape(-1)
+    cell2 = float(np.linalg.norm(D[ny // 2, nx // 2 + 1] - D[ny // 2, nx // 2]) * np.linalg.norm(D[ny // 2 + 1, nx // 2] - D[ny // 2, nx // 2])); stuff = None if stuff is None else np.asarray(stuff, np.float32)
+    tie = None if tie is None else np.asarray(tie, np.float32)
+    if keep is not None: keep = np.asarray(keep, np.float32); k0 = keep.reshape(-1, 3) - keep.reshape(-1, 3).mean(0)
+    for it in range(steps):
+        t = it / steps; P = X.copy(); q = drag if t < 1 - stop else drag + 14.0 * (t - 1 + stop) / max(stop, 1e-6); V *= 1 - min(q * dt, .5); X += V * dt; X[..., 2] -= G
+        for q in links: _pull(*q)
+        if stuff is not None: _pull(X[0], X[1], stuff * min(1.0, .1 + 2.2 * t), fill, .5)
+        if air: X += areas(X) * np.float32(air * dt * dt / cell2)
+        if weld is not None: m = X[:, weld].mean(0); X[:, weld] = m
+        if hold and it % 4 == 0: F = X.reshape(-1, 3); c = F.mean(0); U, _, W = np.linalg.svd((F - c).T @ k0); R = U @ np.diag([1, 1, np.sign(np.linalg.det(U @ W))]) @ W; F += ((k0 @ R.T.astype(np.float32)) + c - F) * np.float32(hold)
+        if tie is not None: X += (tie - X) * np.float32(tied)
+        F = X.reshape(-1, 3)
+        if own:
+            if it % 10 == 0:
+                from scipy.spatial import cKDTree
+                pr = cKDTree(F).query_pairs(own * 1.6, output_type="ndarray"); far = ((flat[pr[:, 0]] - flat[pr[:, 1]]) ** 2).sum(1) > (own * 1.9) ** 2; pairs = pr[far]
+            if len(pairs):
+                a, b = pairs.T; d = F[b] - F[a]; r = np.sqrt((d * d).sum(1)) + 1e-9; m = r < own
+                if m.any():
+                    a, b, d, r = a[m], b[m], d[m], r[m]; w = d * ((own - r) / r * .5)[:, None]; cnt = np.bincount(np.r_[a, b], minlength=n); idx = np.r_[a, b]; q = np.vstack([-w, w]); rel = ((F[b] - P.reshape(-1, 3)[b]) - (F[a] - P.reshape(-1, 3)[a])) * .10; q += np.vstack([rel, -rel])
+                    for c in range(3): F[:, c] += (np.bincount(idx, q[:, c], n) / np.maximum(cnt, 1) * np.minimum(cnt, 1.6)).astype(np.float32)
+        if solid is not None:
+            if it % 8 == 0: near = np.flatnonzero(solid.at(F) < gp + .03)
+            if len(near):
+                Q = F[near]; d = solid.at(Q) - gp[near]; m = d < 0
+                if m.any(): i = near[m]; Q = Q[m]; d = d[m]; u = solid.out(Q); Q = Q - u * d[:, None]; w = Q - P.reshape(-1, 3)[i]; w -= u * (w * u).sum(1)[:, None]; r = np.sqrt((w * w).sum(1)) + 1e-9; F[i] = Q - w * np.minimum(1.0, mu * -d / r + .02)[:, None]
+        if pin is not None: X[:, pin] = fixed
+        V = (X - P) * np.float32(sub)
+    if path: os.makedirs(store, exist_ok=True); np.save(path, X)
+    return X
+
+
+class Room:
+    """a wall behind (its face at y, the room before it) and the floor at z, as a solid"""
+    def __init__(self, y, z): self.y, self.z = y, z; self.key = f"room {y:.4f} {z:.4f}"
+
+    def at(self, P): return np.minimum(self.y - P[:, 1], P[:, 2] - self.z)
+
+    def out(self, P): u = np.zeros_like(P); k = self.y - P[:, 1] < P[:, 2] - self.z; u[k, 1] = -1; u[~k, 2] = 1; return u
+
+
+class Solids:
+    """several solids as one, so that a growing pile need not be measured again"""
+    def __init__(self, *s): self.s = [q for q in s if q is not None]; self.key = "".join(q.key for q in self.s)
+
+    def at(self, P): return np.min([q.at(P) for q in self.s], axis=0)
+
+    def out(self, P): d = np.argmin([q.at(P) for q in self.s], axis=0); u = np.zeros_like(P); [u.__setitem__(d == k, q.out(P[d == k])) for k, q in enumerate(self.s) if (d == k).any()]; return u
+
+
+def lean(P, solid, back=(0, 1), sink=.008, most=.45):
+    """moves a stiff thing (sheets of points) down until it stands and back until it leans on something -> its new place"""
+    P = np.array(P, np.float32); F = P.reshape(-1, 3); b = np.array([*back, 0], np.float32); gone = 0.0
+    for _ in range(80):                                         # what starts inside something comes forward first
+        s = float(solid.at(F).min()) + sink
+        if s >= 0: break
+        F -= b * min(max(-s, .004), .04)
+    for _ in range(6):
+        for way, lim in ((np.array([0, 0, -1], np.float32), 9.0), (b, most)):
+            q = 0.0
+            for _ in range(60):
+                s = float(solid.at(F).min()) + sink
+                if s < 5e-4 or (way is b and gone + q + s > lim): break
+                F += way * s; q += s
+            gone += q if way is b else 0
+        s = float(solid.at(F).min()) + sink
+        if s > -5e-4: F -= b * .002; gone -= .002                # a hair off the back, then down again
+    return P
+
+
+def flat(w, l, cell):
+    """a pattern: rows along l, columns along w, its middle at 0"""
+    nx, ny = max(6, round(w / cell) + 1), max(6, round(l / cell) + 1); return np.stack(np.meshgrid(np.linspace(-w / 2, w / 2, nx), np.linspace(-l / 2, l / 2, ny)), axis=-1)
+
+
+def smooth(X, k=1):
+    """takes the last roughness of the grid out"""
+    for _ in range(k): Y = X.copy(); Y[..., 1:-1, :] = .5 * X[..., 1:-1, :] + .25 * (X[..., 2:, :] + X[..., :-2, :]); X = Y.copy(); X[..., 1:-1, :, :] = .5 * Y[..., 1:-1, :, :] + .25 * (Y[..., 2:, :, :] + Y[..., :-2, :, :])
+    return X

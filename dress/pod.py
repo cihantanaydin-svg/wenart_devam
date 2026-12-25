@@ -204,6 +204,21 @@ def setup():
     v = im.version("bpy"); return sh(SETUP % (v, ".".join(v.split(".")[:2])))
 
 
+def lend(blend, out, width, samples, views):
+    """a small test picture for whoever asks for one on this machine: when a pod is running it does the work, one after the other. False = no pod, do it yourself"""
+    import fcntl, hashlib
+    if not os.path.exists(KEEP): return False
+    with open(os.path.join(os.path.dirname(KEEP), "pod.lock"), "w") as l:
+        fcntl.flock(l, fcntl.LOCK_EX)
+        try: door("state", tries=2, timeout=15).read()
+        except Exception: return False
+        f = "/tmp/" + hashlib.md5(f"{os.path.abspath(blend)} {os.path.getmtime(blend)}".encode()).hexdigest()[:12] + ".blend"; have = sh(f"ls {f} && ls /opt | grep -q blender && which blender", quiet=True, every=1)[0] == 0
+        if not have: sh("ls -t /tmp/*.blend | tail -n +6 | xargs -r rm", quiet=True, every=1); put(blend, f)
+        put(os.path.join(HERE, "shot.py"), "/tmp/shot.py"); d = "/tmp/out" + secrets.token_hex(3); sh(f"mkdir -p {d}; blender -b --factory-startup --python /tmp/shot.py -- {f} {d} {width} {samples} " + " ".join(views) + f" 2>&1 | tee {d}/log | grep --line-buffered -E '^@|Error|error|Stop|File'", every=2)
+        for v in views: get(f"{d}/{v}.png", f"{out}/{v}.png")
+        return True
+
+
 def render(blend, jobs, width=2560, samples=600, sent=False):
     """jobs: [(view, file here)]. The scene holds one scene camera per view (see dress/render.py pack)"""
     if not sent: put(blend, "/tmp/scene.blend")
