@@ -274,7 +274,7 @@ class Furnish:
 
     def free_walls(self, r, least=1.0, low=1.15):
         """stretches of wall without window, door or tall furniture -> [(edge, from, to)], longest first"""
-        out = []; tall = [_foot(i).buffer(.12) for i in self.items if i.room == r.key and i.kind in ("closet", "shower", "tall", "tv", "dresser")]
+        out = []; tall = [_foot(i).buffer(.12) for i in self.items if i.room == r.key and i.kind in ("closet", "shower", "tall", "tv", "dresser", "shelf")]
         for e in _edges(r.area.simplify(.06)):
             a, b, n = e; L = np.linalg.norm(b - a); u = (b - a) / L; cut = [(0, .12), (L - .12, L)]
             for q in self.gap[r.key]:

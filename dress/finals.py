@@ -3,7 +3,7 @@
     python3 -m dress.finals <project> sheets [view,view]
 Pictures: <work>/<project>/render/final/<style>/<view>.jpg and .../sheets/<view>.jpg. A picture that is there and newer than its scene is not made again (--again makes it)."""
 from __future__ import annotations
-import glob, importlib, os, subprocess, sys, time
+import glob, importlib, os, shutil, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -17,12 +17,14 @@ def out(p): return importlib.import_module(f"projects.{p}.model").OUT
 def pack(p, style, views, tries=3):
     """one scene at a time on this machine (DRESS_LOCK: the name of another lock, for a second row beside it); a killed one (memory) is tried again"""
     f = f"{out(p)}/render/{style}.blend"; log = f"{out(p)}/render/{style}.log"; os.makedirs(os.path.dirname(f), exist_ok=True)
+    src = [f"{ROOT}/styles/{style}.yaml", f"{ROOT}/projects/{p}/scene.py", f"{ROOT}/projects/{p}/views.py"] + [q for q in glob.glob(f"{ROOT}/dress/*.py") if os.path.basename(q) not in ("shot.py", "finish.py", "finals.py", "pod.py", "assets.py")]
+    if os.path.exists(f + ".views") and os.path.exists(f) and set(views) <= set(open(f + ".views").read().split(",")) and os.path.getmtime(f) > max(map(os.path.getmtime, src)): print(f"  {p} {style}: the packed scene is still good", flush=True); return f
     room = lambda: int(next(x for x in open("/proc/meminfo") if x.startswith("MemAvailable")).split()[1]) / 1e6
     for k in range(tries):
         while room() < 7: time.sleep(10)                     # a scene needs about 5 GB to build
         with open(log, "w") as l: r = subprocess.run(["flock", os.path.join(os.path.dirname(out(p)), os.environ.get("DRESS_LOCK", "scene.lock")), sys.executable, "-m", "dress.render", p, style, "pack", ",".join(views), f], stdout=l, stderr=subprocess.STDOUT, cwd=ROOT).returncode
         t = [x for x in open(log).read().splitlines() if x.startswith(("  !", "lock test", "  packed", "furniture"))]; print("\n".join(t[-12:]), flush=True)
-        if r == 0: return f
+        if r == 0: open(f + ".views", "w").write(",".join(views)); return f
         if r > 0: raise SystemExit(f"{p} {style}: no scene, see {log}")
         time.sleep(30)
     raise SystemExit(f"{p} {style}: killed {tries} times")
@@ -37,7 +39,8 @@ def pictures(p, style, f, views, width, samples):
     with ThreadPoolExecutor(n) as ex: ok = all(ex.map(lambda k: pod.lend(f, raw, width, samples, views[k::n]), range(n)))          # each card takes its share
     if not ok: raise SystemExit("no pod is running: python3 -m dress.pod start --minutes 240 --idle 25 --why ..")
     for v in views: finish(Image.open(f"{raw}/{v}.png").convert("RGB")).save(f"{d}/{v}.jpg", quality=94, subsampling=0)
-    os.remove(f); print(f"  {p} {style}: {len(views)} pictures of {width} px in {time.time() - t:.0f} s  {d}", flush=True)
+    if shutil.disk_usage(f).free < 14e9: os.remove(f)          # kept while there is room: a change of the light alone needs no new scene
+    print(f"  {p} {style}: {len(views)} pictures of {width} px in {time.time() - t:.0f} s  {d}", flush=True)
 
 
 def sheets(p, views=None, cols=2, w=1280):

@@ -58,7 +58,7 @@ def layout(site):
     x0, y0, x1, y1 = b["ground/office2"]; e = H.twog(H.BODY).bounds[2] - .25          # e: inner face of the east wall
     desks(g, 28.6, 43.0, 3); desks(g, 34.7, 43.0, 3); desks(g, 38.1, 43.0, 3); g.item("shelf", (e - .36, 41.2, e - .01, 43.8), "-x"); g.item("shelf", (e - .36, 46.4, e - .01, 49.0), "-x")
     g.item("meeting", (34.4, 50.35, 37.0, 51.4), "-y", seats=8)          # at the high glass
-    g.item("reception", (23.95, 28.8, 26.75, 29.6), "-y"); g.item("sofa2", (30.52, 26.75, 31.42, 28.45), "-x"); g.item("coffee", (29.25, 27.1, 29.85, 28.1), "-x"); g.item("armchair", (27.95, 26.65, 28.75, 27.45), "+x"); g.item("armchair", (27.95, 27.85, 28.75, 28.65), "+x")
+    g.item("reception", (23.95, 28.8, 26.75, 29.6), "-y"); g.item("sofa2", (30.40, 26.75, 31.30, 28.45), "-x"); g.item("coffee", (29.25, 27.1, 29.85, 28.1), "-x"); g.item("armchair", (27.95, 26.65, 28.75, 27.45), "+x"); g.item("armchair", (27.95, 27.85, 28.75, 28.65), "+x")
     desks(g, 13.0, 43.0, 2); desks(g, 13.0, 34.0, 2)
     x0, y0, x1, y1 = b["first/meeting"]; f.item("meeting", (26.85, 50.8, 29.35, 51.9), "-y", seats=8); f.item("shelf", (x0 + .01, 50.2, x0 + .36, 52.8), "+x"); PLANS.update(ground=g, first=f); return g.items + f.items
 
@@ -71,7 +71,7 @@ def room_of(F, g):
 def outside(F):
     """on the terrace of the court sofas and olives, two large pots at the entrance; lamps in the corridors and offices one sees through the court glass, the high glass and round the gallery. Lamps go up to the ceiling that is really over them (the rooms behind the high glass are two storeys high) and hang nowhere in a stair; the curtains behind the other 60 windows do without their finest folds: nobody sees them from the street"""
     F.lounge(24.3, 39.0, 5.5, 180, w=2.0, chairs=((-1.7, -1.5, 90), (1.7, -1.5, 270)), table=(0, -1.5)); [F.pot_out(x, y, 5.5, k, 1.9, size=1.3) for k, (x, y) in enumerate(((21.8, 41.2), (28.4, 41.2), (28.4, 35.4), (21.8, 31.6)))]; F.pot_out(28.4, 38.3, 5.5, 5, size=1.2, grass=True); F.pot_out(21.8, 36.4, 5.5, 6, size=1.2, grass=True)
-    for x, k in ((20.9, 1), (28.0, 2)): F.pot_out(x, 20.3, 0, k, 1.7, size=1.2)
+    for x, k in ((24.1, 1), (28.05, 2)): F.pot_out(x, 20.5, 0, k, 1.7, size=1.2)          # beside the two doors
     for r in [F.rooms["first/hol"], F.rooms["first/hol2"], *(r for r in F.rooms.values() if r.storey == "mezz" and r.area.intersection(UNDER).area > 5)]: x0, y0, x1, y1 = r.area.bounds; F.spots(r, [(x, y) for x in np.arange(x0 + 1.1, x1, 2.2) for y in np.arange(y0 + 1.4, y1, 2.8) if r.area.buffer(-.3).contains(Point(x, y))], 3600)
     r = F.rooms["ground/office2"]; [F.pot(r, x, y, n, k) for k, (x, y, n) in enumerate(((23.65, 30.9, "plant2"), (32.75, 27.6, "plant2"), (28.75, 33.3, "plant"), (32.85, 36.2, "plant2"), (30.2, 51.4, "plant2"), (39.9, 51.0, "plant2")))]
     gone = []
@@ -81,6 +81,7 @@ def outside(F):
             r = room_of(F, g); x, y = g.root.location[:2]; h = F.ray((x, y, r.z0 + 1.3), (0, 0, 1), 9)
             if h and h[0] > .8: g.root.location.z = r.z0 + 1.3 + h[0]
             else: gone += g.obs; F.made.remove(g)
+        elif g.name == "picture" and any(i.kind == "shelf" and Point(i.x, i.y).distance(Point(g.root.location[:2])) < i.w / 2 for i in F.items): gone += g.obs; F.made.remove(g)          # it hung behind a bookcase
         elif g.name == "handle" and g.root.location.z < room_of(F, g).z0 + .1: gone += g.obs; F.made.remove(g)          # the pull of a glass door: the court glass is fixed
         elif g.name == "curtains" and room_of(F, g).key not in FURNISHED: [o.modifiers.clear() for o in g.obs]
     K.bpy.data.batch_remove([*gone, *{o.data for o in gone if o.type == 'MESH' and o.data.users == 1}])
