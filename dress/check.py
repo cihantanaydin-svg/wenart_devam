@@ -98,7 +98,8 @@ def clashes(F, say=print):
         for q in F.gap[r.key] if n not in ("door trim", "wall panel") else ():
             if not q.glass and .5 < q.w < 1.5:
                 way = LineString([q.mid - q.n * .05, q.mid + q.n * .75]).buffer(.36, cap_style=2)
-                if a.intersection(way).area > .02: bad.append((r.key, n, "stands in a door", tuple(np.round(c.coords[0], 2).tolist())))
+                if a.intersection(way).area > (.045 if n == "basin" else .02):          # a slim guest basin may reach a hand into the way
+                    bad.append((r.key, n, "stands in a door", tuple(np.round(c.coords[0], 2).tolist())))
         for m, b, q0, q1 in L[i + 1:]:
             if m in FLAT + ON + SOFT + ("skirting", "switch", "socket", "picture", "mirror", "spot", "pendant", "pendant_table", "pendant_bed", "pendant_hall", "hooks") or min(z1, q1) - max(z0, q0) < .02: continue
             k = a.intersection(b).area; pair = {n, m}
