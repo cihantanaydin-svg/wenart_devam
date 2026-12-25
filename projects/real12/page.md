@@ -139,7 +139,7 @@ They found no mistake in the building, only finish work.
 | first, second, third floor, roof storey | 0.0 m | 0 m |
 | roof | 0.0 m | see below |
 | section A-A | 0.0 m | 46.5 m: stair -4.00 to 0.00 (19.9), slab over the court (8.2), store wall (7.2), parapets (5.6), glass wall in the ground floor (5.2), slab ends (0.3) |
-| section B-B | 0.0 m | 47 m: toilets (15.2), level roof beside the towers (9.9), lintels drawn inside walls (4.5), wall in the car park (4.4), landing after 8 risers (3.2), smaller ones |
+| section B-B | 0.0 m | 48 m: toilets (15.2), level roof beside the towers (11.3), lintels drawn inside walls (4.5), wall in the car park (4.4), landing after 8 risers (3.2), smaller ones |
 | south facade | 0.0 m | 177 m: windows of the lift halls and their band 20 cm wider than on all plans (78), edges of the stair projections 15 to 20 cm beside the plans (26), ground line (22), edge of an older vault (17), lower edge of the roof slab over the court glass (8), smaller ones |
 | north facade | 0.0 m | 187 m: frames of the north glass drawn wider than the space between the columns (140), ground line (32), smaller ones |
 | east facade | 0.3 m | 179 m: windows of the mezzanine copied from the west side (70), WC windows (41), corner glass behind the escape house (22), top of the gable walls 2.5 cm lower than in section A-A (20), smaller ones |

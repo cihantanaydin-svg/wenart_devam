@@ -56,7 +56,7 @@ Cars, kitchen and bathroom fittings, floor tiles, air ducts, rain and sewer pipe
 | floors 1, 2, 3 | 1125, 1172, 1158 m | 621, 625, 654 m | 0 | 0.0 m | 0 m |
 | attic and roof | 527 m | 338 m | 0 | 0.0 m | 0 m |
 | section A-A | 2748 m | 2520 m | 294 m (doors, ramp) | 0.0 m | 32 m |
-| section B-B | 2608 m | 2424 m | **896 m** | 0.0 m | 7 m |
+| section B-B | 2608 m | 2426 m | **896 m** | 0.0 m | 5 m |
 | front facade | 1705 m | 1621 m | 62 m | 0.0 m | 16 m |
 | right facade | 1660 m | 1533 m | 140 m | 0.0 m | 19 m |
 | rear facade | 1639 m | 1564 m | 106 m | 0.0 m | 12 m |
