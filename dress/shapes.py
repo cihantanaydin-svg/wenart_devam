@@ -1,6 +1,6 @@
 """Shapes for things we make ourselves. Every maker works in the frame of the thing: x to the right, front towards -y, z up from the floor, metres. Each mesh gets the map "m" in metres, wood grain along x of the map."""
 from __future__ import annotations
-import math
+import contextlib, math
 import numpy as np
 import bpy, bmesh, mathutils
 from shapely.geometry import Polygon
@@ -11,10 +11,11 @@ class Group:
     """the pieces of one thing. put(): placed in the room; everything is parented to one empty"""
     def __init__(self, name, col=None):
         from .build import collection
-        self.name, self.col, self.obs = name, col or collection("furniture"), []; self.rng = np.random.default_rng(abs(hash(name)) % 2 ** 32 if False else sum(map(ord, name)) * 7919)
+        self.name, self.col, self.obs, self.heap = name, col or collection("furniture"), [], None; self.rng = np.random.default_rng(abs(hash(name)) % 2 ** 32 if False else sum(map(ord, name)) * 7919)
 
     def add(self, V, F, mat, grain=None, smooth=35, uv=None, round_=0.0, at=(0, 0, 0), turn=0.0, tag=None, seg=2):
         """one piece. grain: axis 0/1/2 the grain runs along (longest side if None); round_: radius of its edges"""
+        if self.heap is not None and not round_ and not turn and tag is None: self.heap.setdefault((str(mat), smooth, uv is None), []).append((np.asarray(V, float) + np.asarray(at, float), F, mat, uv)); return None
         me = bpy.data.meshes.new(self.name); me.from_pydata([tuple(map(float, v)) for v in V], [], [tuple(int(i) for i in f) for f in F]); me.update()
         if round_ > 0:
             bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6); e = [q for q in bm.edges if q.is_manifold and q.calc_face_angle(0) > .5]; bmesh.ops.bevel(bm, geom=e, offset=round_, segments=seg, profile=.5, affect="EDGES", clamp_overlap=True); bm.to_mesh(me); bm.free()
@@ -23,6 +24,15 @@ class Group:
         o = bpy.data.objects.new(self.name, me); self.col.objects.link(o); o.location = at; o.rotation_euler = (0, 0, turn); self.obs.append(o)
         if tag: o["tag"] = tag
         return o
+
+    @contextlib.contextmanager
+    def one(self):
+        """what is made in here becomes one object for each material: sixty windows have ten thousand curtain rings and hooks"""
+        self.heap = {}
+        try: yield self
+        finally: h, self.heap = self.heap, None
+        for (_, smooth, plain), P in h.items():
+            n = np.cumsum([0] + [len(p[0]) for p in P]); self.add(np.vstack([p[0] for p in P]), [tuple(i + k for i in f) for p, k in zip(P, n) for f in p[1]], P[0][2], smooth=smooth, uv=None if plain else np.vstack([np.asarray(p[3], float) for p in P]))
 
     def _map(self, me, grain, uv):
         n = len(me.loops); lay = me.uv_layers.new(name="m")

@@ -52,9 +52,10 @@ def curtain(g, w, h, s, cloth="curtain", seed=0, full=2.1, floor=.012, side=1, w
     pin = np.zeros((nv, nu), bool); pin[0] = True; X = C.settle(X, D, C.Room(wall - .006, floor), secs=.4, sub=900, bend=.02, bend2=.01, shear=.02, own=.010, drag=8, stop=.5, pin=pin, tie=X, tied=.0006, store=CLOTH)[0]; N = C.areas(X[None])[0]; N /= np.maximum(np.linalg.norm(N, axis=-1), 1e-9)[..., None]
     for Y, k in ((X, D), ((X + N * .0016)[-3 if track else -4:], D[-3 if track else -4:]), ((X + N * .0016)[:2], D[:2])): o = g.sheet(Y, k + (0 if Y is X else .31), s[cloth]); m = o.modifiers.new("s", "SUBSURF"); m.levels = m.render_levels = 1          # the hem below and the band at the top are double
     ring_ = s.get("metal", BLACK); a = np.linspace(0, 2 * math.pi, 21)
-    for x in R:
-        if track: g.block((x - .0035, -.003, h - .004), (x + .0035, .003, h + .014), WHITE, .001)
-        else: e = r.uniform(-.25, .25); g.tube([(x + .0175 * math.cos(q) * math.sin(e), .0175 * math.cos(q) * math.cos(e), h + .0355 + .0175 * math.sin(q)) for q in a], .0016, ring_, n=8); g.tube([(x, .0015, h + .019), (x, -.0025, h + .014), (x, .001, h + .009), (x, .003, h - .006), (x, .0005, h - .012), (x, -.003, h - .006)], .0011, ring_, n=6, soft=2)          # a ring on the rod, a small hook from it through the band
+    with g.one():
+        for x in R:
+            if track: g.block((x - .0035, -.003, h - .004), (x + .0035, .003, h + .014), WHITE, 0)
+            else: e = r.uniform(-.25, .25); g.tube([(x + .0175 * math.cos(q) * math.sin(e), .0175 * math.cos(q) * math.cos(e), h + .0355 + .0175 * math.sin(q)) for q in a], .0016, ring_, n=8); g.tube([(x, .0015, h + .019), (x, -.0025, h + .014), (x, .001, h + .009), (x, .003, h - .006), (x, .0005, h - .012), (x, -.003, h - .006)], .0011, ring_, n=6, soft=2)          # a ring on the rod, a small hook from it through the band
 
 
 def curtains(g, w, h, s, seed=0, sheer=True, rail="metal", stack=.26, cloth="curtain", part=0.0):
