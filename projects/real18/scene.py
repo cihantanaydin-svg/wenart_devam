@@ -30,7 +30,7 @@ def site():
     s = D.assemble(M, FR, S, RULES, kinds={FLAT + "bed": "bed", FLAT + "bed_rear": "bed", FLAT + "toilet": "bath", **{f"{n}/stair": "hall" for n in (*STOREYS, "attic")}}, along={FLAT + "living": "y", FLAT + "bed_rear": "y"})
     s["rooms"][MAIN] = [r for r in s["rooms"][MAIN] if r.storey == "attic" or ((H.HOUSE if r.z0 < H.F1 else H.BODY) - unary_union(H.KITCHEN)).intersection(r.area).area > .9 * r.area.area]          # balconies are no rooms
     s["zone"] = lambda c, g: "edge" if g == MAIN and c[2] > 12.3 and R.EAVES.exterior.distance(Point(c[:2])) < .02 else None          # the board round the roof: slab, rafter ends and covering are one band
-    doors = {n: [g.bounds for g in H.Plan(SH[H.PLAN[F]]).gaps if H.BODY.buffer(-.3).contains(g) and all(g.distance(k) > .2 for k in H.KITCHEN)] for n, F in STOREYS.items()}          # the frames of the inner doors fill the wall: their openings come from the plan
+    doors = {n: [g.bounds for g in H.Plan(SH[H.PLAN[F]]).gaps if (H.HOUSE if F < H.F1 else H.BODY).buffer(-.3).contains(g) and all(g.distance(k) > .2 for k in H.KITCHEN)] for n, F in STOREYS.items()}          # the frames of the inner doors fill the wall: their openings come from the plan
     for r in s["rooms"][MAIN]:
         r.z1 = H.UP[r.z0] - H.SLAB if r.storey in STOREYS else 14.5          # under the roof: up to the ridge
         for x0, y0, x1, y1 in doors.get(r.storey, []):

@@ -32,9 +32,11 @@ def names(t):
 
 
 def site():
-    """the towers are one type, so their rooms are looked for once; the basements have no window to the outside and stay without rooms. Block C has no drawing below its first floor: its rooms there are just rooms with curtains"""
-    t = text("floorA"); S = [T.Storey(f"floor{k + 1}", z, z + 3 - W.SLAB, t, names(t)) for k, z in enumerate(W.FLOORS)]; s = D.assemble(M, TOWERS, S, RULES, along={FLAT + "salon": "y", FLAT + "oturma": "y"})
+    """the towers are one type, so their rooms are looked for once (also at 50 cm over the floor: no window recess is a corner of a room); the basements have no window to the outside and stay without rooms. Block C has no drawing below its first floor: its rooms there are just rooms with curtains"""
+    t = text("floorA"); S = [T.Storey(f"floor{k + 1}", z, z + 3 - W.SLAB, t, names(t), high=(z + .5,)) for k, z in enumerate(W.FLOORS)]; s = D.assemble(M, TOWERS, S, RULES, along={FLAT + "salon": "y", FLAT + "oturma": "y"})
     b = D.assemble(M, {"base A-B": Frame(), "block C": C.PLACE}, {"base A-B": [T.Storey("ground", 0, 3 - W.SLAB, text("ground")), T.Storey("mezzanine", 3, 5.5 - W.SLAB, text("mezzanine"), high=(5.13,))], "block C": [T.Storey("low", 0, 3 - W.SLAB), T.Storey("upper", 3, 5.5 - W.SLAB, high=(5.13,))]}, same=False)
+    X = W.Shape(SH); doors = [g for p, _ in W.DOORS + [((2.52, 11.77), 0)] for g in (X.gap(*p), W.fg(X.gap(*p)))]          # doors in thin walls leave no recess in the clay: their openings come from the plan
+    for r in s["rooms"][MAIN]: r.reach = unary_union([r.reach, *(g.buffer(.004, join_style=2) for g in doors if g.distance(r.area) < .02 and (g & r.reach).area < .1 * g.area)])
     for k in ("rooms", "kinds", "cover", "frames"): s[k].update(b[k])
     for r in b["rooms"]["base A-B"]: s["kinds"][r.key] = "shop" if r.area.area > 100 else s["kinds"][r.key]          # the shops and their mezzanines
     for k in s["kinds"]:                                     # stairs, corridors, lift and shafts: no curtains, no carpet
@@ -100,9 +102,9 @@ def garden():
     trees, three, dark, green, dots, cars = drawn(); bed = lambda *n: unary_union([T.cut_at([w["soil " + k]], level(*w["soil " + k].solid.project().to_polygons()[0].mean(0)) - .02) for k in n])
     lawn = [(bed("beds of A and B"), .05), (bed("pool garden"), -.20), (T.cut_at([w["neighbour plots"]], -.05) | land, 0.0)]; soil = [(T.cut_at([w["soil " + k]], z - .02), z) for k, z in (("bed on the basement", .05), ("south bed", .05), ("bed west of C", .05), ("bed east of C", -.20))]
     view = unary_union([unary_union([box(-2, -2, 41, 20), box(38.6, 35.2, 59.6, 49.3), Point(e[:2])]).convex_hull for e in eyes]).buffer(4) - plot          # nothing high grows between a camera and the houses
-    low = []; [low.append(q) for q in dots if unary_union([a for a, _ in soil] + [lawn[0][0], lawn[1][0]]).buffer(-.15).contains(Point(q)) and all(np.hypot(q[0] - k[0], q[1] - k[1]) > .42 for k in low)]
-    beds = [a for a, _ in lawn[:2] + soil] + [Polygon(max(w["soil bed beside the path"].solid.project().to_polygons(), key=len))]; keep = lambda Q, r: [K.kept_in((*q, r), beds)[:2] for q in Q]; trees, three, dark, green = keep(trees, .4), keep(three, .4), keep(dark, .42), keep(green, .5)          # a few symbols lie over the edge of their bed
-    K.bushes([(*q, .50, .85, level(*q)) for q in green], "green bushes", seed=6, leaf_size=.8, dense=1.4, loose=.35)
-    paint = ("white", "graphite", "silver", "white", "navy", "sand"); g = np.random.default_rng(3)
-    return dict(plot=plot, road=street | view, pavement=False, z=0.0, hole=NEAR.buffer(-.05), levels=level, first=17, lawn=lawn, beds=soil, trees=[(*q, 1.14 if k < len(trees) else .95) for k, q in enumerate(trees + three)], shrubs=[(*q, .42) for q in dark], bed=[(*q, .22, float(g.uniform(.35, .6)), level(*q)) for q in low],
-                cars=[(x, y, a, paint[k % 6]) for k, (x, y, a) in enumerate(cars) if g.random() < .67])
+    beds = [b for a, _ in lawn[:2] + soil for b in polys(a)] + [Polygon(max(w["soil bed beside the path"].solid.project().to_polygons(), key=len))]; keep = lambda Q, r: [K.kept_in((*q, r), beds)[:2] for q in Q]; trees, three, dark, green = keep(trees, .4), keep(three, .4), keep(dark, .42), keep(green, .5)          # a few symbols lie over the edge of their bed
+    ground = unary_union(beds).buffer(-.2); low = []; [low.append(q) for q in dots if ground.contains(Point(q)) and all(np.hypot(q[0] - k[0], q[1] - k[1]) > .42 for k in low)]; g = np.random.default_rng(3); low = [(*q, .24, float(g.uniform(.35, .6)), level(*q)) for q in low]
+    patch = unary_union([Point(q[:2]).buffer(.5) for q in low]).buffer(.3).buffer(-.3); soil = [(b, z) for a, z in soil + [(a & patch, z) for a, z in lawn[:2]] for b in polys(a) if b.area > .05]; lawn = [(a - patch, z) for a, z in lawn]          # flowers stand in earth
+    K.lavender(low[::2]); K.tall_grass(low[1::4]); K.bushes([(*q[:3], q[2] * 1.4, q[4]) for q in low[3::4]], "low balls", seed=8, leaf_size=.55, dense=1.1, loose=.15); K.bushes([(*q, .50, .85, level(*q)) for q in green], "green bushes", seed=6, leaf_size=.8, dense=1.4, loose=.35)
+    paint = ("white", "graphite", "silver", "white", "navy", "sand")
+    return dict(plot=plot, road=street | view, pavement=False, z=0.0, hole=NEAR.buffer(-.05), levels=level, first=17, lawn=lawn, beds=soil, trees=[(*q, 1.14 if k < len(trees) else .95) for k, q in enumerate(trees + three)], shrubs=[(*q, .42) for q in dark], cars=[(x, y, a, paint[k % 6]) for k, (x, y, a) in enumerate(cars) if g.random() < .67])

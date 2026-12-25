@@ -7,12 +7,12 @@ from . import tags
 
 def assemble(model, frames, storeys, rules=(), kinds=None, along=None, same=True):
     """frames: {group: frame of the building}; storeys: the list for all buildings or {group: list}; same: the buildings are copies of one type, rooms are looked for once"""
-    w = kept(model.OUT + "/model.pkl"); rooms = {}; K, C = dict(kinds or {}), {}
+    w = kept(model.OUT + "/model.pkl"); rooms, hull = {}, {}; K, C = dict(kinds or {}), {}
     for g, f in frames.items():
         S = storeys[g] if isinstance(storeys, dict) else storeys
-        rooms[g] = rooms[next(iter(rooms))] if same and rooms and not isinstance(storeys, dict) else tags.spaces(w.home(f, g) if f is not None else [p for p in w.parts if p.group == g], S)[0]
+        k = next(iter(rooms), None); rooms[g], hull[g] = (rooms[k], hull[k]) if same and rooms and not isinstance(storeys, dict) else tags.spaces(w.home(f, g) if f is not None else [p for p in w.parts if p.group == g], S)
         for r in rooms[g]: K.setdefault(r.key, tags.kind_of(r.texts)); C.setdefault(r.key, tags.cover_of(r.texts, K[r.key]))
-    return dict(world=w, frames=frames, rooms=rooms, kinds=K, cover=C, rules=list(rules), along=along or {}, cache=model.OUT + "/tags.pkl", out=model.OUT)
+    return dict(world=w, frames=frames, rooms=rooms, hull=hull, kinds=K, cover=C, rules=list(rules), along=along or {}, cache=model.OUT + "/tags.pkl", out=model.OUT)
 
 
 def report(s):

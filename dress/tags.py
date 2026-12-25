@@ -168,6 +168,10 @@ def whole(site, cache=None):
     import hashlib, os, pickle
     from multiprocessing import get_context
     w = site["world"]; todo = [i for i, p in enumerate(w.parts) if p.kind not in ("plant", "frame", "door", "guard", "timber", "equipment", "pipe", "furniture", "glass", "water", "ground")]
+    for g, R in site["rooms"].items():                          # whatever a project adds to the reach of a room (openings from the plan): it ends at the outer face of the walls, or a room finish shows on the facade
+        for r in R:
+            k = site.get("hull", {}).get(g, {}).get(r.storey)
+            if k is not None and not r.reach.within(k.buffer(.004, join_style=2)): r.reach = r.reach & k.buffer(.003, join_style=2)
     h = hashlib.sha256(open(__file__, "rb").read())
     for i in todo: h.update(mesh(w.parts[i].solid)[0].tobytes())
     for g in sorted(site["rooms"]): [h.update((r.key + f" {r.z0:.3f} {r.z1:.3f} " + shapely.set_precision(r.reach, 1e-4).wkt).encode()) for r in site["rooms"][g]]
