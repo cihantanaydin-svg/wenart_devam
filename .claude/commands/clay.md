@@ -13,9 +13,10 @@ Make the clay of **$ARGUMENTS**. `CLAUDE.md` holds the goal, the method and the 
 5. Build storey by storey. After each: `python3 -m clay.desk checks <p> <sheet>` until nothing is unexplained (then look at the violet lines: walls that are only excused), and
    `python3 -m clay.desk pics <p> <view>`: open the picture and look for what is wrong. Before you call a building finished: `python3 -m clay.desk walk <p> <level> ..` (rooms without a door, holes at
    stairs, open edges; look at the maps).
-6. Everything built: `python3 -m projects.<p>.run`, then fresh eyes: agents that know only sheets and clay (`clay/review.js` holds the words; run it as a workflow or give the text to agents).
-   Your own look does not replace them: both builders of the honest test had looked themselves, and four strangers still found holes in stairs, floating chimneys and missing doors. Fix, run again, repeat until
-   nothing visible is found.
+6. Everything built: `python3 -m projects.<p>.run` (`run checks` = all but the pictures). Then fresh eyes that know only sheets and clay: copy `drawing` and `clay` of the work folder to `<work>/<p>/review`
+   and run the workflow `strangers` (`.claude/workflows/strangers.js`; without workflows give its text to agents) with four of them: storeys and stairs, facades and sections, roof, site and ground.
+   Your own look does not replace them: all three builders of the honest test had looked themselves, and strangers still found holes in stairs, floating chimneys, missing doors and beams. Look at each point
+   on the sheet yourself (they are right in about nine of ten), fix, run, repeat until none is `wrong`. Last round: `last: true`, two strangers who also get `page.md` and name only what it does not say.
 7. `page.md`: first what is still wrong, then conflicts and what was taken, then what was inferred. `python3 -m clay.desk pack <p> 01 05 ..`, send pictures first, short simple English. Commit code, never drawings.
 
 If something is missing in the kit, add it to `clay/` and write one line about the trap in `CLAUDE.md` (keep it one page).
