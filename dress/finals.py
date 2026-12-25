@@ -25,8 +25,8 @@ def pack(p, style, views, tries=3):
         with open(log, "w") as l: r = subprocess.run(["flock", os.path.join(os.path.dirname(out(p)), os.environ.get("DRESS_LOCK", "scene.lock")), sys.executable, "-m", "dress.render", p, style, "pack", ",".join(views), f], stdout=l, stderr=subprocess.STDOUT, cwd=ROOT).returncode
         t = [x for x in open(log).read().splitlines() if x.startswith(("  !", "lock test", "  packed", "furniture"))]; print("\n".join(t[-12:]), flush=True)
         if r == 0: open(f + ".views", "w").write(",".join(views)); return f
-        if r > 0: raise SystemExit(f"{p} {style}: no scene, see {log}")
-        time.sleep(30)
+        if 0 < r < 128: raise SystemExit(f"{p} {style}: no scene, see {log}")
+        time.sleep(30)                                          # flock says 137 when the memory ran out: tried again
     raise SystemExit(f"{p} {style}: killed {tries} times")
 
 
