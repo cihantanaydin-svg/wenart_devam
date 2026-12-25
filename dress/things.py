@@ -148,11 +148,12 @@ def filled(w, h, t=.16, seed=0, cell=.0068, seam=.0065, full=.88, by=.035):
     X = np.stack([X[..., 0], -X[..., 2], X[..., 1]], -1); X[..., 2] -= X[..., 2].min(); return X, D, sewn, fill
 
 
-def cushion(g, w, h, t, mat, at=(0, 0, 0), tilt=0.0, turn=0.0, seed=0, chop=0.0, piped=None, on=None, seam=.0065, sink=.010, full=.88):
-    """stands on its lower edge, face to -y; tilt: leaning back (radians). t: thickness in its middle. on: things it stands on and leans against (a list, or a cloth.Solid of them): it goes down and back until it touches them, sinks in a little and settles"""
+def cushion(g, w, h, t, mat, at=(0, 0, 0), tilt=0.0, turn=0.0, seed=0, chop=0.0, piped=None, on=None, seam=.0065, sink=.010, full=.88, sag=.22):
+    """stands on its lower edge, face to -y; tilt: leaning back (radians). t: thickness in its middle; sag: how much of the filling has sunk to the lower half; chop: a dent in the upper edge, for each cushion somewhere else. on: things it stands on and leans against (a list, or a cloth.Solid of them): it goes down and back until it touches them, sinks in a little and settles"""
     X, D, sewn, fill = filled(round(w, 2), round(h, 2), round(t, 3), seed % 5, seam=seam, full=full)
     if seed % 2: X = X[:, :, ::-1] * np.array([-1, 1, 1], np.float32); D = D[:, ::-1] * [-1, 1]; sewn, fill = sewn[:, ::-1], fill[:, ::-1]
-    if chop: X = X.copy(); X[..., 2] -= np.exp(-(X[..., 0] / (w * .22)) ** 2) * np.clip((X[..., 2] / h - .5) / .5, 0, 1) ** 1.6 * chop * h * .18
+    q = 1 + sag * (1 - 2 * np.clip(X[0, ..., 2] / h, 0, 1)) * 1.1; X = X * np.stack([np.ones_like(q), q, np.ones_like(q)], -1); fill = fill * q; r = np.random.default_rng(seed * 11 + 5)
+    if chop: X = X.copy(); X[..., 2] -= np.exp(-((X[..., 0] - r.uniform(-.24, .24) * w) / (w * r.uniform(.15, .27))) ** 2) * np.clip((X[..., 2] / h - .5) / .5, 0, 1) ** 1.6 * chop * h * .18
     c, s = math.cos(tilt), math.sin(tilt); X = np.stack([X[..., 0], X[..., 1] * c + X[..., 2] * s, -X[..., 1] * s + X[..., 2] * c], -1); c, s = math.cos(turn), math.sin(turn); X = np.stack([X[..., 0] * c - X[..., 1] * s, X[..., 0] * s + X[..., 1] * c, X[..., 2] - X[..., 2].min()], -1) + np.asarray(at, np.float32)
     if on is not None and (hasattr(on, "at") or len(on)): S = on if hasattr(on, "at") else C.Solid(on); X = C.lean(X, S, (-s, c), sink); X = C.settle(X, D, S, secs=.6, stuff=fill, weld=sewn, bend=.03, gap=-sink, mu=2.0, keep=X, hold=.018, tie=X, tied=.0002, drag=8, store=CLOTH)          # its own weight presses the lower side in until the seam too lies on the seat
     o = bag(g, X, D, sewn, mat)
@@ -337,7 +338,7 @@ def stems(g, at, h=.55, n=9, seed=0, kind="branch", tone="#7d6b52"):
     col = dict(leaf=("#56644a", "#8a9877"), olive=("#4f6142", "#8b9a77"), grass=("#b9a27a", "#e2d4b8"), branch=("#8a7a5c", "#b7a88a"))[kind]; leaves(g, L_, stuff.make(dict(kind="leaf", foot=col[0], tip=col[1], dry=.1, patch=.25)), seed)
 
 
-def bowl(g, at, r=.14, h=.07, mat=None, t=.006): p = [(r * math.sqrt(1 - (1 - q) ** 2) * .97 + .012, h * q) for q in np.linspace(.0, 1, 16)]; g.lathe([(.03, 0)] + p + [(a - t, b) for a, b in p[::-1]] + [(.0005, t * 1.3)], mat, at=at)
+def bowl(g, at, r=.14, h=.07, mat=None, t=.006): p = [(r * math.sqrt(1 - (1 - q) ** 2) * .97 + .012, h * q) for q in np.linspace(.0, 1, 16)]; g.lathe([(.03, 0)] + p + [(max(a - t, .001), b + t * (1 - b / h)) for a, b in p[::-1]], mat, at=at)
 
 
 def smooth_profile(p, n=9):
@@ -407,7 +408,7 @@ def pendant(g, drop, s, shade="dome", size=.42, on=True, mat="shade", kelvin=290
     """hangs from the ceiling at z = 0 (the thing is put at ceiling height): canopy, cord, cap, shade, bulb. most: how far down its underside may come (a lamp one walks under); first the cord gets shorter, then the shade smaller"""
     k = dict(globe=1.0, paper=.80, drum=.42, basket=.62).get(shade, 0); low = dict(dome=.24, cone=.225, bell=.21, cylinder=.24, disc=.075, globe=.03, paper=.02).get(shade, .01)
     if most: size = min(size, (most - .10 - low) / k) if k else size; drop = max(.08, min(drop, most - low - k * size))
-    z = -drop; r = size / 2; m = s["metal"]; cord = dict(kind="cloth", tex="rough_linen", dye="#2a2927"); g.lathe([(.05, -.022), (.052, -.02), (.052, -.002), (.05, 0)], m); g.tube([(0, 0, -.02), (0, 0, z)], .0028, cord, n=8)
+    z = -drop; r = size / 2; m = s["metal"]; cord = dict(kind="cloth", tex="rough_linen", dye="#2a2927"); g.lathe([(.05, -.022), (.052, -.02), (.052, -.002), (.05, 0)], m); shade in ("ring", "bar") or g.tube([(0, 0, -.02), (0, 0, z)], .0028, cord, n=8)          # a ring and a bar hang on their thin wires
     cap = lambda a, b=.05: g.lathe([(.0165, z - b), (.0185, z - b + .003), (.0185, z - .001), (a, z - .001), (a, z + .004), (a * .62, z + .012), (.010, z + .040), (.0045, z + .046)], m, n=40)          # the holder of the bulb: it closes the hole of the shade and takes the cord
     prof = dict(dome=[(.028, 0), (.06, -.012), (r * .62, -.075), (r * .90, -.16), (r, -.235)], cone=[(.03, 0), (.045, -.02), (r * .98, -.21), (r, -.225)], bell=[(.03, 0), (.075, -.02), (.085, -.10), (r * .6, -.17), (r, -.21)], cylinder=[(.02, 0), (r, -.004), (r, -.24)], disc=[(.03, 0), (r * .5, -.03), (r, -.07), (r, -.075)]).get(shade)
     if prof:

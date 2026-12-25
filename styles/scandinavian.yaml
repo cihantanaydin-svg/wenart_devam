@@ -20,7 +20,7 @@ finishes:
   out/rail:       {kind: lacquer, colour: "#2b2d2d", gloss: .45}
   out/glass:      {kind: glass}
   out/terrace:    {kind: tiles, size: [.6, .6], stone: concrete_floor_01, tint: "#ffffff", to: "#c9c4ba", much: .72, gloss: .3, joint: .004, grout: "#a29d93", differ: .06}
-  out/deck:       {kind: boards, wood: teak_veneer, wide: .14, long: 3.2, dye: "#b39b78", depth: 1.1, gloss: .25, joint: .006, gap: "#2a241d", bevel: .002, differ: .34, screw: .5}
+  out/deck:       {kind: boards, wood: teak_veneer, wide: .14, long: 3.2, dye: "#b39b78", depth: 1.1, relief: .13, gloss: .25, joint: .006, gap: "#2a241d", bevel: .002, differ: .34, screw: .5}
   out/drive:      {kind: tiles, size: [.2, .1], stone: concrete_floor_01, to: "#aaa69e", much: .6, gloss: .15, joint: .004, grout: "#6f6a61", shift: .5, differ: .16}
   out/paving:     out/drive
   out/steps:      out/terrace
@@ -111,7 +111,7 @@ decor:
   bed:      {frame: wood, mat: wood, head: .96, duvet: [duvet, sheet, duvet], accent: [accent, wool, dusk], throw_mat: [wool, accent, dusk]}          # a list: every bedroom takes the next one
   kitchen:  {fronts: slab, pull: none, top: .02, oven_under: true, upper_mat: upper, tall_mat: upper, shelf: true}
   closet:   {how: slab, pull: bar}
-  fruit:    "#e0b93a"
+  fruit:    lemon
   cushions: [{mat: linen, size: [.50, .50]}, {mat: wool, size: [.45, .45]}, {mat: accent, size: [.50, .34]}, {mat: knit, size: [.48, .48]}]
   curtains: {side: .30, over: .16, sheer: true, stack: .24}
   runner:   {how: flat, colour: "#d9cfbb", ink: "#857f73", mark: kelim, wide: .80, long: 2.7}

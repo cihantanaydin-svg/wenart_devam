@@ -44,13 +44,27 @@ def sedan(id="bk:d3d94329-838b-46c3-9cc1-1e07c4c7b705", long=4.75):
             if m and m.name.startswith("Car Paint.001"): m.name = "sedan paint"
         os.makedirs(os.path.dirname(f), exist_ok=True); bpy.data.libraries.write(f, {me}, fake_user=False, compress=True); bpy.data.objects.remove(Q[0]); [bpy.data.objects.remove(o) for o in new if o not in Q and o.name in bpy.data.objects]; bpy.data.meshes.remove(me)
     with bpy.data.libraries.load(f) as (a, b): b.meshes = ["sedan"]
-    return b.meshes[0]
+    me = b.meshes[0]
+    for k, m in enumerate(me.materials):
+        if m and '"#dcdcd8"' in m.get("spec", ""): me.materials[k] = stuff.make(dict(kind="lacquer", colour="#b4b3aa", gloss=.35))          # a blank plate in pure white looks like a hole
+    return me
 
 
-def cars(P, col):
-    """parked cars. P: rows of x, y, z, direction of the front in degrees (0 = -y), paint: a name of PAINT or "cover" """
+def compact():
+    """a second car out of the first: half a metre shorter, higher, with a steep tail. The wheels stay round"""
+    if (m := bpy.data.meshes.get("compact")): return m
+    me = sedan().copy(); me.name = "compact"; v = np.empty(len(me.vertices) * 3); me.vertices.foreach_get("co", v); v = v.reshape(-1, 3); y, z = v[:, 1].copy(), v[:, 2].copy(); wheel = np.zeros(len(v), bool)
+    for y0 in (-1.48, 1.38): wheel |= (np.hypot(y - y0, z - .335) < .365) & (np.abs(v[:, 0]) > .55)
+    f = lambda q: np.interp(q, (-3, -.75, .70, 1.80, 2.375), (-3, -.75, .50, 1.60, 1.88)); v[:, 1] = np.where(wheel, y + (f(1.38) - 1.38) * (y > 0), f(y)); up = np.clip(z - .84, 0, None); v[:, 2] = np.where(wheel, z, np.minimum(z, .84) + up * np.interp(y, (-1.6, -.6, .9, 2.2), (1.0, 1.24, 1.30, 2.3))); v[:, 1] -= (v[:, 1].min() + v[:, 1].max()) / 2; me.vertices.foreach_set("co", v.astype(np.float32).ravel()); me.update(); return me
+
+
+def cars(P, col, level=None):
+    """parked cars. P: rows of x, y, z, direction of the front in degrees (0 = -y), paint: a name of PAINT, "compact" before it for the shorter and higher one, or "cover"; level: f(x, y), the ground they stand on: on a hill a car leans with the street"""
     for k, (x, y, z, a, how) in enumerate(P):
-        o = copies(car() if how == "cover" else sedan(), [(x, y, z, math.radians(a), 1)], col, f"car {k}")[0]
+        short, how = how.startswith("compact "), how.split()[-1]; o = copies(car() if how == "cover" else compact() if short else sedan(), [(x, y, z, math.radians(a), 1)], col, f"car {k}")[0]
+        if level:
+            c, s = math.cos(math.radians(a)), math.sin(math.radians(a)); b, f, l, r = (level(x + u * q, y + v * q) for u, v, q in ((s, -c, 1.35), (-s, c, 1.35), (-c, -s, .8), (c, s, .8))); long, wide = (f - b) / 2.7, (r - l) / 1.6
+            o.location.z = (b + f + l + r) / 4; o.rotation_euler = (mathutils.Vector((0, 0, 1)).rotation_difference(mathutils.Vector((-c * wide + s * long, -s * wide - c * long, 1)).normalized()).to_matrix() @ mathutils.Matrix.Rotation(math.radians(a), 3, "Z")).to_euler()
         if how == "cover": continue
         for q in o.material_slots:
             if q.material and q.material.name.startswith("sedan paint"): q.link = "OBJECT"; q.material = stuff.make(dict(kind="lacquer", colour=PAINT[how], gloss=.62, coat=1.0))
@@ -139,6 +153,38 @@ def lawn(area, z=0.0, eyes=None, near=34.0, step=.17, seed=1, high=.045, mat=Non
     return scatter("lawn", [tuft(s, high=high, mat=mat) for s in range(6)] + [tuft(6, n=260, high=high * 1.7, mat=mat), clover(7), *(tuft(s, n=60, size=.09, high=high * 1.7, mat=mat) for s in (8, 9, 10)), clover(11, flowers=5)], np.vstack(R))
 
 
+def off_walls(o, gap=.13):
+    """grass grows on earth only: blades that stand nearer than a hand to something built that rises beside them or drops away under them (a wall, a frame, the edge of a retaining wall), and all that stand on or under paving, floors and kerbs are taken away"""
+    from mathutils.bvhtree import BVHTree
+    n = len(o.data.vertices); P = np.empty(n * 3, np.float32); o.data.vertices.foreach_get("co", P); P = P.reshape(-1, 3).astype(float)
+    if not n: return o
+    lo, hi = P.min(0) - (.3, .3, .5), P.max(0) + (.3, .3, .5); T = []; bpy.context.view_layer.update()
+    for q in collection("building").objects:
+        if q.type != "MESH" or q.get("kind") in ("ground", None): continue          # earth is where it may stand
+        v = np.empty(len(q.data.vertices) * 3, np.float32); q.data.vertices.foreach_get("co", v); v = v.reshape(-1, 3)
+        if not len(v) or (v.max(0) < lo).any() or (v.min(0) > hi).any(): continue
+        f = np.empty(len(q.data.loops), np.int32); q.data.loops.foreach_get("vertex_index", f); t = v[f].reshape(-1, 3, 3); T.append(t[((t.max(1) > lo) & (t.min(1) < hi)).all(1)])
+    T = np.vstack(T).astype(float) if T else np.zeros((0, 3, 3))
+    if not len(T): return o
+    N = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); l = np.linalg.norm(N, axis=1); T, N, l = T[l > 1e-9], N[l > 1e-9], l[l > 1e-9]; up = np.abs(N[:, 2]) < .5 * l; tree = lambda t: BVHTree.FromPolygons(t.reshape(-1, 3).tolist(), np.arange(len(t) * 3).reshape(-1, 3).tolist(), all_triangles=True) if len(t) else None
+    S, A_ = T[up], tree(T); W = tree(S); top, low = (S[:, :, 2].max(1), S[:, :, 2].min(1)) if len(S) else (None, None); keep = np.ones(n, bool); V, down = mathutils.Vector, mathutils.Vector((0, 0, -1))
+    for i, p in enumerate(P):
+        q = V(p)
+        if A_.find_nearest(q, .45)[0] is None: continue
+        for dz in (.03, -.10):
+            h = W.find_nearest(V((p[0], p[1], p[2] + dz)), gap) if W else (None,)
+            if h[0] is not None and (top[h[2]] > p[2] + .05 or low[h[2]] < p[2] - .16): keep[i] = False; break
+        if keep[i]:
+            for x, y in ((0, 0), (.035, 0), (-.035, 0), (0, .035), (0, -.035)):
+                h = A_.ray_cast(V((p[0] + x, p[1] + y, p[2] + .35)), down, .40)
+                if h[0] is not None: keep[i] = False; break
+    if keep.all(): return o
+    m = o.data; k = np.nonzero(keep)[0]; new = bpy.data.meshes.new(m.name); new.vertices.add(len(k)); new.vertices.foreach_set("co", P[k].astype(np.float32).ravel())
+    for a in m.attributes:
+        if a.name in ("turn", "size", "tilt", "which"): v = np.empty(n, np.float32 if a.data_type == "FLOAT" else np.int32); a.data.foreach_get("value", v); new.attributes.new(a.name, a.data_type, "POINT").data.foreach_set("value", v[k])
+    new.update(); o.data = new; bpy.data.meshes.remove(m); print(f"  grass: {n - len(k)} of {n} tufts too near to a wall or on paving", flush=True); return o
+
+
 def lay(o, seed=0):
     """grass that was let down onto sloping ground: each hand of it is flat and 30 cm wide, so it has to lean with the ground, or a slope looks like a roof of shingles. The slope comes from the places of its neighbours"""
     from scipy.spatial import cKDTree
@@ -150,11 +196,21 @@ def lay(o, seed=0):
 
 
 # ------------------------------------------------------------------ trees and shrubs
+def _open(id, res):
+    """the objects of a plant from its library, those of BlenderKit with their pictures at 1k, standing on the foot of their trunk"""
+    if not id.startswith("bk:"): old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=A.haven(id, res)); bpy.context.view_layer.update(); return [o for o in bpy.data.objects if o not in old]
+    new = A.bring(A.path(id)); Q = [o for o in new if o.type == "MESH"]
+    for im in {n.image for o in Q for m in o.data.materials if m and m.node_tree for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image}:
+        if max(im.size) > 1024: im.scale(1024, max(1, round(1024 * im.size[1] / im.size[0]))); im.pack()
+    for o in Q: o.data.transform(o.matrix_world); o.parent = None; o.matrix_world = mathutils.Matrix()
+    P = np.vstack([np.array([v.co for v in o.data.vertices]) for o in Q]); low = P[:, 2].min(); foot = P[P[:, 2] < low + .02 * np.ptp(P[:, 2])].mean(0); [o.data.transform(mathutils.Matrix.Translation((-foot[0], -foot[1], -low))) for o in Q]; bpy.context.view_layer.update(); return new
+
+
 def _light(id, res, part, most):
     """the same plant with at most so many triangles (stored once): from some metres away nobody sees a difference, and a scene needs half the memory"""
-    f = f"{A.STORE}/light/{id}_{part or 'all'}_{res}_{most // 1000}k.blend"; path = A.haven(id, res)
+    f = f"{A.STORE}/light/{id.replace(':', '_')}_{part or 'all'}_{res}_{most // 1000}k.blend"; A.path(id, res)
     if not os.path.exists(f):
-        old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=path); new = [o for o in bpy.data.objects if o not in old]; bpy.context.view_layer.update(); keep = [o for o in new if o.type == "MESH" and (part is None or part in o.name)]; total = sum(len(o.data.polygons) for o in keep)
+        new = _open(id, res); keep = [o for o in new if o.type == "MESH" and (part is None or part in o.name)]; total = sum(len(o.data.polygons) for o in keep)
         for o in keep:
             w = o.matrix_world.copy(); o.parent = None; o.matrix_world = w
             if total > most: m = o.modifiers.new("less", "DECIMATE"); m.ratio = most / total; bpy.context.view_layer.objects.active = o; [q.select_set(q is o) for q in bpy.context.view_layer.objects]; bpy.ops.object.modifier_apply(modifier="less")
@@ -172,13 +228,13 @@ def plant(id, res="2k", part=None, most=None):
     name = f"plant {id} {part or ''}" + (f" {most}" if most else ""); c = bpy.data.collections.get(name)
     if c: return c, list(c["size"])
     if most: new = keep = _light(id, res, part, most)
-    else: path = A.haven(id, res); old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=path); new = [o for o in bpy.data.objects if o not in old]; bpy.context.view_layer.update(); keep = [o for o in new if o.type == "MESH" and (part is None or part in o.name)]
-    P = np.array([o.matrix_world @ mathutils.Vector(q) for o in keep for q in o.bound_box]); lo, hi = P.min(0), P.max(0); M = mathutils.Matrix.Translation((-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2])); c = bpy.data.collections.new(name)
+    else: new = _open(id, res); keep = [o for o in new if o.type == "MESH" and (part is None or part in o.name)]
+    P = np.array([o.matrix_world @ mathutils.Vector(q) for o in keep for q in o.bound_box]); lo, hi = P.min(0), P.max(0); M = mathutils.Matrix.Translation((-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2])) if not id.startswith("bk:") else mathutils.Matrix(); c = bpy.data.collections.new(name)
     for o in keep: w = M @ o.matrix_world; o.parent = None; o.matrix_world = w; [q.objects.unlink(o) for q in list(o.users_collection)]; c.objects.link(o)
     for o in new:
         if o not in keep: bpy.data.objects.remove(o)
     for o in keep:
-        for m in o.data.materials: _green(m, {"tree_small_02": .452}.get(id, .5))
+        for m in o.data.materials: _green(m, {"tree_small_02": .452}.get(id, .5)) if not id.startswith("bk:") else None; _vary(m)
     c["size"] = [float(v) for v in hi - lo]; return c, list(c["size"])
 
 
@@ -196,6 +252,17 @@ def _green(m, hue=.5):
         if src and hue != .5: q_ = t.nodes.new("ShaderNodeHueSaturation"); q_.inputs["Hue"].default_value = hue; q_.inputs["Saturation"].default_value = .85; t.links.new(src, q_.inputs["Color"]); src = q_.outputs[0]; t.links.new(src, b.inputs["Base Color"])
         if src: h = t.nodes.new("ShaderNodeHueSaturation"); h.inputs["Saturation"].default_value = 1.1; h.inputs["Value"].default_value = 1.35; t.links.new(src, h.inputs["Color"]); t.links.new(h.outputs[0], tr.inputs[0])
         mx.inputs[0].default_value = .45; t.links.new(b.outputs[0], mx.inputs[1]); t.links.new(tr.outputs[0], mx.inputs[2]); t.links.new(al, a.inputs[0]); t.links.new(tp.outputs[0], a.inputs[1]); t.links.new(mx.outputs[0], a.inputs[2]); t.links.new(a.outputs[0], out.inputs[0])
+
+
+def _vary(m):
+    """every copy of a plant has a green of its own: a little lighter or darker, a little more yellow or blue"""
+    if m is None or m.get("vary") or not m.node_tree: return
+    m["vary"] = 1; t = m.node_tree; B = [n for n in t.nodes if n.type == "BSDF_PRINCIPLED"]
+    if not any(n.type in ("BSDF_TRANSPARENT", "BSDF_TRANSLUCENT") for n in t.nodes) and not any(b.inputs["Alpha"].is_linked for b in B): return
+    N = t.nodes.new; i = N("ShaderNodeObjectInfo"); v = N("ShaderNodeMapRange"); h = N("ShaderNodeMapRange"); w = N("ShaderNodeMath"); w.operation = "FRACT"; k = N("ShaderNodeMath"); k.operation = "MULTIPLY"; k.inputs[1].default_value = 7.31; t.links.new(i.outputs["Random"], v.inputs["Value"]); t.links.new(i.outputs["Random"], k.inputs[0]); t.links.new(k.outputs[0], w.inputs[0]); t.links.new(w.outputs[0], h.inputs["Value"]); v.inputs["To Min"].default_value = .72; v.inputs["To Max"].default_value = 1.12; h.inputs["To Min"].default_value = .484; h.inputs["To Max"].default_value = .508
+    for n in list(t.nodes):
+        s = n.inputs.get("Base Color") if n.type == "BSDF_PRINCIPLED" else n.inputs.get("Color") if n.type == "BSDF_TRANSLUCENT" else None
+        if s is not None and s.is_linked: q = N("ShaderNodeHueSaturation"); q.inputs["Saturation"].default_value = .88; t.links.new(s.links[0].from_socket, q.inputs["Color"]); t.links.new(v.outputs[0], q.inputs["Value"]); t.links.new(h.outputs[0], q.inputs["Hue"]); t.links.new(q.outputs[0], s)
 
 
 def husk(n, k):
@@ -266,7 +333,10 @@ def hedge(line, z, wide=.8, high=1.4, seed=0, mat=None, leaf_=.040, many=2400, s
 # ------------------------------------------------------------------ the land around
 def field(n, k):
     """open land: grass, dry grass and darker spots that run into each other, no even green"""
-    q = n.node("ShaderNodeNewGeometry", 0); a, b, c_ = n.noise(q, .035, 4.0, .6), n.noise(q, .22, 4.0, .62), n.noise(q, 3.0, 4.0, .65); c = n.mix(n.step(n.add(n.mul(a, .6), n.mul(b, .4)), .42, .60), k.get("green", "#56662f"), k.get("dry", "#878050")); c = n.mix(n.step(b, .54, .70, 0.0, .7), c, k.get("dark", "#3a4824")); n.end(Base_Color=n.tone(c, 1.0, n.add(.60, n.mul(c_, .7))), Roughness=.95, Specular_IOR_Level=.1, Normal=n.bump(c_, 1.0, .05))
+    q = n.node("ShaderNodeNewGeometry", 0); a, b, c_ = n.noise(q, .035, 4.0, .6), n.noise(q, .22, 4.0, .62), n.noise(q, 3.0, 4.0, .65); c = n.mix(n.step(n.add(n.mul(a, .6), n.mul(b, .4)), .42, .60), k.get("green", "#56662f"), k.get("dry", "#878050"))
+    if k.get("map"):                                            # the fields of country(): the picture lies on the world, 0..1 over its width
+        p = n.split(q); w = n.t.nodes.new("ShaderNodeTexImage"); w.image = bpy.data.images[k["map"]]; w.extension = "EXTEND"; n.put(w, "Vector", n.xy(n.add(n.div(n.sub(p[0], k["at"][0]), k["wide"]), .5), n.add(n.div(n.sub(p[1], k["at"][1]), k["wide"]), .5))); c = n.mix(n.mul(n.step(n.add(n.mul(a, .6), n.mul(b, .4)), .42, .62), .62), w.outputs[0], "#938c5e"); n.end(Base_Color=n.tone(c, .80, n.mul(n.add(.66, n.mul(a, .62)), n.add(.70, n.mul(c_, .55)))), Roughness=.95, Specular_IOR_Level=.1, Normal=n.bump(c_, 1.0, .05)); return
+    c = n.mix(n.step(b, .54, .70, 0.0, .7), c, k.get("dark", "#3a4824")); n.end(Base_Color=n.tone(c, 1.0, n.add(.60, n.mul(c_, .7))), Roughness=.95, Specular_IOR_Level=.1, Normal=n.bump(c_, 1.0, .05))
 
 
 stuff.KINDS["field"] = field
@@ -274,7 +344,7 @@ stuff.KINDS["field"] = field
 
 def ground_plane(z=-.02, r=1520, hole=None, spec=None):
     from clay.solid import polys; from .tags import _tri
-    g = box(-r, -r, r, r); g = g - hole if hole is not None else g; T = np.array([np.c_[t if np.cross(np.r_[t[1] - t[0], 0], np.r_[t[2] - t[0], 0])[2] > 0 else t[::-1], np.full(3, z)] for t in _tri(g)]); return mesh_object("far land", T, T[:, :, :2], np.zeros(len(T)), [stuff.make(spec or dict(kind="field"))], col=collection("land"))
+    g = box(-r, -r, r, r); g = g - hole if hole is not None else g; T = np.array([np.c_[t if np.cross(np.r_[t[1] - t[0], 0], np.r_[t[2] - t[0], 0])[2] > 0 else t[::-1], np.full(3, z)] for t in _tri(g)]); return mesh_object("far land", T, T[:, :, :2], np.zeros(len(T)), [stuff.make(spec or LAND)], col=collection("land"))
 
 
 def pane(n, k):
@@ -317,7 +387,7 @@ def house(at, size, floors=2, turn=0.0, seed=0, wall="#ddd6c9", roof="#8d5a45", 
                     for x in (b0 - q / 2 - .02, b1 + .02): slab(x + .05, x + q / 2 - .05, e0 + .06, e1 - .06, -.036, -.005, 4); [slab(x0, x1, y0, y1, -.050, -.005, 5) for x0, x1, y0, y1 in ((x, x + .055, e0, e1), (x + q / 2 - .055, x + q / 2, e0, e1), (x + .055, x + q / 2 - .055, e0, e0 + .07), (x + .055, x + q / 2 - .055, e1 - .07, e1), (x + .055, x + q / 2 - .055, (e0 + e1) / 2 - .03, (e0 + e1) / 2 + .03))]
                 if door: slab(b0 - .5, b1 + .5, 3.0 * f - .06, 3.0 * f + .10, -1.15, .0, 0); [slab(x, x + .02, 3.0 * f + .1, 3.0 * f + 1.05, -1.12, -1.10, 6) for x in np.arange(b0 - .48, b1 + .49, .12)]; slab(b0 - .5, b1 + .5, 3.0 * f + 1.03, 3.0 * f + 1.07, -1.13, -1.09, 6)
             quad(P(b0, z), P(b1, z), P(b1, h), P(b0, h), 0)
-        slab(0, long, 0, .45, -.02, .0, 7)
+        slab(0, long, -2.6, .45, -.02, .0, 7)
     X, Y = w / 2, d / 2; side((-X, -Y), (1, 0), (0, -1), w, True); side((X, -Y), (0, 1), (1, 0), d, False); side((X, Y), (-1, 0), (0, 1), w, False); side((-X, Y), (0, -1), (-1, 0), d, False); o = .6; A_, B_ = X + o, Y + o; r = min(A_, B_) * .46; k = abs(A_ - B_) + .01; R = [(-k, 0, h + .12 + r), (k, 0, h + .12 + r)] if X > Y else [(0, -k, h + .12 + r), (0, k, h + .12 + r)]; e_ = h + .12; E = [(-A_, -B_, e_), (A_, -B_, e_), (A_, B_, e_), (-A_, B_, e_)]
     if X > Y: quad(E[0], E[1], R[1], R[0], 2); quad(E[2], E[3], R[0], R[1], 2); T += [(put(E[1]), put(E[2]), put(R[1])), (put(E[3]), put(E[0]), put(R[0]))]
     else: quad(E[1], E[2], R[1], R[0], 2); quad(E[3], E[0], R[0], R[1], 2); T += [(put(E[0]), put(E[1]), put(R[0])), (put(E[2]), put(E[3]), put(R[1]))]
@@ -353,6 +423,19 @@ def bush(name, r=1.0, h=1.2, leaf_=.042, many=2600, seed=0, loose=.5, mat=None, 
         i = g.choice(n, k); d = S[i] / (r * r, r * r, h * h) + (0, 0, .7 / h) + g.normal(0, .35 / r, (k, 3)); d /= np.linalg.norm(d, axis=1)[:, None]; l = np.minimum(g.uniform(1.5, 5.0, k)[:, None] * leaf_ * (.5 + .5 * loose), .19); a = S[i] * .97 + (0, 0, .04 * h); a[:, 2] = np.maximum(a[:, 2], .02); m_ = 7; u = np.linspace(.15, 1, m_)[None, :, None]; c_ = (a[:, None] + d[:, None] * l[:, None] * u).reshape(-1, 3); w = np.cross(d, g.normal(0, 1, (k, 3))); w /= np.linalg.norm(w, axis=1)[:, None]; side = np.where(np.arange(m_) % 2, 1.0, -1.0)[None, :, None]; more = _leaves(g, c_, (d[:, None] * .5 + np.cross(d, w)[:, None] * side + w[:, None] * .3).reshape(-1, 3) + g.normal(0, .25, (k * m_, 3)), leaf_ * .8, np.zeros(k * m_)); q_ = w * .0011 * leaf_ / .042; T_ = np.stack([a - q_, a + q_, a + d * l + q_ * .5, a + d * l - q_ * .5], 1).reshape(-1, 3); b = len(parts[0]); c = b + len(more[0])
         parts = np.vstack([parts[0], more[0], T_]), np.vstack([parts[1], more[1] + b, np.arange(k)[:, None] * 4 + [0, 1, 2, 3] + c]), np.vstack([parts[2], more[2], np.zeros((4 * k, 2), np.float32)]), np.vstack([parts[3], more[3], np.tile([.2, .35], (4 * k, 1))])
     return _shrub(name, parts, (Q, [(j * m + i, j * m + (i + 1) % m, j * m + m + (i + 1) % m, j * m + m + i) for j in range(q) for i in range(m)]), mat or stuff.make(spec or dict(kind="leaf", **BOX)))
+
+
+def thicket(name, r=1.0, h=1.6, leaf_=.06, many=800, seed=0, spec=None):
+    """a shrub as it grows by itself: five to eight crowns side by side, different in height, with shoots that stand out. No ball and no cone"""
+    g = np.random.default_rng(seed); n = int(g.integers(5, 9)); L = []; P, F, uv, pc = [], [], [], []; Q, G_ = [], []; b = 0
+    for i in range(n): a = 2.4 * i + g.normal(0, .4); d = r * .70 * math.sqrt((i + .25) / n); k = r * g.uniform(.36, .58); H = h * g.uniform(.50, 1.0) * (1 - .22 * d / r); L.append((np.array([d * math.cos(a), d * math.sin(a), H * .50]), np.array([k, k * g.uniform(.8, 1.2), H * .52])))
+    for i, (c, e) in enumerate(L):
+        m = int(4 * math.pi * ((e[0] * e[1]) ** 1.6 / 3 + 2 * (e[0] * e[2]) ** 1.6 / 3) ** (1 / 1.6) * many); D = g.normal(0, 1, (m, 3)); D /= np.linalg.norm(D, axis=1)[:, None]; lump = 1 + .11 * np.sin(5 * D[:, 0] + i) * np.sin(4 * D[:, 1] + 2 * i) + .09 * np.sin(9 * D[:, 2] + 3 * D[:, 0] + i); deep = g.random(m) ** 1.4 * .16; out = np.where(g.random(m) < .10, g.uniform(0, .20, m), 0) * np.clip(D[:, 2] + .6, 0, 1)
+        S = c + D * e * lump[:, None]; C = S - D * (deep - out)[:, None]; ok = C[:, 2] > .02
+        for j, (c2, e2) in enumerate(L): ok &= (j == i) | (np.linalg.norm((C - c2) / e2, axis=1) > .86)
+        C, D, deep = C[ok], D[ok], deep[ok]; N = D / e; N /= np.linalg.norm(N, axis=1)[:, None]; N = N + g.normal(0, .55, N.shape); N /= np.linalg.norm(N, axis=1)[:, None]; q = _leaves(g, C, N, leaf_, deep); P.append(q[0]); F.append(q[1] + b); uv.append(q[2]); pc.append(q[3]); b += len(q[0])
+        w, z = 9, 6; E = [(math.sin(t) * math.cos(a), math.sin(t) * math.sin(a), math.cos(t)) for t in np.linspace(.02, math.pi - .02, z) for a in 2 * np.pi * np.arange(w) / w]; o = len(Q) * w * z; V = c + np.array(E) * np.maximum(e - .15, e * .55); V[:, 2] = np.maximum(V[:, 2], -.02); Q.append(V); G_ += [(o + s * w + a, o + s * w + w + a, o + s * w + w + (a + 1) % w, o + s * w + (a + 1) % w) for s in range(z - 1) for a in range(w)]
+    return _shrub(name, (np.vstack(P), np.vstack(F), np.vstack(uv), np.vstack(pc)), (np.vstack(Q), G_), stuff.make(spec or dict(kind="leaf", **WILD)))
 
 
 BOX = dict(foot="#3d4f26", tip="#6f8a3f", dry=.75, straw="#9db258", patch=.35)         # box, privet: dark leaves, light green new shoots
@@ -411,37 +494,121 @@ def holes(part):
     return [Polygon(r) for q in polys(g) for r in q.interiors]
 
 
-def quarter(plot, taken, seed=1, eye=None, first=24.0, z=0.0, ground=None):
-    """the neighbourhood: a screen of shrubs and small trees where the next plots begin, two rows of quiet houses with trees between them, tree belts and low hills at the horizon. taken: ground that stays free (roads, the plot); eye: ground that must stay free for cameras (an outline); ground: f(x, y) -> level of the land where it is not z"""
-    zed = (lambda p: z) if ground is None else lambda p: float(ground(p[0], p[1]))
-    taken = taken if eye is None else taken | eye; g = np.random.default_rng(seed); L = collection("land"); used = []; trees = []; front = []; W = ("#c9bda8", "#d6cbb8", "#b9a890", "#cdc3b4", "#bfae9a"); R = ("#8d5a45", "#9a6a52", "#7a5a4a", "#6b6460"); n = 0
-    for ring, gap in ((first + 10, 38.0), (first + 44, 46.0)):
+# ------------------------------------------------------------------ to the horizon
+WOOD = (("bk:4c89fc98-7e5a-4362-9523-dadf6717a9bd", 15.17, 8.0, 13.0, .24), ("bk:e7032d9a-31fe-4a70-b305-3fefab646877", 15.23, 7.5, 12.0, .22), ("bk:e1c396d9-e0d3-456f-a2f6-4702b3e2c228", 10.53, 7.0, 11.0, .20), ("bk:16d6a762-2641-4455-b724-b09351827478", 13.09, 6.5, 10.5, .18), ("tree_small_02", 4.65, 3.8, 5.6, .10), ("island_tree_02", 3.41, 3.2, 4.4, .06))          # the trees around: model, its own height, from and to which height it stands there, how often. Two maples, two silver maples, two small ones
+LAND = dict(kind="field")          # the ground out to the horizon; country() puts the picture of the fields into it
+
+
+def country(plot, near=70.0, seed=5, r=1560.0, step=(135.0, 180.0)):
+    """the plan of the land around: irregular fields up to the horizon. It makes their picture for the ground (LAND) and gives the hedgerows between them [(a, b)] and the small woods (outlines). near: metres round the plot that stay plain grass"""
+    from PIL import Image, ImageDraw
+    g = np.random.default_rng(seed); c = np.asarray(plot.centroid.coords[0]); t = g.uniform(.2, .5); u, v = np.array([math.cos(t), math.sin(t)]), np.array([-math.sin(t), math.cos(t)]); n, m = (int(r / k) + 2 for k in step); N = 2048; free = plot.buffer(near); rows, woods = [], []
+    X = {(i, j): c + u * ((i + .5 + g.normal(0, .13)) * step[0]) + v * ((j + .5 + g.normal(0, .13)) * step[1]) for i in range(-n, n + 1) for j in range(-m, m + 1)}; im = Image.new("RGB", (N, N), "#66743f"); d = ImageDraw.Draw(im); px = lambda p: tuple(float(q) for q in ((p[0] - c[0]) / (2 * r) * N + N / 2, N / 2 - (p[1] - c[1]) / (2 * r) * N))
+    for (i, j), p in X.items():
+        if (i + 1, j + 1) not in X: continue
+        q = [p, X[i + 1, j], X[i + 1, j + 1], X[i, j + 1]]; F = Polygon(q)
+        if F.intersects(free): continue
+        far = free.distance(F); wood = g.random() < .10 and 170 < far < 1250; col = "#46522b" if wood else str(g.choice(["#5d7034", "#6f7f3c", "#50652f", "#7b8848", "#a3955b", "#b0a067", "#8d8a4e", "#82704f"], p=(.18, .17, .13, .13, .13, .10, .10, .06))); d.polygon([px(k) for k in q], fill=col); wood and woods.append(F.buffer(-6))
+    for (i, j), p in X.items():
+        for q in ((i + 1, j), (i, j + 1)):
+            if q in X and g.random() < .62: rows.append((p, X[q]))
+    old = bpy.data.images.get("country"); old and bpy.data.images.remove(old); a = np.ones((N // 2, N // 2, 4), np.float32); a[..., :3] = np.asarray(im.resize((N // 2, N // 2), Image.LANCZOS), np.float32)[::-1] / 255; o = bpy.data.images.new("country", N // 2, N // 2); o.pixels.foreach_set(a.ravel()); o.update(); o.pack(); LAND.clear(); LAND.update(kind="field", map="country", at=[round(float(q), 1) for q in c], wide=2 * r); return rows, woods
+
+
+def tree(k):
+    """one of WOOD as a collection standing on the origin, and its own height"""
+    return plant(WOOD[k][0], "1k", most=260000 if not WOOD[k][0].startswith("bk:") else 1000000)[0], WOOD[k][1]
+
+
+def countryside(plot, near, rows, woods, free, zed, seed=6):
+    """what grows on the land between the last neighbours and the hills: hedgerows of shrubs with trees in them, lines of trees, small woods; light copies of the trees that stand near"""
+    g = np.random.default_rng(seed); src = [tree(k)[0].objects[0].data for k in range(4)]; high = [w[1] for w in WOOD[:4]]; T, S = [], []; edge = plot.buffer(near); c = np.asarray(plot.centroid.coords[0])
+    def put(p, lo, hi, out=T, many=4, own=None):
+        d = float(np.hypot(*(p - c)))
+        if d > 1440 or edge.contains(Point(p)) or (free is not None and free.distance(Point(p)) < 5): return
+        w = int(g.integers(0, many)); out.append((*p, zed(p) - .1, g.uniform(0, 6.28), g.uniform(lo, hi) / (high[w] if own is None else own), g.normal(0, .02), w))
+    for a, b in rows:
+        far = float(np.hypot(*((a + b) / 2 - c))); L = float(np.hypot(*(b - a))); dense = g.choice([.25, .6, 1.0]); u = (b - a) / L
+        if far > 1440: continue
+        for s in np.arange(4, L - 4, 6.5):
+            if g.random() < dense: put(a + u * (s + g.uniform(-2, 2)) + g.normal(0, .9, 2), 7, 13)
+        if far < 620:
+            for s in np.arange(1, L - 1, 2.1): g.random() < .9 and put(a + u * s + g.normal(0, .5, 2), 1.8, 3.4, S, 4, 2.2)
+    for w in woods:
+        x0, y0, x1, y1 = w.bounds; P = np.array([(x, y) for x in np.arange(x0, x1, 8.5) for y in np.arange(y0, y1, 8.5)]); P = P + g.uniform(-3, 3, P.shape); [put(p, 9, 15) for p in P[contains_xy(w, P[:, 0], P[:, 1])]]
+    L_ = collection("land"); scatter("country trees", src, T, L_); scatter("country shrubs", [thicket(f"country shrub {k}", 1.5, 2.2, .10, 260, 60 + k, dict(kind="leaf", **MIXED[k % 3])) for k in range(4)], S, L_)
+
+
+def air(c, z=0.0):
+    """the air between the eye and the far land: four thin veils round the plot, each a little of the light of the day, so that what is far is paler. Only looks and mirrors see them; they throw no shadow"""
+    for k, (r, a) in enumerate(((300, .045), (520, .07), (850, .09), (1300, .12))):
+        n = 96; w = 2 * np.pi * np.arange(n) / n; V = [(c[0] + r * math.cos(q), c[1] + r * math.sin(q), h) for h in (z - 60, z + 15, z + 190) for q in w]; F = [(j * n + i, j * n + (i + 1) % n, j * n + n + (i + 1) % n, j * n + n + i) for j in range(2) for i in range(n)]; uv = [(0, q) for f in F for q in ((0, 0, 0, 0) if f[0] < n else (0, 0, 1, 1))]
+        o = _raw(f"air {k}", V, F, [stuff.make(dict(kind="air", much=a))], uv=uv, col=collection("land")); o.visible_shadow = o.visible_diffuse = False
+
+
+def air_(n, k):
+    """a veil of haze: almost nothing, lit by sun and sky, fading upwards"""
+    v = n.uv()[1]; d = n.node("ShaderNodeBsdfDiffuse", Color=stuff.rgb("#b9c4d2")); t = n.node("ShaderNodeBsdfTranslucent", Color=stuff.rgb("#b9c4d2")); b = n.node("ShaderNodeMixShader", None); n.put(b, 0, .5); n.put(b, 1, d); n.put(b, 2, t); m = n.node("ShaderNodeMixShader", None); n.put(m, 0, n.mul(n.math("POWER", n.sub(1.0, v), 2.0), k["much"])); n.put(m, 1, n.node("ShaderNodeBsdfTransparent")); n.put(m, 2, b.outputs[0]); n.close(m.outputs[0])
+
+
+stuff.KINDS["air"] = air_
+
+
+def ways(W, hole, z):
+    """the streets go on beyond the modelled ground until trees hide them: asphalt, a kerb on both sides, the line in the middle. W: [(axis, width)]"""
+    from .tags import _tri
+    def flat(area, h, spec, name): T = [np.c_[t if (t[1] - t[0])[0] * (t[2] - t[0])[1] - (t[1] - t[0])[1] * (t[2] - t[0])[0] > 0 else t[::-1], np.full(3, h)] for t in _tri(area)]; T and mesh_object(name, np.array(T), np.array(T)[:, :, :2], np.zeros(len(T)), [stuff.make(spec)], col=collection("land"))
+    A_ = unary_union([a.buffer(w / 2, cap_style=2, join_style=2) for a, w in W]); out = A_ - hole
+    if out.is_empty: return A_
+    flat(out, z, ASPHALT, "ways"); flat((A_.buffer(.15, join_style=2) - A_) - hole, z + .10, dict(kind="render", colour="#8f8c84", weather=1.5), "kerbs of the ways"); [flat(unary_union([LineString([a.interpolate(s), a.interpolate(s + 3)]).buffer(.06, cap_style=2) for s in np.arange(0, a.length - 3, 6)]) - hole, z + .006, dict(kind="lacquer", colour="#d5d3ca", gloss=.2), "lines of the ways") for a, w in W if w > 7]; return A_
+
+
+ASPHALT = dict(kind="photo", tex="asphalt_04", val=.75)
+
+
+def quarter(plot, taken, seed=1, eye=None, first=24.0, z=0.0, ground=None, floors=(1, 2, 2, 3), streets=None):
+    """the neighbourhood: hedges and groups of shrubs where the next plots begin, quiet houses with trees between them, then fields with hedgerows and small woods up to the hills. taken: ground that stays free (roads, the plot); eye: ground that must stay free for cameras (an outline);
+    ground: f(x, y) -> level of the land where it is not z; floors: how high the neighbours are; streets: outline of the roads, no shrub stands at their kerb"""
+    zed = (lambda p: z) if ground is None else lambda p: float(ground(p[0], p[1])); tall = max(floors) > 3
+    taken = taken if eye is None else taken | eye; g = np.random.default_rng(seed); L = collection("land"); used = []; trees = []; front = []; yards = []; W = ("#c9bda8", "#d6cbb8", "#b9a890", "#cdc3b4", "#bfae9a"); R = ("#8d5a45", "#9a6a52", "#7a5a4a", "#6b6460"); n = 0
+    for ring, gap in ((first + 10, 38.0), (first + 44, 46.0)) + (((first + 84, 52.0),) if tall else ()):
         line = plot.buffer(ring, join_style=1).exterior; s = g.uniform(0, 8)
         while s < line.length - 12:
-            p, q = (np.asarray(line.interpolate(v).coords[0]) for v in (s, s + .5)); a = math.atan2(*(q - p)[::-1]) + g.normal(0, .04); w, d = g.uniform(10, 14), g.uniform(8.5, 11); foot = shapely_box(p, w + 3, d + 3, a)
-            if not foot.intersects(taken) and all(not foot.intersects(u) for u in used): house((*p, z), (w, d), int(g.choice([1, 2, 2, 3] if ring < 50 else [2, 3])), a + math.pi, seed=n, wall=W[n % 5], roof=R[n % 4]); used.append(foot); n += 1; m_ = p + 0 * p; v_ = np.asarray(plot.centroid.coords[0]) - p; v_ /= np.linalg.norm(v_); [front.append((int(g.choice([0, 1, 2, 2])), p + v_ * (d / 2 + g.uniform(3.2, 5.5)) + np.array([-v_[1], v_[0]]) * g.uniform(-w * .62, w * .62), g.uniform(5.5, 9.5))) for _ in range(5)]
+            p, q = (np.asarray(line.interpolate(v).coords[0]) for v in (s, s + .5)); a = math.atan2(*(q - p)[::-1]) + g.normal(0, .04); w, d = (g.uniform(10, 14), g.uniform(8.5, 11)) if not tall else (g.uniform(13, 19), g.uniform(11, 13.5)); foot = shapely_box(p, w + 3, d + 3, a)
+            if not foot.intersects(taken) and all(not foot.intersects(u) for u in used):
+                h = max(zed(q) for q in [p, *foot.exterior.coords]); house((*p, h), (w, d), int(g.choice(floors if ring < first + 40 or tall else [2, 3])), a + math.pi, seed=n, wall=W[n % 5], roof=R[n % 4]); used.append(foot); yards.append(shapely_box(p, w + g.uniform(11, 15), d + g.uniform(12, 16), a)); n += 1; v_ = np.asarray(plot.centroid.coords[0]) - p; v_ /= np.linalg.norm(v_)
+                [front.append((int(g.choice(6, p=[w_[4] for w_ in WOOD])), p + v_ * (d / 2 + g.uniform(3.2, 5.5)) + np.array([-v_[1], v_[0]]) * g.uniform(-w * .62, w * .62))) for _ in range(4)]
             s += gap * g.uniform(.85, 1.35)
-    free = unary_union(used + [taken]); trees += [t for t in front if free.distance(Point(t[1])) > 1.2]; kinds = [("island_tree_01", 5.03), ("tree_small_02", 4.65), ("jacaranda_tree", 19.8), ("island_tree_02", 3.41)]
-    for r0, r1, m in ((first, first + 34, 90), (first + 34, first + 80, 150), (first + 80, first + 200, 320)):
+    free = unary_union(used + [taken]); road = streets if streets is not None else Polygon(); trees += [t for t in front if free.distance(Point(t[1])) > 1.8]
+    for r0, r1, m in ((first, first + 34, 62), (first + 34, first + 80, 110), (first + 80, first + 170, 190)):
         for _ in range(m):
             for _t in range(12):
                 p = np.asarray(plot.buffer(g.uniform(r0, r1), join_style=1).exterior.interpolate(g.random(), normalized=True).coords[0])
-                if free.distance(Point(p)) > 2.2: break
+                if free.distance(Point(p)) > 2.6 and road.distance(Point(p)) > 3: break
             else: continue
-            k = int(g.choice(4, p=(.28, .27, .3, .15))); high = g.uniform(5, 8) if k != 2 else g.uniform(8, 13); trees.append((k, p, high))
-    B = []                                                      # shrubs at the foot of it all: no bare line where land begins
-    for _ in range(420):
-        p = np.asarray(plot.buffer(g.uniform(first - 1, first + 30), join_style=1).exterior.interpolate(g.random(), normalized=True).coords[0]); r_ = g.uniform(.7, 1.7)
-        if free.distance(Point(p)) > r_ + .3: B.append((*p, r_, g.uniform(1.0, 2.4), zed(p)))
-    ring = plot.buffer(4.6, join_style=1).exterior; t = 0.0      # the green screen on the next plot: whoever looks over the garden wall sees leaves, not an empty field
+            trees.append((int(g.choice(6, p=[w[4] for w in WOOD])), p))
+    kinds = [hedge(LineString([(0, 0), (3.3, 0)]), 0, .75, 1.55, seed=70 + k, leaf_=.055, many=1300, spec=dict(kind="leaf", **q)) for k, q in enumerate((MIXED[1], WILD))]; kinds = [[o.data for o in k] for k in kinds]; [bpy.data.objects.remove(o) for o in list(collection("garden").objects) if o.name.startswith(("hedge 70 ", "hedge 71 "))]
+    for k, y in enumerate(yards):                               # a clipped hedge round the garden of each neighbour, with gaps: the lines a plot has
+        c = np.asarray(y.exterior.coords)
+        for a, b in zip(c, c[1:]):
+            if g.random() < .22: continue
+            q = LineString([a, b]) - free.buffer(1.2) - road.buffer(2.2)
+            for l in getattr(q, "geoms", [q]):
+                if l.is_empty or l.length < 3: continue
+                m = max(1, round(l.length / 1.1)); d = (b - a) / np.hypot(*(b - a)); u = float(g.uniform(.85, 1.15)); copies_ = [(np.asarray(l.interpolate((i + .5) * l.length / m).coords[0]), i) for i in range(m)]
+                for p, i in copies_: copies(kinds[k % 2][int(g.integers(3))], [(*p, zed(p) - .03, math.atan2(d[1], d[0]) + math.pi * int(g.integers(2)), (l.length / m / 1.1 * 1.03, 1, u))], L, f"far hedge {k}")
+    S = [thicket(f"wild shrub {k}", r_, h_, (.055, .07, .05)[k % 3], 700, 80 + k, dict(kind="leaf", **MIXED[k % 3])) for k, (r_, h_) in enumerate(((.9, 1.3), (1.1, 1.9), (.7, 1.0), (1.2, 2.2), (.9, 1.6), (.8, 1.2)))]; B = []; big = (.9, 1.1, .7, 1.2, .9, .8)          # loose shrubs: groups that follow the lines of the plots, and a mixed screen on the next plot, so that whoever looks over the garden wall sees leaves and no empty field
+    def shrub(p, lo=.8, hi=1.2, off=.5): k = int(g.integers(6)); f = g.uniform(lo, hi); free.distance(Point(p)) > big[k] * f + off and road.distance(Point(p)) > big[k] * f + 1.9 and B.append((k, p, f))
+    for _ in range(44):
+        line = plot.buffer(g.uniform(first - 1, first + 32), join_style=1).exterior; s = g.uniform(0, line.length)
+        for i in range(int(g.integers(4, 11))): shrub(np.asarray(line.interpolate(s % line.length).coords[0]) + g.normal(0, .6, 2)); s += g.uniform(.9, 1.9)
+    ring = plot.buffer(4.8, join_style=1).exterior; t = 0.0
     while t < ring.length:
-        p = np.asarray(ring.interpolate(t).coords[0]) + g.normal(0, .35, 2); r_ = g.uniform(1.0, 1.6); t += r_ * g.uniform(1.0, 1.7)
-        if free.distance(Point(p)) > r_ + .5: B.append((*p, r_, r_ * g.uniform(1.3, 2.0), zed(p)))
-        if g.random() < .16: q = np.asarray(plot.buffer(g.uniform(7.5, 11), join_style=1).exterior.interpolate(g.random(), normalized=True).coords[0]); free.distance(Point(q)) > 2.5 and trees.append((int(g.choice([0, 1, 3])), q, g.uniform(4.5, 6.5)))
-    bushes(B, "far bushes", seed=9, leaf_size=1.3, dense=1.3, loose=1.0, spec=[dict(kind="leaf", **q) for q in MIXED])
-    if not any(t.type == "TEX_ENVIRONMENT" and t.image and "puresky" not in t.image.name for w in bpy.data.worlds if w.node_tree for t in w.node_tree.nodes): hills()          # a photographed landscape brings its own
-    for k, (id, h0) in enumerate(kinds):
-        c, _ = plant(id, "1k", most=260000); copies(c, [(*p, zed(p) - .05, g.uniform(0, 6.28), min(h / h0, 1.35)) for q, p, h in trees if q == k], L, f"far {id}")          # a small tree blown up twice has leaves like hands
+        shrub(np.asarray(ring.interpolate(t).coords[0]) + g.normal(0, .45, 2), .75, 1.1); t += g.uniform(1.0, 2.1) if g.random() < .9 else g.uniform(3, 6)
+        if g.random() < .13: q = np.asarray(plot.buffer(g.uniform(7.5, 11), join_style=1).exterior.interpolate(g.random(), normalized=True).coords[0]); free.distance(Point(q)) > 2.5 and road.distance(Point(q)) > 3 and trees.append((int(g.choice([3, 4, 5])), q))
+    for k, p, f in B: copies(S[k], [(*p, zed(p) - .04, g.uniform(0, 6.28), (f, f, f * g.uniform(.85, 1.15)))], L, "far bush")
+    hills()
+    for k, w in enumerate(WOOD): c, h0 = tree(k); copies(c, [(*p, zed(p) - .05, g.uniform(0, 6.28), min(g.uniform(w[2], w[3]) / h0, 1.3)) for q, p in trees if q == k], L, f"far {k}")          # a small tree blown up twice has leaves like hands
     return used
 
 
@@ -550,11 +717,12 @@ def around(g, views, every=None):
     if g.get("shrubs"): bushes([(q[0], q[1], q[2] * 1.02, 1.2, z(q, 3)) for q in g["shrubs"]], "shrubs", seed=3, leaf_size=.95, dense=1.7, loose=.45)
     for i, q in enumerate(g.get("trees", [])):
         c, s = plant(("island_tree_01", "island_tree_02", "tree_small_02")[i % 3], most=700000); k = 2 * q[2] / max(s[0], s[1]) * 1.12; copies(c, [(q[0], q[1], z(q, 3), r.uniform(0, 6.28), k)], col, f"tree {i}")
-    cars([(q[0], q[1], at(q[0], q[1]), q[2], q[3] if len(q) > 3 else "cover") for q in g.get("cars", [])], col)          # x, y, direction, paint
+    cars([(q[0], q[1], at(q[0], q[1]), q[2], q[3] if len(q) > 3 else "cover") for q in g.get("cars", [])], col, at if g.get("levels") else None)          # x, y, direction, paint
     for i, q in enumerate(g.get("palms", [])): copies(palm(i % 3), [(q[0], q[1], z(q, 3), r.uniform(0, 6.28), r.uniform(.94, 1.08))], col, f"palm {i}")
     plot, road = g["plot"], g.get("road"); h = g.get("z", 0.0)
     if road is not None and g.get("pavement", True): pavement(plot, road, g.get("drives", []))
-    ground_plane(h - .02, hole=g.get("hole") or plot.buffer(13.9, join_style=2, mitre_limit=2)); quarter(plot, unary_union([plot.buffer(2.2)] + ([road] if road is not None else [])), eye=sight(eyes), first=g.get("first", 14), z=h, ground=None if not g.get("levels") else lambda x, y: at(x, y) if g.get("hole") is not None and g["hole"].contains(Point(x, y)) else h)
+    first = g.get("first", 14); near = first + 58 + (40 if max(g.get("floors", (3,))) > 3 else 0); rows, woods = country(plot, near); hole = g.get("hole") or plot.buffer(13.9, join_style=2, mitre_limit=2); W = ways(g["ways"], hole, h) if g.get("ways") else None; road = road if W is None else W if road is None else road | W; ground = None if not g.get("levels") else lambda x, y: at(x, y) if g.get("hole") is not None and g["hole"].contains(Point(x, y)) else h
+    ground_plane(h - .02, hole=hole); quarter(plot, unary_union([plot.buffer(2.2)] + ([road] if road is not None else [])), eye=sight(eyes), first=first, z=h, ground=ground, floors=g.get("floors", (1, 2, 2, 3)), streets=g.get("streets") if W is None else W if g.get("streets") is None else W | g["streets"]); countryside(plot, near, rows, woods, W, lambda p: h); air(plot.centroid.coords[0], h)
     for o in list(col.objects):
-        if o.name.startswith("lawn") and "scatter" in o.modifiers: lay(o)
+        if o.name.startswith("lawn") and "scatter" in o.modifiers: off_walls(o); lay(o)
     pool_sun()

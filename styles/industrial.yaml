@@ -20,7 +20,7 @@ finishes:
   out/rail:       {kind: metal, colour: "#1d1e1f", gloss: .4, metal: .6}
   out/glass:      {kind: glass}
   out/terrace:    {kind: tiles, size: [.9, .9], stone: brushed_concrete_2, to: "#918f8a", much: .35, sat: .50, val: 1.15, gloss: .25, joint: .005, grout: "#6a6864", differ: .08}
-  out/deck:       {kind: boards, wood: teak_veneer, wide: .14, long: 3.2, dye: "#5f5040", depth: 1.1, gloss: .25, joint: .006, gap: "#1c1712", bevel: .002, differ: .34, screw: .5}
+  out/deck:       {kind: boards, wood: teak_veneer, wide: .14, long: 3.2, dye: "#5f5040", depth: 1.1, relief: .13, gloss: .25, joint: .006, gap: "#1c1712", bevel: .002, differ: .34, screw: .5}
   out/drive:      {kind: tiles, size: [.2, .1], stone: concrete_floor_01, to: "#6d6b66", much: .7, gloss: .15, joint: .004, grout: "#45433f", shift: .5, differ: .18}
   out/paving:     out/drive
   out/steps:      out/terrace
@@ -124,7 +124,7 @@ decor:
   bed:      {frame: iron, head: 1.05, duvet: [duvet, linen], accent: [accent, wool], throw_mat: [wool, knit, accent]}
   kitchen:  {fronts: slab, pull: bar, top: .045, oven_under: true, upper_mat: upper, tall_mat: kitchen, shelf: true, dark_sink: true}
   closet:   {how: slab, pull: bar}
-  fruit:    "#8da33b"
+  fruit:    food_apple_01
   cushions: [{mat: wool, size: [.50, .50]}, {mat: knit, size: [.46, .46]}, {mat: linen, size: [.50, .34]}]
   curtains: {side: .30, over: .16, sheer: false, stack: .24}
   runner:   {how: flat, colour: "#6a665f", ink: "#2f2e2c", mark: ends, wide: .80, long: 2.7}

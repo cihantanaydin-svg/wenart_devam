@@ -29,8 +29,10 @@ def settings(sc, samples=128, gpu=False):
     else: c.device = "CPU"
 
 
-def scene(project, sty):
+def scene(project, sty, need=6.0):
+    """the building in one style. A scene takes 4 to 7 GB: it waits until the others on this machine leave so much (DRESS_ROOM: another number)"""
     from . import build
+    while int(next(x for x in open("/proc/meminfo") if x.startswith("MemAvailable")).split()[1]) / 1e6 < min(need, float(os.environ.get("DRESS_ROOM", need))): time.sleep(5)
     bpy.ops.wm.read_factory_settings(use_empty=True); S = importlib.import_module(f"projects.{project}.scene"); V = importlib.import_module(f"projects.{project}.views").VIEWS; st = style(sty); site = S.site(); t = time.time(); build.Lock(site, st).add(); print(f"  building {time.time() - t:.0f} s", flush=True)
     return S, V, st, site
 

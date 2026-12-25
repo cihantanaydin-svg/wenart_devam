@@ -20,7 +20,7 @@ finishes:
   out/rail:       {kind: metal, colour: "#292a2c", gloss: .45, metal: .6}
   out/glass:      {kind: glass}
   out/terrace:    {kind: tiles, size: [1.2, .6], stone: concrete_floor_01, to: "#c6c5c2", much: .86, gloss: .35, joint: .003, grout: "#a5a4a1", differ: .03}
-  out/deck:       {kind: boards, wood: teak_veneer, wide: .14, long: 3.2, dye: "#847260", depth: 1.0, gloss: .28, joint: .005, gap: "#1f1a16", bevel: .002, differ: .20, screw: .5}
+  out/deck:       {kind: boards, wood: teak_veneer, wide: .14, long: 3.2, dye: "#847260", depth: 1.0, relief: .13, gloss: .28, joint: .005, gap: "#1f1a16", bevel: .002, differ: .20, screw: .5}
   out/drive:      {kind: tiles, size: [.6, .3], stone: concrete_floor_01, to: "#9a9997", much: .75, gloss: .15, joint: .004, grout: "#6c6b69", shift: .5, differ: .08}
   out/paving:     out/drive
   out/steps:      out/terrace
@@ -76,8 +76,8 @@ stuff:
   wool:    {kind: cloth, tex: poly_wool_herringbone, dye: "#58595b", relief: 1.0}
   knit:    {kind: cloth, tex: cotton_jersey, dye: "#dddcd9", relief: .9}
   accent:  {kind: cloth, tex: scuba_suede, dye: "#2c2d2f", relief: .8}
-  sheet:   {kind: cloth, tex: cotton_jersey, dye: "#f2f2f1", relief: .4, crease: .2}
-  duvet:   {kind: cloth, tex: stretch_poplin, dye: "#ecebe9", relief: .5, crease: .3}
+  sheet:   {kind: cloth, tex: cotton_jersey, dye: "#f2f2f1", relief: .4, crease: .4}
+  duvet:   {kind: cloth, tex: stretch_poplin, dye: "#ecebe9", relief: .5, crease: .5}
   bedcloth: {kind: cloth, tex: rough_linen, dye: "#87888a", relief: 1.0}
   kitchen: {kind: lacquer, colour: "#2e2f31", gloss: .24}
   upper:   {kind: lacquer, colour: "#ebebe9", gloss: .22}
@@ -127,7 +127,7 @@ decor:
   bed:      {frame: soft, mat: bedcloth, head: .90, fields: 1, duvet: [duvet, sheet], accent: [accent, accent], throw_mat: [wool, wool], pillows: [[sheet, .70, .50], [linen, .62, .46]]}
   kitchen:  {fronts: slab, pull: none, top: .014, oven_under: true, upper_mat: upper, tall_mat: tallfront, shelf: false, tap: ell, dark_sink: true, upstand: 0}
   closet:   {how: slab, pull: none}
-  fruit:    "#8fa644"
+  fruit:    food_lime_01
   cushions: [{mat: linen, size: [.55, .55]}, {mat: accent, size: [.55, .32]}, {mat: accent, size: [.46, .30]}, {mat: linen, size: [.48, .48]}]
   curtains: {side: .30, over: .30, sheer: true, stack: .20, rail: trim}
   books:    ["#2c2d2f", "#d9d8d5", "#8c8b89", "#efeeec"]

@@ -20,7 +20,7 @@ finishes:
   out/rail:       {kind: lacquer, colour: "#2b2723", gloss: .35}
   out/glass:      {kind: glass}
   out/terrace:    {kind: tiles, size: [.3, .3], stone: clay_plaster, dye: "#a6784c", depth: .9, gloss: .22, joint: .009, grout: "#cdbda5", differ: .40, tilt: .008}
-  out/deck:       {kind: boards, wood: teak_veneer, wide: .14, long: 3.2, dye: "#a08362", depth: 1.1, gloss: .25, joint: .006, gap: "#2a2018", bevel: .002, differ: .34, screw: .5}
+  out/deck:       {kind: boards, wood: teak_veneer, wide: .14, long: 3.2, dye: "#a08362", depth: 1.1, relief: .13, gloss: .25, joint: .006, gap: "#2a2018", bevel: .002, differ: .34, screw: .5}
   out/drive:      {kind: photo, tex: cobblestone_floor_08, sat: .7, to: "#cbb99b", much: .35, deep: .015}
   out/paving:     out/drive
   out/steps:      out/terrace
@@ -118,7 +118,7 @@ decor:
   bed:      {frame: iron, head: 1.10, duvet: [duvet, sheet], accent: [accent, stripe, wool], throw_mat: [wool, accent, linen]}
   kitchen:  {fronts: frame, pull: knob, top: .035, oven_under: true, upper_mat: upper, tall_mat: kitchen, shelf: true}
   closet:   {how: frame, pull: knob}
-  fruit:    "#e3b62f"
+  fruit:    lemon
   cushions: [{mat: stripe, size: [.50, .50]}, {mat: accent, size: [.50, .34]}, {mat: wool, size: [.44, .44]}, {mat: linen, size: [.50, .50]}]
   curtains: {side: .30, over: .16, sheer: true, stack: .26}
   runner:   {how: flat, colour: "#bfa678", ink: "#8a4f2a", mark: kelim, wide: .80, long: 2.7}

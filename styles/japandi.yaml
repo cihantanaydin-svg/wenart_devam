@@ -10,7 +10,7 @@ finishes:
   # ---- outside
   out/wall:       {kind: render, colour: "#bfb29d", grain: 130, relief: 1.5, weather: 1.2}
   out/trim:       {kind: render, colour: "#afa28d", grain: 220, relief: .7}
-  out/eaves:      {kind: wood, wood: silver_oak_veneer_01, dye: "#8b7050", depth: 1.1, gloss: .3}
+  out/eaves:      {kind: boards, wood: silver_oak_veneer_01, wide: .12, long: 3.6, dye: "#8b7050", depth: 1.1, relief: .12, gloss: .25, joint: .004, gap: "#3a2c1d", bevel: .0012, differ: .16}
   out/chimney:    out/wall
   out/roof:       {kind: photo, tex: grey_roof_01, res: 4k, dye: "#3b3a38", depth: .9, relief: 1.0, deep: .03}
   out/fascia:     {kind: metal, colour: "#2b2826", gloss: .4}
@@ -20,7 +20,7 @@ finishes:
   out/rail:       {kind: lacquer, colour: "#26221f", gloss: .4}
   out/glass:      {kind: glass}
   out/terrace:    {kind: tiles, size: [.9, .6], stone: concrete_floor_01, to: "#9f9483", much: .74, gloss: .25, joint: .004, grout: "#7f7667", differ: .07}
-  out/deck:       {kind: boards, wood: teak_veneer, wide: .14, long: 3.2, dye: "#6a5b48", depth: 1.1, gloss: .25, joint: .006, gap: "#1d1914", bevel: .002, differ: .30, screw: .5}
+  out/deck:       {kind: boards, wood: teak_veneer, wide: .14, long: 3.2, dye: "#6a5b48", depth: 1.1, relief: .13, gloss: .25, joint: .006, gap: "#1d1914", bevel: .002, differ: .30, screw: .5}
   out/drive:      {kind: tiles, size: [.2, .1], stone: concrete_floor_01, to: "#857d6f", much: .7, gloss: .15, joint: .004, grout: "#5b554b", shift: .5, differ: .16}
   out/paving:     out/drive
   out/steps:      out/terrace
@@ -99,7 +99,7 @@ pieces:
   floorlamp: {id: B07376VCCW, own: true}
   plant:    {id: anthurium_botany_01, part: [01_b], high: .55, planter: {r: .17, high: .30, form: belly, mat: pot2}}
   plant2:   {id: pachira_aquatica_01, part: [_d], high: 1.45, planter: {r: .20, high: .38, form: belly, mat: pot2}}
-  table:    {id: "bk:ba30e5f8-c79a-422a-871d-6d831e847c72", most: .25, dye: [{colour: "#6e573c", cloth: false, depth: .8}]}
+  table:    {id: "bk:ba30e5f8-c79a-422a-871d-6d831e847c72", most: .25, dye: [{colour: "#6e573c", cloth: false, depth: .8, relief: .12}]}
   chair:    {id: B0857JWWVP}
   table_small: {id: B07B7BJK89, most: .30, dye: [{colour: "#7f684d", cloth: false, depth: .7}]}
   sideboard: {id: B07HSKW3D6, w: 1.45}          # black ash with louvres. The slatted cabinet of the library (modern_wooden_cabinet) loses its closed doors in things.model
@@ -119,7 +119,7 @@ decor:
   bed:      {frame: wood, mat: wood, head: .72, boards: 1, side: .26, pillows: [[duvet, .70, .50], [linen, .64, .44]], duvet: [duvet, linen, duvet], accent: [accent, moss, wool], throw_mat: [wool, moss, accent], bolster: true}
   kitchen:  {fronts: slab, pull: none, top: .02, oven_under: true, upper_mat: upper, tall_mat: kitchen, shelf: true, tap: ell, dark_sink: true, upstand: .03}
   closet:   {how: slab, pull: none}
-  fruit:    "#c9a24a"
+  fruit:    food_pears_asian_01
   cushions: [{mat: linen, size: [.50, .50]}, {mat: accent, size: [.50, .32]}, {mat: knit, size: [.48, .48]}, {mat: moss, size: [.50, .32]}]
   curtains: {side: .30, over: .14, sheer: true, stack: .22, rail: trim}
   runner:   {how: flat, colour: "#a99c86", ink: "#4a443b", mark: ends, wide: .80, long: 2.7}

@@ -20,7 +20,7 @@ finishes:
   out/rail:       {kind: lacquer, colour: "#1f1f1e", gloss: .5}
   out/glass:      {kind: glass}
   out/terrace:    {kind: tiles, size: [.6, .6], cut: {how: travertine, colour: "#ddd2bd", vein: "#c6b698"}, gloss: .35, joint: .003, grout: "#bcae95", differ: .06}
-  out/deck:       {kind: boards, wood: teak_veneer, wide: .14, long: 3.2, dye: "#7d6549", depth: 1.1, gloss: .3, joint: .006, gap: "#2a2018", bevel: .002, differ: .28, screw: .5}
+  out/deck:       {kind: boards, wood: teak_veneer, wide: .14, long: 3.2, dye: "#7d6549", depth: 1.1, relief: .13, gloss: .3, joint: .006, gap: "#2a2018", bevel: .002, differ: .28, screw: .5}
   out/drive:      {kind: photo, tex: cobblestone_floor_08, sat: .5, val: .95, deep: .015}
   out/paving:     {kind: tiles, size: [.4, .4], cut: {how: travertine, colour: "#d3c7b1", vein: "#bcab8d"}, gloss: .2, joint: .005, grout: "#a89a82", differ: .1}
   out/steps:      out/terrace
@@ -76,8 +76,8 @@ stuff:
   wool:    {kind: cloth, tex: velour_velvet, dye: "#33463a", relief: .6, sheen: .6}
   knit:    {kind: cloth, tex: quatrefoil_jacquard_fabric, dye: "#cdbf9f", relief: 1.0}
   accent:  {kind: cloth, tex: floral_jacquard, dye: "#52241d", relief: .25, sheen: .3}
-  sheet:   {kind: cloth, tex: crepe_satin, dye: "#f4efe5", relief: .4, crease: .2}
-  duvet:   {kind: cloth, tex: crepe_satin, dye: "#efe9dc", relief: .5, crease: .3}
+  sheet:   {kind: cloth, tex: crepe_satin, dye: "#f4efe5", relief: .4, crease: .4}
+  duvet:   {kind: cloth, tex: crepe_satin, dye: "#efe9dc", relief: .5, crease: .5}
   bedcloth: {kind: cloth, tex: velour_velvet, dye: "#bfb196", relief: .6, sheen: .6}
   kitchen: {kind: paint, colour: "#4d594b", gloss: .42, relief: .3}
   upper:   {kind: paint, colour: "#ece5d6", gloss: .42, relief: .3}
@@ -129,7 +129,7 @@ decor:
   kitchen:  {fronts: frame, pull: knob, top: .03, oven_under: true, upper_mat: upper, tall_mat: upper, shelf: false}
   closet:   {how: frame, pull: knob}
   fronts:   frame
-  fruit:    "#d9a53a"
+  fruit:    food_pomegranate_01
   cushions: [{mat: velvet, size: [.50, .50]}, {mat: accent, size: [.46, .46]}, {mat: velvet, size: [.50, .50]}, {mat: accent, size: [.46, .46]}]
   curtains: {side: .32, over: .18, sheer: true, stack: .28}
   runner:   {how: tuft, art: B071J4VYW4, wide: .90, long: 2.7}

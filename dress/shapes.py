@@ -126,12 +126,22 @@ def pebble(o, z0, z1, r):
     return [ring(o, z0 + r - r * math.sin(math.pi / 2 - k), f(k)) for k in K[:-1]] + [ring(o, z0 + r), ring(o, z1 - r)] + [ring(o, z1 - r + r * math.sin(k), f(math.pi / 2 - k)) for k in K[1:]]
 
 
+def _skin(t):
+    """the Principled shader one sees: the one that leads to the output; some library models keep others beside it"""
+    o = next((q for q in t.nodes if q.type == "OUTPUT_MATERIAL" and q.is_active_output and q.inputs[0].is_linked), None); todo = [o.inputs[0].links[0].from_node] if o else []; seen = []
+    while todo:
+        q = todo.pop(0); seen.append(q)
+        if q.type == "BSDF_PRINCIPLED": return q
+        todo += [l.from_node for i in q.inputs if i.type == "SHADER" for l in i.links if l.from_node not in seen]
+    return next((q for q in t.nodes if q.type == "BSDF_PRINCIPLED"), None)
+
+
 def dye(obs, rules, height=None):
     """gives a library model new colours without losing its weave, seams and shadows. rules: [{colour, over, under (heights in m), sat (only parts with at least this much colour), grey (only parts with less), wood/cloth, relief (strength of its normal map) ..}] first match wins"""
     mats = {m for o in obs if o.type == "MESH" for m in o.data.materials if m}
     for m in mats:
         if m.get("dyed"): continue
-        m["dyed"] = 1; n = stuff.Net.__new__(stuff.Net); n.t = m.node_tree; b = next((q for q in n.t.nodes if q.type == "BSDF_PRINCIPLED"), None)
+        m["dyed"] = 1; n = stuff.Net.__new__(stuff.Net); n.t = m.node_tree; b = _skin(m.node_tree)
         if b is None: continue
         s = b.inputs["Base Color"]; src = s.links[0].from_socket if s.is_linked else None
         if src is None: src = n.node("ShaderNodeRGB"); src.default_value = s.default_value
