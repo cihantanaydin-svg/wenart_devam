@@ -26,7 +26,12 @@ def far(P, V, F):
     """greatest distance of points to a surface. The quick search is single precision and slips on needles: what it calls far is measured again exactly"""
     from mathutils.bvhtree import BVHTree
     o = V.mean(0); v, q = V - o, P - o; t = BVHTree.FromPolygons(v.tolist(), F.tolist(), all_triangles=True); d = np.array([t.find_nearest(p)[3] or 9.0 for p in q.tolist()]) if len(q) else np.zeros(1); m = float(d[d <= TOL / 2].max(initial=0))
-    for i in np.nonzero(d > TOL / 2)[0]: m = max(m, exact(q[i], v[F[:, 0]], v[F[:, 1]], v[F[:, 2]]))
+    slow = np.nonzero(d > TOL / 2)[0]
+    if len(slow):
+        A, B, C = (v[F[:, k]] for k in range(3)); lo, hi = np.minimum(np.minimum(A, B), C) - TOL, np.maximum(np.maximum(A, B), C) + TOL; order = np.argsort(lo[:, 0]); lo, hi, A, B, C = lo[order], hi[order], A[order], B[order], C[order]; wide = float((hi[:, 0] - lo[:, 0]).max())
+        for i in slow:                                          # first the triangles whose box holds the point, all of them only if none of those is near enough
+            p = q[i]; a, b = np.searchsorted(lo[:, 0], (p[0] - wide, p[0]), side="right"); k = a + np.nonzero((hi[a:b, 0] >= p[0]) & (lo[a:b, 1] <= p[1]) & (hi[a:b, 1] >= p[1]) & (lo[a:b, 2] <= p[2]) & (hi[a:b, 2] >= p[2]))[0]
+            e = exact(p, A[k], B[k], C[k]) if len(k) else 9.0; m = max(m, e if e <= TOL else exact(p, A, B, C))
     return m
 
 

@@ -14,7 +14,7 @@ VIEWS = {
     "bed": dict(eye=at(10.78, 8.0, 4.9), to=at(8.0, 10.2, 4.9), lens=20, shift=-.07, hour=6.9, ev=4.3, white=4900, lamps=True, dim=0.5, room="first/yatak_od"),
     "bed_two": dict(eye=at(12.35, 10.45, 4.75), to=at(15.0, 8.35, 4.75), lens=20, shift=-.08, hour=8.4, ev=4.5, white=5500, lamps=True, dim=0.6, room="first/yatak_od3"),
     "bed_twin": dict(eye=at(12.6, 2.05, 4.75), to=at(14.05, 4.75, 4.75), lens=20, shift=-.06, hour=8.2, ev=4.7, white=6200, lamps=True, dim=0.6, room="first/yatak_od2"),
-    "hall": dict(eye=at(10.62, .45, 1.93), to=at(10.46, 5.2, 1.93), lens=21.5, shift=.025, bright=.35, hour=15.8, ev=5.2, white=5700, lamps=True, dim=.35, room="ground/hol,ground/yasam_alani"),
+    "hall": dict(eye=at(10.9, .9, 1.85), to=at(10.3, 5.2, 1.85), lens=22, shift=0.0, bright=.35, hour=15.8, ev=5.2, white=5700, lamps=True, dim=.35, room="ground/hol,ground/yasam_alani"),
     "bath": dict(eye=at(8.52, 2.98, 4.95), to=at(6.6, 2.02, 4.95), lens=21, shift=-.08, hour=9.0, ev=6.0, white=4500, lamps=True, more=2, room="first/banyo2"),
     "close_table": dict(eye=at(9.25, 6.75, 1.36), to=at(8.3, 8.65, 1.06), lens=60, hour=6.7, ev=4.2, white=4900, level=False, stop=3.5, lamps=True, dim=0.4, room="ground/yasam_alani"),
     "close_bed": dict(eye=at(9.85, 9.15, 4.75), to=at(7.98, 10.36, 4.25), bright=.3, lens=55, hour=6.9, ev=4.6, white=4900, level=False, stop=5.0, lamps=True, dim=0.5, room="first/yatak_od"),

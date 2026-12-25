@@ -72,9 +72,9 @@ def views(S, V, names, st, site, sty):
 def pack(project, sty, names=None, out=None):
     """the whole scene in one file for the GPU, after the lock test"""
     from . import check
-    t = time.time(); S, V, st, site = scene(project, sty); names = names or list(V); sc = bpy.context.scene; settings(sc); views(S, V, names, st, site, sty); bpy.data.orphans_purge(do_recursive=True)
+    t = time.time(); S, V, st, site = scene(project, sty); names = names or list(V); sc = bpy.context.scene; settings(sc); views(S, V, names, st, site, sty); L = [("scene", time.time())]; bpy.data.orphans_purge(do_recursive=True); L.append(("purge", time.time()))
     if check.locked(site["world"]): raise SystemExit("the building in this scene is not the clay: no picture")
-    out = out or f"{site['out']}/render/{sty}.blend"; os.makedirs(os.path.dirname(out), exist_ok=True); bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=out, compress=True); print(f"  packed {', '.join(names)}: {os.path.getsize(out) / 1e6:.0f} MB in {time.time() - t:.0f} s  {out}", flush=True); return out
+    out = out or f"{site['out']}/render/{sty}.blend"; os.makedirs(os.path.dirname(out), exist_ok=True); L.append(("lock", time.time())); bpy.ops.file.pack_all(); L.append(("pictures", time.time())); bpy.ops.wm.save_as_mainfile(filepath=out, compress=True); L.append(("saved", time.time())); print("  time: " + ", ".join(f"{k} {b - a:.0f} s" for (k, b), a in zip(L, [t] + [q[1] for q in L])), flush=True); print(f"  packed {', '.join(names)}: {os.path.getsize(out) / 1e6:.0f} MB in {time.time() - t:.0f} s  {out}", flush=True); return out
 
 
 if __name__ == "__main__":
