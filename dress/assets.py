@@ -133,6 +133,8 @@ def bring(path):
     for o in new:
         if o.type in ("MESH", "CURVE", "FONT", "SURFACE") and not o.hide_render and (m := bpy.data.meshes.new_from_object(o.evaluated_get(d), preserve_all_data_layers=True, depsgraph=d)) and len(m.polygons): q = bpy.data.objects.new(o.name, m); q.matrix_world = o.matrix_world; col.objects.link(q); out.append(q)
     for o in new: bpy.data.objects.remove(o)
+    for t in list(bpy.data.node_groups):
+        if t.name.startswith("glTF"): t.name = "old " + t.name          # an old one from the file would be taken for the importer's own, and the next .glb would fail
     bpy.context.view_layer.update(); return out
 
 

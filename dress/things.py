@@ -13,15 +13,18 @@ BLACK = dict(kind="lacquer", colour="#1c1c1c", gloss=.5)
 CLOTH = f"{A.STORE}/cloth"        # settled cloth is stored here
 
 
-def model(g, id, w=None, d=None, h=None, turn=0.0, dyes=None, at=(0, 0, 0), res="2k", part=None, most=.12):
+def model(g, id, w=None, d=None, h=None, turn=0.0, dyes=None, at=(0, 0, 0), res="2k", part=None, most=.12, flip=False):
     """a library model, standing at `at`, brought to the wanted width (never bent: one scale for all sides, at most 12 % off the real product)"""
     import json, mathutils
-    key = json.dumps([id, w and round(float(w), 3), d and round(float(d), 3), h and round(float(h), 3), dyes, res, part, most], sort_keys=True); put = mathutils.Matrix.Translation(at) @ mathutils.Matrix.Rotation(turn, 4, "Z"); twin = [m for m in bpy.data.meshes if m.get("twin") == key]
+    key = json.dumps([id, w and round(float(w), 3), d and round(float(d), 3), h and round(float(h), 3), dyes, res, part, most, bool(flip)], sort_keys=True); put = mathutils.Matrix.Translation(at) @ mathutils.Matrix.Rotation(turn, 4, "Z"); twin = [m for m in bpy.data.meshes if m.get("twin") == key]
     if twin:                                                   # eight equal chairs are one model and eight places
         keep = [bpy.data.objects.new(f"{g.name} {id}", m) for m in twin]
         for o, m in zip(keep, twin): g.col.objects.link(o); o.matrix_world = put @ mathutils.Matrix(np.array(m["at"]).reshape(4, 4).tolist())
         g.take(keep); g.size = tuple(twin[0]["size"]); return keep
     new = A.bring(A.path(id, res)); keep = [o for o in new if o.type == "MESH" and (part is None or any(q in o.name for q in ([part] if isinstance(part, str) else part)))]
+    if flip:                                                   # BlenderKit stores what hangs with its ceiling plate on the ground
+        for o in keep: m = mathutils.Matrix.Rotation(math.pi, 4, "X") @ o.matrix_world; o.parent = None; o.matrix_world = m
+        bpy.context.view_layer.update()
     P = np.array([o.matrix_world @ mathutils.Vector(q) for o in keep for q in o.bound_box]); lo, hi = P.min(0), P.max(0); s = hi - lo; k = 1.0; want = [(w, s[0]), (d, s[1]), (h, s[2])]
     for a, b in want:
         if a: k = float(np.clip(a / b, 1 / (1 + most), 1 + most)); break
@@ -427,7 +430,7 @@ def pendant(g, drop, s, shade="dome", size=.42, on=True, mat="shade", kelvin=290
 
 def hung(g, p, room, s, on=True, kelvin=2700):
     """a library lamp hung from the ceiling (z = 0): its rod or chain is made shorter or longer, never its shade. p: id, drop (ceiling to the underside), stem (where the rod starts, from below), bulbs [[x, y, z from below]], watt, own turn and dyes"""
-    keep = model(g, p["id"], dyes=p.get("dye"), turn=math.radians(p.get("turn", 0)))
+    keep = model(g, p["id"], w=p.get("w"), dyes=p.get("dye"), turn=math.radians(p.get("turn", 0)), most=p.get("most", .12), flip=p.get("flip", p["id"].startswith("bk:")))
     for o in keep: o.data = o.data.copy(); o.data["twin"] = ""          # its rod is cut below: a shape of its own
     H = g.size[2]; drop = min(p.get("drop", H), room - 2.10 if p.get("free", True) else 9); a = p.get("stem", H * .5); top = H - p.get("cup", .05); d = drop - H; f = (top + d - a) / (top - a)
     import mathutils
