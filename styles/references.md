@@ -25,6 +25,11 @@ What the photos never have: beige walls, five kinds of wood, shiny floors, an em
 
 
 
+
+
+
+
+
 ## Industrial
 Looked at: 67 places filled with 65 single photos of Unsplash (images.unsplash.com, normal Unsplash licence, free for commercial use), picked out of about 560: living 10, dining 8, kitchen 9, bedroom 8, bathroom 8, hall 8, terrace 7, facade 9. Two photos serve in two rooms. Address, licence and what each one shows stand in the `manifest.json` files under `/home/user/work/refs/industrial/<room>/`. Pictures by makers of 3D rooms on Unsplash (many "living room" photos with numbers from 1615.. to 1618..) are renders and were left out. Not enough purely industrial homes could be found, so dining takes 3 cafes and 2 rooms of other styles, the hall takes offices, bedroom, bathroom and terrace take modern houses and hotels: use those for light and composition, not for furniture.
 
