@@ -23,6 +23,10 @@ models come from BlenderKit (`dress.assets find "<words>" sheet.jpg`), Amazon Be
   after the white balance. The noise limit must follow the exposure, or the denoiser paints patterns.
 - Rooms behind windows look black or brown from outside by day: lamps in there four times as strong and paler. In the evening dark styles need more light inside (`decor.dusk`).
 - What gives a picture away: many equal things in a row, prints or still lifes twice, leaves of one size, cushions that stand like boards, a lamp that hangs on nothing, an empty car park. Cut-off chairs and doors at the edge of the picture: move the camera, for all styles.
+- A clay solid can be more than one thing: leaf and frame of a door, wall inside and outside. What hangs on it (handle, tile, picture) asks the solid itself where its bar, leaf or flat face is (`Furnish.stile`, `levers`, `flat`), never the middle of the opening.
+- The reach of a room ends at the outer face of its walls: a project that adds openings from the plan can carry a room finish to the facade; one sees it only in styles with different colours inside and outside.
+- Photographed land in the sky brings blurred giant trees and a dead straight end of the lawn. Pure sky, own fields, tree belts and hills instead; streets go on to the horizon; grass keeps 15 cm off everything built.
+- Several agents in one tree: only small exact replacements, each its own lock for builds, a build waits for 6 GB of free memory. Final pictures start when the kit rests.
 - Objects cost more than triangles: rings, hooks and blades go into one object (`Group.one`), equal models share one mesh. No update of the whole scene inside a loop.
 - A scene needs 4 to 9 GB to build: two at once are the limit of this machine; the originals of library models fill the disk, only slim copies stay.
 - Terms of use are read before a data set is used: the Unsplash data set may only train models, single photos are free.
