@@ -1,7 +1,7 @@
 # Mediterranean: rough lime walls, terracotta, old oak, wrought iron, rattan and rush, creased linen, olive and sea green. The sun is the decoration.
 name: mediterranean
 about:
-  palette: ["#f0e6d4 lime white", "#a8714d terracotta", "#8d6f4d old oak", "#ddd0b8 natural linen", "#7f8c74 olive and sea green", "#322c27 wrought iron"]
+  palette: ["#efe6d6 lime white", "#a8714d terracotta", "#987853 old oak", "#ddd0b8 natural linen", "#7f8c74 olive and sea green", "#322c27 wrought iron"]
   woods: one old oak, grey brown, never orange; rattan, rush and cane belong to it
   metal: wrought iron, black and matt; aged brass only at taps
   full: airy walls, generous tables; one big clay pot with an olive, books, a jug with olive branches
@@ -19,7 +19,7 @@ finishes:
   out/door:       {kind: lacquer, colour: "#6c7665", gloss: .30}
   out/rail:       {kind: lacquer, colour: "#2b2723", gloss: .35}
   out/glass:      {kind: glass}
-  out/terrace:    {kind: tiles, size: [.3, .3], stone: clay_plaster, dye: "#ad8359", depth: .9, gloss: .22, joint: .009, grout: "#cdbda5", differ: .40, tilt: .008}
+  out/terrace:    {kind: tiles, size: [.3, .3], stone: clay_plaster, dye: "#a6784c", depth: .9, gloss: .22, joint: .009, grout: "#cdbda5", differ: .40, tilt: .008}
   out/deck:       {kind: boards, wood: teak_veneer, wide: .14, long: 3.2, dye: "#a08362", depth: 1.1, gloss: .25, joint: .006, gap: "#2a2018", bevel: .002, differ: .34, screw: .5}
   out/drive:      {kind: photo, tex: cobblestone_floor_08, sat: .7, to: "#cbb99b", much: .35, deep: .015}
   out/paving:     out/drive
@@ -38,7 +38,7 @@ finishes:
   out/paint:      {kind: lacquer, colour: "#f2f2f0", gloss: .2}
   in/door:        {kind: wood, wood: oak_veneer_01, dye: "#8a6d50", depth: .8, gloss: .30}
   # ---- inside
-  "*/wall":       {kind: photo, tex: clay_plaster, dye: "#f0e6d4", depth: .22, relief: .65, gloss: .06}
+  "*/wall":       {kind: photo, tex: clay_plaster, dye: "#efe6d6", depth: .22, relief: .65, gloss: .06}
   "*/ceiling":    {kind: photo, tex: clay_plaster, dye: "#f5eee1", depth: .15, relief: .35, gloss: .04}
   "*/reveal":     "*/wall"
   "*/sill":       {kind: tiles, size: [.2, .2], stone: clay_plaster, dye: "#ab7b54", depth: .8, gloss: .35, joint: .004, grout: "#cdbda5", differ: .15}
@@ -54,33 +54,33 @@ finishes:
 
 # ---- the family: old oak, rattan and rush, linen, iron
 stuff:
-  wood:    {kind: wood, wood: oak_veneer_01, dye: "#8d6f4d", depth: .8, gloss: .28}
-  front:   {kind: wood, wood: oak_veneer_01, dye: "#8d6f4d", depth: .8, gloss: .28}
+  wood:    {kind: wood, wood: oak_veneer_01, dye: "#987853", depth: .8, gloss: .28}
+  front:   {kind: wood, wood: oak_veneer_01, dye: "#987853", depth: .8, gloss: .28}
   metal:   {kind: metal, colour: "#322c27", gloss: .4, metal: .7}
   tap:     {kind: metal, colour: "#a5814d", gloss: .62}
   trim:    {kind: paint, colour: "#efe5d3", gloss: .2}
   switch:  {kind: lacquer, colour: "#efe7d8", gloss: .4}
-  stone:   {kind: photo, tex: clay_plaster, dye: "#dccfb6", depth: 1.1, relief: .12, gloss: .50}
+  stone:   {kind: photo, tex: clay_plaster, dye: "#d2c2a3", depth: 1.1, relief: .12, gloss: .50}
   curtain: {kind: veil, colour: "#e2d5bd", glow: .35}
   sheer:   {kind: veil, colour: "#fbf6ea", glow: .6, open: .42}
-  rug:     {kind: yarn, colour: "#cbb58d", mark: "#965a3c"}
+  rug:     {kind: yarn, colour: "#c6ae82", mark: "#8f5630"}
   towel:   {kind: cloth, tex: terry_cloth, dye: "#e6dcc8", relief: 1.8}
   linen:   {kind: cloth, tex: rough_linen, dye: "#ddd0b8", relief: 1.3, crease: .4}
   wool:    {kind: cloth, tex: hessian_230, scale: .55, dye: "#87896c", relief: 1.4}
   knit:    {kind: cloth, tex: waffle_pique_cotton, dye: "#e9dcc4", relief: 1.8}
-  accent:  {kind: cloth, tex: rough_linen, dye: "#98614a", relief: 1.2}
+  accent:  {kind: cloth, tex: rough_linen, dye: "#98603a", relief: 1.2}
   stripe:  {kind: cloth, tex: fabric_pattern_05, sat: .6, val: 1.15, relief: 1.0}
   sheet:   {kind: cloth, tex: cotton_jersey, dye: "#f4ecdd", relief: .5, crease: .4}
   duvet:   {kind: cloth, tex: rough_linen, dye: "#ebe0cc", relief: 1.0, crease: .55}
-  kitchen: {kind: paint, colour: "#8e947b", gloss: .3, relief: .4}
-  upper:   {kind: paint, colour: "#8e947b", gloss: .3, relief: .4}
-  closet:  {kind: wood, wood: oak_veneer_01, dye: "#8d6f4d", depth: .8, gloss: .28}
+  kitchen: {kind: paint, colour: "#92947a", gloss: .3, relief: .4}
+  upper:   {kind: paint, colour: "#ebe1cc", gloss: .3, relief: .4}
+  closet:  {kind: wood, wood: oak_veneer_01, dye: "#987853", depth: .8, gloss: .28}
   splash:  {kind: tiles, size: [.10, .10], colour: "#ece6d3", mixed: ["#e4e1cc", "#e8dfc6"], gloss: .9, joint: .003, grout: "#ddd3c0", hand: 1.6, differ: .12}
   outframe: {kind: wood, wood: teak_veneer, dye: "#8d7252", depth: 1.0, gloss: .25}
   outpad:  {kind: cloth, tex: rough_linen, dye: "#e9dfcb", relief: 1.2}
   outtop:  {kind: photo, tex: clay_plaster, dye: "#d3c5aa", depth: 1.0, relief: .3, gloss: .30}
-  outpot:  {kind: photo, tex: clay_plaster, dye: "#ac7a53", depth: 1.0, gloss: .15}
-  terracotta: {kind: photo, tex: clay_plaster, dye: "#ac7a53", depth: 1.0, gloss: .15}
+  outpot:  {kind: photo, tex: clay_plaster, dye: "#a56f47", depth: 1.0, gloss: .15}
+  terracotta: {kind: photo, tex: clay_plaster, dye: "#a56f47", depth: 1.0, gloss: .15}
   shade:   {kind: cane, colour: "#b89666"}
   cane:    {kind: cane, colour: "#b89666"}
   paper:   {kind: veil, colour: "#fbf1dc", glow: .6}
@@ -91,22 +91,22 @@ stuff:
 pieces:
   sofa3:    {id: "bk:918cc222-0acc-4e8e-b8e6-c75e8f47a258", dye: [{under: .06, colour: "#5d4632", cloth: false}, {colour: "#ddd0b8", depth: .8}]}
   sofa2:    {id: B07HZ65QC6, dye: [{colour: "#ddd0b8", depth: .8}]}
-  armchair: {id: "bk:ed168e45-49c1-4e94-9338-ab2e961413c0", dye: [{sat: .35, colour: "#a07a50", depth: .85, cloth: false}]}
-  coffee:   {id: B075Z8KXB6, dye: [{sat: .25, colour: "#8d6f4d", depth: .9, cloth: false}]}
+  armchair: {id: "bk:ed168e45-49c1-4e94-9338-ab2e961413c0", dye: [{sat: .35, colour: "#ab8459", depth: .85, cloth: false}]}
+  coffee:   {id: B075Z8KXB6, dye: [{sat: .25, colour: "#987853", depth: .9, cloth: false}]}
   side:     {id: B07HSG8DPT}
   floorlamp: {id: B07DBHPK4G, own: true, dye: [{over: 1.27, colour: "#e9dcc2", depth: .5}]}
   plant:    {id: potted_plant_01, part: [leaves, stem], high: .85, planter: {r: .18, high: .32, form: taper, mat: terracotta}}
   plant2:   {id: island_tree_01, high: .98, planter: {r: .24, high: .44, form: belly, mat: terracotta}}
-  table:    {id: B07B7B94D8, most: .25, dye: [{colour: "#8d6f4d", cloth: false, depth: .9}]}
+  table:    {id: B07B7B94D8, most: .25, dye: [{colour: "#987853", cloth: false, depth: .9}]}
   chair:    {id: painted_wooden_chair_02, w: .46, most: .4, dye: [{colour: "#999d87", depth: .8, cloth: false}]}
-  table_small: {id: B07SJ75Y1M, most: .25, dye: [{colour: "#8d6f4d", cloth: false, depth: .9}]}
-  sideboard: {id: B075YQ8Q3T, w: 1.5, dye: [{colour: "#8d6f4d", cloth: false, depth: .9}]}
-  console:  {id: B07HSBHY2P, w: 1.2, dye: [{colour: "#8d6f4d", cloth: false, depth: .9}]}
-  night:    {id: B01D3C7Z4A, own: true, dye: [{colour: "#8d6f4d", cloth: false, depth: .9}]}
+  table_small: {id: B07SJ75Y1M, most: .25, dye: [{colour: "#987853", cloth: false, depth: .9}]}
+  sideboard: {id: B075YQ8Q3T, w: 1.5, dye: [{colour: "#987853", cloth: false, depth: .9}]}
+  console:  {id: B07HSBHY2P, w: 1.2, dye: [{colour: "#987853", cloth: false, depth: .9}]}
+  night:    {id: B01D3C7Z4A, own: true, dye: [{colour: "#987853", cloth: false, depth: .9}]}
   tablelamp: {id: B07374P6MR, own: true, dye: [{under: .26, colour: "#7d8a70", depth: .3, cloth: false}, {colour: "#efe3cb", depth: .4}]}
-  desk:     {id: B01DA8QZFM, dye: [{colour: "#8d6f4d", cloth: false, depth: .9}]}
+  desk:     {id: B01DA8QZFM, dye: [{colour: "#987853", cloth: false, depth: .9}]}
   deskchair: {id: B0857JWWVP, dye: [{colour: "#66533a", cloth: false, depth: .4}]}
-  bench:    {id: "bk:c17dd78c-5628-4b68-9c06-4d43a89ee5c8", dye: [{colour: "#8d6f4d", depth: .9, cloth: false}]}
+  bench:    {id: "bk:c17dd78c-5628-4b68-9c06-4d43a89ee5c8", dye: [{colour: "#987853", depth: .9, cloth: false}]}
   pendant_table: {shade: basket, size: .50, drop: 1.0, count: 2}
   pendant:  {shade: basket, size: .62, drop: .50}
   pendant_hall: {shade: basket, size: .38, drop: .35}
@@ -120,7 +120,7 @@ decor:
   fruit:    "#e3b62f"
   cushions: [{mat: stripe, size: [.50, .50]}, {mat: accent, size: [.50, .34]}, {mat: wool, size: [.44, .44]}, {mat: linen, size: [.50, .50]}]
   curtains: {side: .30, over: .16, sheer: true, stack: .26}
-  runner:   {how: flat, colour: "#cbb58d", ink: "#965a3c", mark: kelim, wide: .80, long: 2.7}
+  runner:   {how: flat, colour: "#c6ae82", ink: "#8f5630", mark: kelim, wide: .80, long: 2.7}
   books:    ["#e3d3b6", "#a8714d", "#7f8c74", "#c9ac7c", "#f0e6d4"]
   pictures: {size: [.56, .76], kinds: [leaf, "photo:spiaggia_di_mondello:120:oil", leaf, horizon], frame: wood}
   stems:    olive

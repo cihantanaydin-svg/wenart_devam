@@ -464,9 +464,9 @@ class Furnish:
                 if z < q.z1 and 0 < x < q.w: continue
                 s = self.ray((*(q.a + u * x + q.n * .6), z), (*-q.n, 0), .64)
                 if s and s[2] in ("wall", "column", "beam", "slab"): far.append(.6 - s[0]); high.append(.6 - s[0] if z > top - .01 else 0.0)
-        bpy_view(); fold, arm = -.1, []
-        for o in g.obs:
-            v = np.empty(len(o.data.vertices) * 3); o.data.vertices.foreach_get("co", v); M = np.array(o.matrix_world); v = v.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3]; k = v[:, 1] > -.008
+        fold, arm = -.1, []
+        for o in g.obs:                                         # not yet put anywhere: their own matrix is their place, no update of the whole scene for each window
+            v = np.empty(len(o.data.vertices) * 3); o.data.vertices.foreach_get("co", v); M = np.array(o.matrix_basis); v = v.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3]; k = v[:, 1] > -.008
             if '"metal"' in (o.data.materials[0].get("spec") or "") or np.ptp(v[:, 2]) < .2: arm += [v[k]] if k.any() and np.ptp(v[:, 2]) < .1 else []          # the arms of the rail end at the wall
             else: fold = max(fold, float(v[:, 1].max()))
         off = max(far) + max(0.0, fold + .025); gap = off - max(high)
@@ -487,7 +487,7 @@ class Furnish:
         """a plant from the library. planter: a pot of the style instead of its own (then `part` names the green of the model): r, high, mat, form taper | cylinder | belly | basket"""
         p = self.P[name]; p = p[self.count % len(p)] if isinstance(p, list) else p; g = Group(name); q = p.get("planter"); keep = T.model(g, p["id"], h=p.get("high"), dyes=p.get("dye"), part=p.get("part"), **({"most": 9} if q else {}))
         if q:
-            R, H = q.get("r", .18), q.get("high", .34); bpy_view(); P = [np.c_[_co(o), np.ones(len(o.data.vertices))] @ np.array(o.matrix_world).T for o in keep]; A_ = np.vstack(P)[:, :3]; foot = A_[A_[:, 2] < A_[:, 2].min() + .03].mean(0)          # the foot of the stem goes into the middle of the pot
+            R, H = q.get("r", .18), q.get("high", .34); P = [np.c_[_co(o), np.ones(len(o.data.vertices))] @ np.array(o.matrix_basis).T for o in keep]; A_ = np.vstack(P)[:, :3]; foot = A_[A_[:, 2] < A_[:, 2].min() + .03].mean(0)          # the foot of the stem goes into the middle of the pot
             for o in keep: o.location = (o.location.x - foot[0], o.location.y - foot[1], o.location.z + H - .05)
             f = dict(taper=((.72, 0), (1, 1)), cylinder=((.96, 0), (1, .03), (1, 1)), belly=((.62, 0), (.95, .28), (1.02, .55), (.90, .86), (.86, 1)), basket=((.86, 0), (1, .3), (1.02, .62), (.94, 1)))[q.get("form", "cylinder")]; o_ = [(R * a, H * b) for a, b in (f if len(f) < 4 else T.smooth_profile([(a, b) for a, b in f]))]; e = R * f[-1][0]
             g.lathe(o_ + [(e - .004, H + .003), (e - .012, H + .003), (e - .016, H - .004), (e - .018, H - .06), (.0005, H - .06)], self.S["cane"] if q.get("form") == "basket" and "cane" in self.S else dict(kind="cane", colour="#b58f60") if q.get("form") == "basket" else self.S[q.get("mat", "pot")], n=72); g.lathe([(.0005, H - .044), (e - .017, H - .046)], dict(kind="photo", tex="wood_chips", val=.45, relief=1.5, scale=.5), n=48)

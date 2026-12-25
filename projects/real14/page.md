@@ -80,3 +80,8 @@ On facades and sections everything lies on one layer, so the last column counts 
 Walk through the model: 11873 of 12399 m2 can be reached. Not reached: the roof space (8), the small west terrace (4), the water tank (manhole) and the roof tops. The tool still names two short edges at the inner stair of A;
 both are closed there (a guard of 3 cm, thinner than its grid, and the steps above). Every door leaf on the plans has its door in the clay, except the moved living room door; no open slot stands over a door.
 Ten strangers looked at three versions; the last two found no real fault any more. Their findings are built in or stand above with the reason. The last small changes have been looked at only by me.
+
+## Found while rendering
+- **Hung ceilings in front of small windows, both blocks.** The wet rooms have a hung ceiling at 2.20 m (section B-B), their small windows of 50 x 50 cm run from 1.90 to 2.40 m (facades). So the ceiling cuts off the upper 20 cm of the window in the WC and the bath of the south flats and in the four wet rooms at the
+  air shafts, on every floor. The drawings contradict each other here; a higher ceiling before the window or a lower window is needed. The pictures show it as it is; from the street it can hardly be seen.
+- **No fridge in the kitchen of the north-east and south flats.** Only the kitchen of the north-west flat draws one ("B."). The furnished flat (north-east, floor 4) shows none either.

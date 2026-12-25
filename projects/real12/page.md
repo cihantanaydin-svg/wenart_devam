@@ -163,3 +163,10 @@ A walk through the clay from the street reaches everything except: rooms under t
 - The other way round (edges of the clay that a sheet does not draw) is listed but not cleared: 700 and 750 m in the sections, 290 m on the south facade, 510 m on the roof plan, mostly things behind the cut that the
   architect left out. I looked at them in the pictures, not one by one.
 - After the small fixes of the fourth round nobody else has looked at the clay.
+
+## Found while rendering
+The pictures show the building as it is in the clay.
+- **The wall between office 1 and office 2 ends before the glass.** Both plans draw it from y = 21.25 to 52.50. At the south glass 22 cm stay open between its end and the pane, at the north glass 4 cm: from the lobby of one
+  office one looks into the other. A post of the glass wall belongs there; no sheet draws one.
+- **The same wall steps at +3.00.** The ground floor plan has it at x = 22.84 to 23.09, the mezzanine plan 15 cm further west (22.69 to 22.94). In the two-storey room behind the north glass one sees this step.
+- **The joint of the building is open to the street.** On the north front the two pairs of columns stand 5 cm apart, from the floor to +5.18, and nothing covers the slot. A strip of metal belongs there; no sheet draws one.
