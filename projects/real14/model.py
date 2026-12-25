@@ -8,7 +8,7 @@ from clay.sheet import Sheet
 from clay.solid import Frame, Warp
 from clay.world import World, once
 
-DWG = os.environ.get("CLAY_DRAWINGS", "/home/user/old/old_run/projects") + "/real14/real14.dwg"
+DWG = dwg.DRAWINGS + "/real14/real14.dwg"
 OUT = os.environ.get("CLAY_OUT", "/home/user/work") + "/real14"
 
 # The file is in cm at 1:1 for the 1:50 sheets; the site plan is drawn 4 times smaller (25 units per metre).

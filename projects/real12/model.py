@@ -7,7 +7,7 @@ from clay.sheet import Sheet
 from clay.solid import Frame
 from clay.world import World, once, settle
 
-DWG = os.environ.get("CLAY_DRAWINGS", "/home/user/old/old_run/projects") + "/real12/real12.dwg"
+DWG = dwg.DRAWINGS + "/real12/real12.dwg"
 OUT = os.environ.get("CLAY_OUT", "/home/user/work") + "/real12"
 
 # Model space holds the plotted sheets as exploded copies without their level numbers and room names; the file still holds the same sheets as blocks (in cm), numbers included.

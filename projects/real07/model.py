@@ -9,7 +9,7 @@ from clay.sheet import Sheet, noded
 from clay.solid import Frame
 from clay.world import World, once
 
-DWG = os.environ.get("CLAY_DRAWINGS", "/home/user/old/old_run/projects") + "/real07/real07.dwg"
+DWG = dwg.DRAWINGS + "/real07/real07.dwg"
 OUT = os.environ.get("CLAY_OUT", "/home/user/work") + "/real07"
 
 # The file is drawn in metres of paper: plans, sections and facades at 1:50, the site plan at 1:200, details at 1:20.

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Tools for a fresh cloud session (CPU only): Python packages and LibreDWG 0.14 with one fix. Safe to run again.
-# Drawings are read from $CLAY_DRAWINGS/<project>/*.dwg, results go to $CLAY_OUT (see OUT and DWG in projects/<p>/model.py).
+# Drawings are read from drawings/<project>/*.dwg (or $CLAY_DRAWINGS), results go to $CLAY_OUT (see OUT in projects/<p>/model.py).
 set -euo pipefail
 python3 -m pip install -q ezdxf shapely manifold3d trimesh embreex scipy opencv-python-headless pillow numpy bpy \
   --extra-index-url https://download.blender.org/pypi/ || echo "pip install failed: see above"

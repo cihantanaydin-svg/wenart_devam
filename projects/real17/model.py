@@ -9,7 +9,7 @@ from clay.sheet import Sheet, noded
 from clay.solid import Frame
 from clay.world import World, once
 
-DWG = os.environ.get("CLAY_DRAWINGS", "/home/user/old/old_run/projects") + "/real17/real17.dwg"
+DWG = dwg.DRAWINGS + "/real17/real17.dwg"
 OUT = os.environ.get("CLAY_OUT", "/home/user/work") + "/real17"
 
 # The whole file is drawn in centimetres at one scale (dimension 1269 = 1269 units).

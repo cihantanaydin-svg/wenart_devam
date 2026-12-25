@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 LIBREDWG = os.path.expanduser("~/.cache/wenart/libredwg/bin/dwg2dxf")
+DRAWINGS = os.environ.get("CLAY_DRAWINGS") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "drawings")          # one folder per project
 
 
 @dataclass

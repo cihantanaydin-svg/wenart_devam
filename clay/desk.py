@@ -5,6 +5,7 @@
   checks <p> name name ..                    some checks side by side, only what is open
   walk <p> [level ..]                        a walk through the model (clay/walk.py): rooms nobody can reach, holes, open edges; with levels: a map of each -> OUT/test/walk_<level>.png
   wall <out.png> <columns> <width> a.png ..  many pictures on one
+  publish <p>                                the same into the repository: results/<p>/ with clay/ and overlays/ as .jpg, .blend, .glb (only after a delivery, git keeps every version)
   pack <p> 01 05 ..                          the delivery: zip of all pictures and overlays, page, .blend, .glb and the named pictures -> OUT/pack
 On a shared machine: CLAY_AT_ONCE=2 limits pics and checks to two at a time. CLAY_SPOTS=1 makes the checks print the place of every open line (run projects.<p>.checks <name> itself)."""
 from __future__ import annotations
@@ -93,6 +94,16 @@ def pack(p, *names):
     print("\n".join(f"{os.path.getsize(f) / 1e6:6.1f} MB {f}" for f in sorted(glob.glob(R + "/*"))))
 
 
+def publish(p):
+    from PIL import Image
+    M = importlib.import_module(f"projects.{p}.model"); root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); R = f"{root}/results/{p}"; shutil.rmtree(R, ignore_errors=True)
+    for d in ("clay", "overlays"):
+        os.makedirs(f"{R}/{d}")
+        for f in sorted(glob.glob(f"{M.OUT}/{d}/*.png")): Image.open(f).convert("RGB").save(f"{R}/{d}/{os.path.basename(f)[:-4]}.jpg", "JPEG", quality=85, optimize=True)
+    for f in (f"{p}.blend", f"{p}.glb"): shutil.copy(f"{M.OUT}/{f}", R)
+    print(f"{R}: {sum(os.path.getsize(f) for f in glob.glob(R + '/**/*.*', recursive=True)) / 1e6:.0f} MB")
+
+
 if __name__ == "__main__":
-    a = sys.argv[1:]; f = dict(survey=survey, pics=pics, spot=spot, checks=checks, walk=walk, wall=wall, pack=pack).get(a[0] if a else "")
+    a = sys.argv[1:]; f = dict(survey=survey, pics=pics, spot=spot, checks=checks, walk=walk, wall=wall, pack=pack, publish=publish).get(a[0] if a else "")
     f(*a[1:]) if f else print(__doc__)

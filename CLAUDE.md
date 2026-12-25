@@ -26,9 +26,10 @@ work on drawings never seen before. The user reads short, simple English and wan
 **Run.** New project: `/clay <p>` (`.claude/commands/clay.md`: the steps in order). Finished project: `python3 -m projects.<p>.run` does everything (20 to 60 min; its last line names the sheets with open lines): checks, sheet pictures, overlays, clay, .blend, .glb (`clay/run.py`). Single
 steps: `projects.<p>.checks [name]`, `projects.<p>.pictures [name | all:01,16] [width] [samples]`, `projects.<p>.run files`. The results
 land in the work folder (`OUT` in `model.py`). Done: real04, real07, real17, real13, real08, and the honest test real12, real14, real18. While working: `python3 -m clay.desk` (survey, test pictures, single spots, checks, delivery). `./setup.sh` installs the tools once per machine
-(Python packages, LibreDWG with one fix). Set `CLAY_DRAWINGS` to the folder that holds `real04/deneme1.dwg` and so on.
+(Python packages, LibreDWG with one fix). Drawings: `drawings/<p>/<p>.dwg` (another folder: `CLAY_DRAWINGS`). Delivered files: `results/<p>/`, written by `python3 -m clay.desk publish <p>`, only after a delivery.
 
-**Client drawings, overlays, renders, .blend and .glb never go into git: this repository is public.** The same for what the title block says: no street, town, plot number or name in code, page or commit message.
+**What may be in git.** The repository is public. The user allowed the drawings and results of the eight projects above (`.gitignore` names them). Before the drawing of any other project goes in: tell the user. Names and addresses stay out of code, pages and commit
+messages.
 
 **Order.** All eight projects are built. The honest test (real12, real14, real18, fresh sessions, no hints) gave: the buildings, their places and storeys were right at the first go, but every builder left 5 to 13 real faults in the parts that only strangers saw (missing doors,
 holes at stairs, floating chimneys, beams). Two rounds of strangers cleared them, so step 6 is never skipped. A gap is fixed in the method or the kit, never only in the project. After a change in `clay/`: `projects.<p>.run checks` for all projects.

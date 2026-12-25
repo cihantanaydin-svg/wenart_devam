@@ -7,7 +7,7 @@ from clay.sheet import Sheet
 from clay.solid import Frame
 from clay.world import World, once, settle
 
-DWG = os.environ.get("CLAY_DRAWINGS", "/home/user/old/old_run/projects") + "/real18/real18.dwg"
+DWG = dwg.DRAWINGS + "/real18/real18.dwg"
 OUT = os.environ.get("CLAY_OUT", "/home/user/work") + "/real18"
 
 # The file is in cm at 1:1 for the 1:50 sheets; the site plan is drawn 4 times smaller (25 units per metre).

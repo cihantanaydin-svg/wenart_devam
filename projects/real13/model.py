@@ -9,7 +9,7 @@ from clay.sheet import Sheet, noded
 from clay.solid import Frame
 from clay.world import World, once
 
-DWG = os.environ.get("CLAY_DRAWINGS", "/home/user/old/old_run/projects") + "/real13/real13.dwg"
+DWG = dwg.DRAWINGS + "/real13/real13.dwg"
 OUT = os.environ.get("CLAY_OUT", "/home/user/work") + "/real13"
 
 # Everything in centimetres; the two site plans at a quarter of the scale.

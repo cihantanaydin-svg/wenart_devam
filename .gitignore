@@ -1,4 +1,4 @@
-# The repository is public: client drawings and everything that shows them stay out of git.
+# The repository is public. Drawings and pictures stay out of git, except those the user has allowed: the eight projects at the end of this file.
 *.dwg
 *.dxf
 *.pkl
@@ -13,3 +13,11 @@ work/
 out/
 __pycache__/
 .claude/worktrees/
+!drawings/real0[478]/*.dwg
+!drawings/real1[23478]/*.dwg
+!results/real0[478]/**/*.jpg
+!results/real0[478]/**/*.blend
+!results/real0[478]/**/*.glb
+!results/real1[23478]/**/*.jpg
+!results/real1[23478]/**/*.blend
+!results/real1[23478]/**/*.glb

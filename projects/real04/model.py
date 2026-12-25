@@ -9,7 +9,7 @@ from clay.sheet import Sheet
 from clay.solid import Frame, Plane
 from clay.world import World
 
-DWG = os.environ.get("CLAY_DRAWINGS", "/home/user/old/old_run/projects") + "/real04/deneme1.dwg"
+DWG = dwg.DRAWINGS + "/real04/deneme1.dwg"
 OUT = os.environ.get("CLAY_OUT", "/home/user/work") + "/real04"
 
 # ---- levels, absolute metres (see understanding.md)
