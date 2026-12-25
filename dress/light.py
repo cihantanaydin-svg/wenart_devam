@@ -21,6 +21,7 @@ def sky(az, el, north=0.0, strength=.04, haze=1.0, clouds=None, soft=.6, back=No
         d = n.split(n.node("ShaderNodeTexCoord", 0)); k = n.math("MAXIMUM", d[2], .03); q = n.xy(n.div(d[0], n.add(k, .12)), n.div(d[1], n.add(k, .12)), 3.7); f = n.add(n.mul(n.noise(q, .55, 7.0, .58), .75), n.mul(n.noise(q, .16, 2.0), .35)); f = n.mul(n.step(f, .50, .80) if el > 3 else n.step(f, .50, .68), n.mul(n.step(d[2], .02, .20), clouds))
         n_ = n.t.nodes.new("ShaderNodeMix"); n_.data_type = "RGBA"; s = [i for i in n_.inputs if i.type == "RGBA"]; n.put(n_, 0, f); n.t.links.new(c, s[0]); wb = n.tone(c, .25, 2.1) if el > 3 else n.mix(1.0, n.tone(c, .8, 1.0), "#cbb6c2", "MULTIPLY");          # after sunset: thin mauve bands, darker than the sky behind them
         n.t.links.new(wb, s[1]); c = next(o for o in n_.outputs if o.type == "RGBA")
+    if el <= 3: c = n.mix(1.0, c, (.92, 1.04, .98), "MULTIPLY")          # after sunset the computed sky is lilac, white walls in it too: the blue hour is blue
     if back and el > 5:
         from . import assets as A
         path = A.haven(back, "8k"); turn, lum = _sun_of(back); m = n.node("ShaderNodeMapping", None); n.put(m, "Vector", n.node("ShaderNodeTexCoord", 0)); m.inputs["Rotation"].default_value = (0, 0, a - turn); e = n.t.nodes.new("ShaderNodeTexEnvironment"); e.image = bpy.data.images.load(path, check_existing=True); n.t.links.new(m.outputs[0], e.inputs[0])

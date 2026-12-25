@@ -8,7 +8,7 @@ about:
   never: ["dark or red wood", "high gloss", "gold or brass", "marble with strong veins", "heavy or patterned curtains", "classical mouldings, urns, chandeliers", "more than three colours beside white and oak", "cold white lamps"]
 finishes:
   # ---- outside
-  out/wall:       {kind: render, colour: "#efebe2", weather: 1.7, relief: 1.6, edge: .005}
+  out/wall:       {kind: render, colour: "#efebe2", weather: 2.3, relief: 1.9, edge: .006}
   out/trim:       {kind: render, colour: "#e4dfd4", grain: 260, relief: .6}
   out/eaves:      {kind: lacquer, colour: "#f1eee6", gloss: .25}
   out/chimney:    out/wall
@@ -16,7 +16,7 @@ finishes:
   out/fascia:     {kind: metal, colour: "#4a4d4f", gloss: .45}
   out/gutter:     {kind: metal, colour: "#4a4d4f", gloss: .45}
   out/frame:      {kind: wood, wood: silver_oak_veneer_01, dye: "#c4aa80", depth: 1.3, gloss: .4}
-  out/door:       {kind: wood, wood: oak_veneer_01, dye: "#b0946a", depth: 1.5, gloss: .35}
+  out/door:       {kind: wood, wood: silver_oak_veneer_01, dye: "#b59a70", depth: 1.4, gloss: .35}
   out/rail:       {kind: lacquer, colour: "#2b2d2d", gloss: .45}
   out/glass:      {kind: glass}
   out/terrace:    {kind: tiles, size: [.6, .6], stone: concrete_floor_01, tint: "#ffffff", to: "#c9c4ba", much: .72, gloss: .3, joint: .004, grout: "#a29d93", differ: .06}
@@ -32,7 +32,7 @@ finishes:
   out/water:      {kind: water}
   out/gazebo:     {kind: wood, wood: teak_veneer, to: "#b9a98f", much: .5, gloss: .25}
   out/timber:     {kind: wood, wood: teak_veneer, gloss: .2}
-  out/ground:     {kind: photo, tex: leafy_grass, sat: .95, val: .62}
+  out/ground:     {kind: photo, tex: leafy_grass, dye: "#59692f", depth: .8}
   out/garden:     out/gardenwall
   out/metal:      {kind: metal, colour: "#4a4d4f", gloss: .5}
   out/paint:      {kind: lacquer, colour: "#f2f2f0", gloss: .2}

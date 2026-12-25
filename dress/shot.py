@@ -61,13 +61,13 @@ for name in views:
         w = o.get("only")
         if w: o.hide_render = v not in w.split(",")
     for o in bpy.data.objects:
-        if o.type == "LIGHT" and "lamp" in o: o.data.energy = o["watt"] * q.get("dim", 1.0) if q["lamps"] else 0
+        if o.type == "LIGHT" and "lamp" in o: o.data.energy = o["watt"] * q.get("dim", 1.0) if q["lamps"] and not (o.get("out") and q.get("meter", True)) else 0          # lamps outside are dark by day
         elif o.type == "LIGHT" and "full" in o: o.data.energy = o["full"] * q.get("sun", 1.0)
     for m in bpy.data.materials:
         if m.node_tree and "view" in m.node_tree.nodes: m.node_tree.nodes["view"].outputs[0].default_value = q.get("nd", 1.0)
         if m.get("glow") is not None:
             for n in m.node_tree.nodes:
-                if n.type == "EMISSION": n.inputs["Strength"].default_value = m["glow"] * q.get("dim", 1.0) if q["lamps"] else 0.0
+                if n.type == "EMISSION": n.inputs["Strength"].default_value = m["glow"] * q.get("dim", 1.0) if q["lamps"] and not (m.get("out") and q.get("meter", True)) else 0.0
     sc.render.image_settings.file_format = "PNG"; sc.render.resolution_x = width; sc.render.resolution_y = round(width * q["ratio"]); sc.render.resolution_percentage = 100; sc.cycles.samples = int(samples * q.get("more", 1)); sc.cycles.device = "GPU" if gpu else "CPU"; sc.cycles.denoising_use_gpu = bool(gpu); sc.cycles.use_denoising = True; vs = sc.view_settings; vs.exposure = q["ev"]; vs.look = q["look"]; vs.use_white_balance = bool(q["white"])
     if q["white"]: vs.white_balance_temperature = q["white"]
     if how != "clay" and q.get("meter", True):

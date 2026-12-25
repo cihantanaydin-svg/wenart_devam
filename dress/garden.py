@@ -73,9 +73,15 @@ def tuft(seed, n=420, size=.30, high=.045, mat=None):
     o = _raw(f"tuft {seed}", V, F, [mat or stuff.make(GRASS)], uv=uv, smooth=True); o.data.uv_layers.new(name="piece").data.foreach_set("uv", np.asarray(pc, np.float32).ravel()); me = o.data; bpy.data.objects.remove(o); return me
 
 
-def clover(seed, mat=None):
-    """a hand of clover and plantain between the grass"""
-    g = np.random.default_rng(seed); n = 130; r = .13 * np.sqrt(g.random(n)); a = g.uniform(0, 6.28, n); C = np.c_[r * np.cos(a), r * np.sin(a), g.uniform(.018, .045, n)]; N = np.c_[g.normal(0, .35, (n, 2)), np.ones(n)]; N /= np.linalg.norm(N, axis=1)[:, None]; P, F, uv, pc = _leaves(g, C, N, .017, np.full(n, .05), up=0.0); o = _raw(f"clover {seed}", P, F, [mat or stuff.make(dict(kind="leaf", foot="#4f6a32", tip="#7c9a4d", dry=0.0))], uv=uv); o.data.uv_layers.new(name="piece").data.foreach_set("uv", pc.astype(np.float32).ravel()); me = o.data; bpy.data.objects.remove(o); return me
+def clover(seed, mat=None, flowers=0):
+    """a hand of clover and plantain between the grass; flowers: so many daisies in it"""
+    g = np.random.default_rng(seed); n = 130 if not flowers else 40; r = .13 * np.sqrt(g.random(n)); a = g.uniform(0, 6.28, n); C = np.c_[r * np.cos(a), r * np.sin(a), g.uniform(.018, .045, n)]; N = np.c_[g.normal(0, .35, (n, 2)), np.ones(n)]; N /= np.linalg.norm(N, axis=1)[:, None]; P, F, uv, pc = _leaves(g, C, N, .017, np.full(n, .05), up=0.0); o = _raw(f"clover {seed}", P, F, [mat or stuff.make(dict(kind="leaf", foot="#4f6a32", tip="#7c9a4d", dry=0.0))], uv=uv); o.data.uv_layers.new(name="piece").data.foreach_set("uv", pc.astype(np.float32).ravel()); me = o.data; bpy.data.objects.remove(o)
+    if flowers:                                                 # a white ring of petals round a yellow button, on a short stalk
+        V, F, m = [], [], []; white, gold = (stuff.make(dict(kind="lacquer", colour=c_, gloss=.05)) for c_ in ("#efede4", "#d9a92e"))
+        for _ in range(flowers):
+            x, y = g.normal(0, .07, 2); z = g.uniform(.045, .075); R_ = g.uniform(.009, .013); t = g.normal(0, .25, 2); b = len(V); V.append((x, y, z + .001)); a = np.linspace(0, 6.283, 13)[:-1]; V += [(x + q * math.cos(v), y + q * math.sin(v), z + e + q * (t[0] * math.cos(v) + t[1] * math.sin(v))) for q, e in ((R_ * .38, .0015), (R_, .003)) for v in a]; F += [(b, b + 1 + i, b + 1 + (i + 1) % 12) for i in range(12)] + [(b + 1 + i, b + 13 + i, b + 13 + (i + 1) % 12, b + 1 + (i + 1) % 12) for i in range(12)]; m += [1] * 12 + [0] * 12; c = len(V); V += [(x - .0007, y, 0), (x + .0007, y, 0), (x + .0007, y, z), (x - .0007, y, z)]; F.append((c, c + 1, c + 2, c + 3)); m.append(2)
+        o = _raw(f"daisies {seed}", V, F, [white, gold, me.materials[0]], slot=m); q = bpy.data.objects.new("leaves", me); bpy.context.scene.collection.objects.link(q); [k.select_set(k in (o, q)) for k in bpy.context.view_layer.objects]; bpy.context.view_layer.objects.active = q; bpy.ops.object.join(); me = q.data; bpy.data.objects.remove(q)
+    return me
 
 
 def lawn(area, z=0.0, eyes=None, near=34.0, step=.17, seed=1, high=.045, mat=None):
@@ -84,12 +90,12 @@ def lawn(area, z=0.0, eyes=None, near=34.0, step=.17, seed=1, high=.045, mat=Non
     g = np.random.default_rng(seed); x0, y0, x1, y1 = area.bounds; X, Y = np.meshgrid(np.arange(x0, x1, step), np.arange(y0, y1, step)); P = np.c_[X.ravel(), Y.ravel()] + g.uniform(-step * .6, step * .6, (X.size, 2)); P = P[contains_xy(area.buffer(-.13), P[:, 0], P[:, 1])]
     if eyes is not None: d = np.min([np.hypot(*(P - np.asarray(e)[:2]).T) for e in eyes], axis=0); P = P[(d < near) & (g.random(len(P)) < np.clip(1.6 - d / near * 1.2, .25, 1))]
     W = [(q * math.cos(a), q * math.sin(a), g.uniform(0, 6.28)) for q in (.35, .8, 1.9, 4.3) for a in g.uniform(0, 6.28, 3)]; wave = lambda P: np.clip(.5 + .42 * sum(np.sin(P[:, 0] * a + P[:, 1] * b + c) for a, b, c in W) / 2.4, 0, 1)          # waves in all directions: no pattern one can see
-    n = len(P); w = wave(P); kind = np.where(g.random(n) < .05 + .14 * (w > .72), 6, g.integers(0, 6, n)); R = [np.c_[P, np.full(n, z), g.uniform(0, 6.28, n), g.uniform(.86, 1.12, n) * (.88 + .36 * w), g.normal(0, .06, n), kind]]; c = P[(w < .36) & (g.random(n) < .30)]; m = len(c); R.append(np.c_[c + g.normal(0, .06, (m, 2)), np.full(m, z), g.uniform(0, 6.28, m), g.uniform(.8, 1.2, m), np.zeros(m), np.full(m, 7)])
+    n = len(P); w = wave(P); kind = np.where(g.random(n) < .05 + .14 * (w > .72), 6, g.integers(0, 6, n)); R = [np.c_[P, np.full(n, z), g.uniform(0, 6.28, n), g.uniform(.86, 1.12, n) * (.88 + .36 * w), g.normal(0, .06, n), kind]]; c = P[(w < .36) & (g.random(n) < .30)]; m = len(c); R.append(np.c_[c + g.normal(0, .06, (m, 2)), np.full(m, z), g.uniform(0, 6.28, m), g.uniform(.8, 1.2, m), np.zeros(m), np.where((wave(c + 31) > .6) & (g.random(m) < .30), 11, 7)])          # daisies only here and there
     for q in polys(area.buffer(-.045)):                         # the edge, where the mower does not reach
         for r in (q.exterior, *q.interiors):
             E = np.array([r.interpolate(v).coords[0] for v in np.arange(0, r.length, .075)]) + g.normal(0, .018, (len(np.arange(0, r.length, .075)), 2)); E = E if eyes is None else E[np.min([np.hypot(*(E - np.asarray(e)[:2]).T) for e in eyes], axis=0) < min(near, 24)]; m = len(E)
-            if m: R.append(np.c_[E, np.full(m, z), g.uniform(0, 6.28, m), g.uniform(.55, 1.25, m) * (.8 + .5 * wave(E)), g.normal(0, .12, m), g.integers(8, 11, m)])
-    return scatter("lawn", [tuft(s, high=high, mat=mat) for s in range(6)] + [tuft(6, n=260, high=high * 1.7, mat=mat), clover(7), *(tuft(s, n=60, size=.09, high=high * 1.7, mat=mat) for s in (8, 9, 10))], np.vstack(R))
+            if m: R.append(np.c_[E, np.full(m, z), g.uniform(0, 6.28, m), g.uniform(.55, 1.25, m) * (.8 + .5 * wave(E)) * np.where((wave(E * 2.3) > .5) & (g.random(m) < .5), g.uniform(1.2, 1.9, m), 1), g.normal(0, .12, m), g.integers(8, 11, m)])
+    return scatter("lawn", [tuft(s, high=high, mat=mat) for s in range(6)] + [tuft(6, n=260, high=high * 1.7, mat=mat), clover(7), *(tuft(s, n=60, size=.09, high=high * 1.7, mat=mat) for s in (8, 9, 10)), clover(11, flowers=5)], np.vstack(R))
 
 
 def lay(o, seed=0):
@@ -131,12 +137,12 @@ def plant(id, res="2k", part=None, most=None):
     for o in new:
         if o not in keep: bpy.data.objects.remove(o)
     for o in keep:
-        for m in o.data.materials: _green(m)
+        for m in o.data.materials: _green(m, {"jacaranda_tree": .455}.get(id, .5))
     c["size"] = [float(v) for v in hi - lo]; return c, list(c["size"])
 
 
-def _green(m):
-    """leaves let light through; bark is no metal"""
+def _green(m, hue=.5):
+    """leaves let light through; bark is no metal. hue: some library leaves are bluer than any in a garden (.5 = as they are)"""
     if m is None or m.get("green"): return
     m["green"] = 1; t = m.node_tree; b = next((n for n in t.nodes if n.type == "BSDF_PRINCIPLED"), None)
     if b is None: return
@@ -146,6 +152,7 @@ def _green(m):
         src = stuff.photo_of(b.inputs["Base Color"].links[0].from_socket) if b.inputs["Base Color"].is_linked else None; src and t.links.new(src, b.inputs["Base Color"]); out = next(n for n in t.nodes if n.type == "OUTPUT_MATERIAL"); tr = t.nodes.new("ShaderNodeBsdfTranslucent"); mx = t.nodes.new("ShaderNodeMixShader"); tp = t.nodes.new("ShaderNodeBsdfTransparent"); a = t.nodes.new("ShaderNodeMixShader"); al = b.inputs["Alpha"].links[0].from_socket
         t.links.remove(b.inputs["Alpha"].links[0]); b.inputs["Alpha"].default_value = 1
         if src and stuff.mean(src) < .17: q_ = t.nodes.new("ShaderNodeHueSaturation"); q_.inputs["Value"].default_value = min(4.0, .17 / max(stuff.mean(src), .01)); q_.inputs["Saturation"].default_value = .95; t.links.new(src, q_.inputs["Color"]); src = q_.outputs[0]; t.links.new(src, b.inputs["Base Color"])          # some library leaves are darker than any leaf in the sun
+        if src and hue != .5: q_ = t.nodes.new("ShaderNodeHueSaturation"); q_.inputs["Hue"].default_value = hue; q_.inputs["Saturation"].default_value = .85; t.links.new(src, q_.inputs["Color"]); src = q_.outputs[0]; t.links.new(src, b.inputs["Base Color"])
         if src: h = t.nodes.new("ShaderNodeHueSaturation"); h.inputs["Saturation"].default_value = 1.1; h.inputs["Value"].default_value = 1.35; t.links.new(src, h.inputs["Color"]); t.links.new(h.outputs[0], tr.inputs[0])
         mx.inputs[0].default_value = .45; t.links.new(b.outputs[0], mx.inputs[1]); t.links.new(tr.outputs[0], mx.inputs[2]); t.links.new(al, a.inputs[0]); t.links.new(tp.outputs[0], a.inputs[1]); t.links.new(mx.outputs[0], a.inputs[2]); t.links.new(a.outputs[0], out.inputs[0])
 
@@ -278,7 +285,7 @@ def house(at, size, floors=2, turn=0.0, seed=0, wall="#ddd6c9", roof="#8d5a45", 
     for x_, y_ in ((-X - .06, -Y + .25), (X + .06, Y - .25)): tube((x_, y_, .1), (x_, y_, h - .45), .045, 6); tube((x_, y_, h - .45), (x_ + math.copysign(o - .08, x_), y_, h + .04), .045, 6)
     paint_ = str(g.choice(["#5b6b5c", "#6b5a48", "#50606b"])); T = np.array(T, float); n_ = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); n_ /= np.maximum(np.linalg.norm(n_, axis=1), 1e-9)[:, None]; uv = np.zeros((len(T), 3, 2)); up = np.abs(n_[:, 2]) > .35; a = np.stack([-n_[:, 1], n_[:, 0]], 1); a /= np.maximum(np.linalg.norm(a, axis=1), 1e-9)[:, None]; uv[..., 0] = np.einsum("ijk,ik->ij", T[:, :, :2], a); uv[..., 1] = np.where(up[:, None], np.einsum("ijk,ik->ij", T, np.cross(n_, np.c_[a, np.zeros(len(a))])), T[:, :, 2]); pc = np.zeros((len(T), 2))
     for i, q in own.items(): uv[i] = q; pc[i] = rnd[i]
-    return mesh_object(f"neighbour {seed}", T, uv, slot, [stuff.make(m) for m in (dict(kind="render", colour=wall, weather=2.2, relief=2.0), dict(kind="pane", lit=lit), dict(kind="photo", tex=ROOFS[seed % len(ROOFS)][0], scale=ROOFS[seed % len(ROOFS)][1], res="1k", to=roof, much=.28, relief=1.3, deep=.04), dict(kind="lacquer", colour="#e8e6e0"), dict(kind="louvre", colour=paint_), dict(kind="lacquer", colour=paint_, gloss=.3), dict(kind="lacquer", colour="#3a3c3d", gloss=.4), dict(kind="render", colour="#a59c8e", weather=2.0), dict(kind="lacquer", colour=roof, gloss=.1))], piece=pc, col=collection("land"))
+    return mesh_object(f"neighbour {seed}", T, uv, slot, [stuff.make(m) for m in (dict(kind="render", colour=wall, weather=2.2, relief=2.0), dict(kind="pane", lit=lit), dict(kind="photo", tex=ROOFS[seed % len(ROOFS)][0], scale=ROOFS[seed % len(ROOFS)][1], res="1k", to=roof, much=.46, sat=.82, relief=.8, deep=.022), dict(kind="lacquer", colour="#e8e6e0"), dict(kind="louvre", colour=paint_), dict(kind="lacquer", colour=paint_, gloss=.3), dict(kind="lacquer", colour="#3a3c3d", gloss=.4), dict(kind="render", colour="#a59c8e", weather=2.0), dict(kind="lacquer", colour=roof, gloss=.1))], piece=pc, col=collection("land"))
 
 
 def _leaves(g, C, N, leaf_, deep, up=.35):
@@ -290,16 +297,21 @@ def _leaves(g, C, N, leaf_, deep, up=.35):
 
 def _shrub(name, parts, core, mat):
     """leaves and the dark inside behind them (nobody looks through a shrub) as one mesh"""
-    P, F, uv, pc = parts; Q, G_ = core; F = np.vstack([F, np.asarray(G_) + len(P)]); m = len(G_); P = np.vstack([P, Q]); o = _raw(name, P, F, [mat, stuff.make(dict(kind="lacquer", colour="#1c2412", gloss=.0))], slot=np.r_[np.zeros(len(F) - m, int), np.ones(m, int)], uv=np.vstack([uv, np.zeros((4 * m, 2))])); o.data.uv_layers.new(name="piece").data.foreach_set("uv", np.vstack([pc, np.zeros((4 * m, 2))]).astype(np.float32).ravel()); me = o.data; bpy.data.objects.remove(o); return me
+    P, F, uv, pc = parts; Q, G_ = core; F = np.vstack([F, np.asarray(G_) + len(P)]); m = len(G_); P = np.vstack([P, Q]); o = _raw(name, P, F, [mat, stuff.make(dict(kind="field", green="#1a230f", dry="#222a13", dark="#10160a"))], slot=np.r_[np.zeros(len(F) - m, int), np.ones(m, int)], uv=np.vstack([uv, np.zeros((4 * m, 2))])); o.data.uv_layers.new(name="piece").data.foreach_set("uv", np.vstack([pc, np.zeros((4 * m, 2))]).astype(np.float32).ravel()); me = o.data; bpy.data.objects.remove(o); return me
 
 
 def bush(name, r=1.0, h=1.2, leaf_=.042, many=2600, seed=0, loose=.5, mat=None, spec=None):
     """one shrub: leaves all over an uneven body. r, h: metres; leaf_: length of a leaf; many: leaves per m2; loose: 0 = clipped, 1 = as it grows"""
     g = np.random.default_rng(seed); lob = [(g.normal(0, 1, 3), g.uniform(.5, 1)) for _ in range(9)]; lob = [(d / np.linalg.norm(d), k) for d, k in lob]; body = lambda D: 1 - .16 * loose + loose * sum(.20 * k * np.exp(-((1 - D @ d) / .16)) for d, k in lob)
-    n = int(2 * math.pi * r * (r + h) / 2 * many); u = g.random(n) ** .9 * 1.12 - .12; a = g.uniform(0, 2 * np.pi, n); s = np.sqrt(np.maximum(1 - u * u, 0)); D = np.c_[s * np.cos(a), s * np.sin(a), u]; fine = 1 + (.035 + .05 * loose) * np.sin(9 * D[:, 0] + 3 + seed) * np.sin(8 * D[:, 1] + 1) * np.sin(7 * D[:, 2] + 2)
-    out = np.where(g.random(n) < .16 * loose, g.uniform(0, .16, n), 0) * loose; deep = g.random(n) ** 1.6 * .20; C = D * (body(D) * fine * (1 - deep) + out)[:, None] * (r, r, h) + (0, 0, .04 * h); C[:, 2] = np.maximum(C[:, 2], .01); N = D / (r, r, h); N /= np.linalg.norm(N, axis=1)[:, None]; N = N + g.normal(0, .42 + .15 * loose, (n, 3)); N /= np.linalg.norm(N, axis=1)[:, None]
-    m, q = 14, 10; E = np.linspace(-.12, math.pi / 2, q + 1); A = 2 * np.pi * np.arange(m) / m; Q = np.vstack([(lambda d: d * (body(d) * .80)[:, None] * (r, r, h) + (0, 0, .04 * h))(np.c_[math.cos(e) * np.cos(A), math.cos(e) * np.sin(A), np.full(m, math.sin(e))]) for e in E]); Q[:, 2] = np.maximum(Q[:, 2], -.02)
-    return _shrub(name, _leaves(g, C, N, leaf_, deep), (Q, [(j * m + i, j * m + (i + 1) % m, j * m + m + (i + 1) % m, j * m + m + i) for j in range(q) for i in range(m)]), mat or stuff.make(spec or dict(kind="leaf", **BOX)))
+    n = int(2 * math.pi * r * (r + h) / 2 * many * 1.12); u = g.random(n) ** .9 * 1.12 - .12; a = g.uniform(0, 2 * np.pi, n); s = np.sqrt(np.maximum(1 - u * u, 0)); D = np.c_[s * np.cos(a), s * np.sin(a), u]; fine = 1 + (.035 + .05 * loose) * np.sin(9 * D[:, 0] + 3 + seed) * np.sin(8 * D[:, 1] + 1) * np.sin(7 * D[:, 2] + 2)
+    t = min(.14, .22 * r); S = D * (body(D) * fine)[:, None] * (r, r, h); deep = g.random(n) ** 1.25 * t; C = S * (1 - deep / np.linalg.norm(S, axis=1))[:, None] + (0, 0, .04 * h); C[:, 2] = np.maximum(C[:, 2], .01)          # the leaves stand in a coat of the same depth all over, or the top of a high shrub is a loose cloud
+    N = D / (r, r, h); N /= np.linalg.norm(N, axis=1)[:, None]; N = N + g.normal(0, .42 + .15 * loose, (n, 3)); N /= np.linalg.norm(N, axis=1)[:, None]
+    m, q = 14, 10; E = np.linspace(-.12, math.pi / 2, q + 1); A = 2 * np.pi * np.arange(m) / m; Q = np.vstack([(lambda d: (lambda q: q * (1 - 1.12 * t / np.linalg.norm(q, axis=1))[:, None] + (0, 0, .04 * h))(d * body(d)[:, None] * (r, r, h)))(np.c_[math.cos(e) * np.cos(A), math.cos(e) * np.sin(A), np.full(m, math.sin(e))]) for e in E]); Q[:, 2] = np.maximum(Q[:, 2], -.02)
+    parts = _leaves(g, C, N, leaf_, deep); k = int(2 * math.pi * r * (r + h) / 2 * 26 * loose)
+    if k:                                                      # new shoots that stand out of it: each one a twig with leaves on both sides
+        i = g.choice(n, k); d = S[i] / (r * r, r * r, h * h) + (0, 0, .7 / h) + g.normal(0, .35 / r, (k, 3)); d /= np.linalg.norm(d, axis=1)[:, None]; l = np.minimum(g.uniform(1.5, 5.0, k)[:, None] * leaf_ * (.5 + .5 * loose), .19); a = S[i] * .97 + (0, 0, .04 * h); a[:, 2] = np.maximum(a[:, 2], .02); m_ = 7; u = np.linspace(.15, 1, m_)[None, :, None]; c_ = (a[:, None] + d[:, None] * l[:, None] * u).reshape(-1, 3); w = np.cross(d, g.normal(0, 1, (k, 3))); w /= np.linalg.norm(w, axis=1)[:, None]; side = np.where(np.arange(m_) % 2, 1.0, -1.0)[None, :, None]; more = _leaves(g, c_, (d[:, None] * .5 + np.cross(d, w)[:, None] * side + w[:, None] * .3).reshape(-1, 3) + g.normal(0, .25, (k * m_, 3)), leaf_ * .8, np.zeros(k * m_)); q_ = w * .0011 * leaf_ / .042; T_ = np.stack([a - q_, a + q_, a + d * l + q_ * .5, a + d * l - q_ * .5], 1).reshape(-1, 3); b = len(parts[0]); c = b + len(more[0])
+        parts = np.vstack([parts[0], more[0], T_]), np.vstack([parts[1], more[1] + b, np.arange(k)[:, None] * 4 + [0, 1, 2, 3] + c]), np.vstack([parts[2], more[2], np.zeros((4 * k, 2), np.float32)]), np.vstack([parts[3], more[3], np.tile([.2, .35], (4 * k, 1))])
+    return _shrub(name, parts, (Q, [(j * m + i, j * m + (i + 1) % m, j * m + m + (i + 1) % m, j * m + m + i) for j in range(q) for i in range(m)]), mat or stuff.make(spec or dict(kind="leaf", **BOX)))
 
 
 BOX = dict(foot="#3d4f26", tip="#6f8a3f", dry=.75, straw="#9db258", patch=.35)         # box, privet: dark leaves, light green new shoots
@@ -397,8 +409,8 @@ def pavement(plot, road, drives=(), wide=1.5, high=.055, spec=None):
     from clay.solid import polys
     P_ = lambda d: plot.buffer(d, join_style=2, mitre_limit=2); near = road.buffer(.05); E_ = [np.asarray(plot.simplify(.05).exterior.coords)[k:k + 2] for k in range(len(plot.simplify(.05).exterior.coords) - 1)]
     def turn(p): a, b = min(E_, key=lambda e: LineString(e).distance(Point(p))); d = (b - a) / np.hypot(*(b - a)); return np.array([[d[0], -d[1]], [d[1], d[0]]])          # the joints run with the side of the plot, not with north
-    lift = lambda q: .015 + (high - .015) * min(plot.exterior.distance(Point(q)), wide) / wide; m = [stuff.make(spec or dict(kind="tiles", size=[.3, .3], stone="concrete_floor_01", to="#b4aea3", much=.45, gloss=.12, joint=.005, grout="#7d776c", differ=.13, tilt=.006)), stuff.make(dict(kind="tiles", size=[1.0, .5], stone="concrete_floor_01", to="#b9b5ac", much=.4, gloss=.15, joint=.008, grout="#7d786f", differ=.1))]; out = []
-    for area, up, k in (((P_(wide) - plot) & near, 0.0, 0), ((P_(wide + .14) - P_(wide)) & near, .006, 1)):
+    lift = lambda q: .015 + (high - .015) * min(plot.exterior.distance(Point(q)), wide) / wide; m = [stuff.make(q) for q in (spec or dict(kind="tiles", size=[.4, .4], stone="brushed_concrete_2", to="#a9a59c", much=.55, gloss=.12, joint=.008, grout="#5f5a51", differ=.20, tilt=.006, shift=.5), dict(kind="tiles", size=[1.0, .5], stone="brushed_concrete_2", to="#b7b4ad", much=.62, gloss=.15, joint=.010, grout="#6b665d", differ=.12), dict(kind="tiles", size=[.20, .10], stone="brushed_concrete_2", to="#76726a", much=.6, gloss=.15, joint=.010, grout="#57534b", differ=.30, tilt=.02))]; out = []          # slabs, kerb, and a row of dark setts that parts the footpath from the drives
+    for area, up, k in (((P_(wide) - P_(.20)) & near, 0.0, 0), ((P_(wide + .14) - P_(wide)) & near, .006, 1), ((P_(.20) - plot) & near, .003, 2)):
         T, uv = [], []
         for t in _tri(area): t = t if (t[1] - t[0])[0] * (t[2] - t[0])[1] - (t[1] - t[0])[1] * (t[2] - t[0])[0] > 0 else t[::-1]; T.append(np.c_[t, [lift(q) + up for q in t]]); uv.append(t @ turn(t.mean(0)))
         for q in polys(area):
@@ -459,12 +471,13 @@ def pool_sun():
         for o in b.objects:
             p, q = size(o)
             if o not in wet and o not in shells and p[2] < lo[2] + .05 and (p[:2] > lo[:2] - 1.2).all() and (q[:2] < hi[:2] + 1.2).all() and (p[:2] < lo[:2] + .05).all() and (q[:2] > hi[:2] - .05).all(): shells.append(o)
+    skin = [o for o in bpy.data.objects if o.get("lining")]
     if not shells or not suns: return shells
     def group(name, obs, how):
         c = bpy.data.collections.get(name)
         if c is None: c = bpy.data.collections.new(name); [c.objects.link(o) for o in obs]; [setattr(q.light_linking, "link_state", how) for q in c.collection_objects]
         return c
-    dry, inside = group("not the pools", shells, "EXCLUDE"), group("only the pools", shells, "INCLUDE"); walls = bpy.data.collections.get("throws shadow in pools") or bpy.data.collections.new("throws shadow in pools")
+    dry, inside = group("not the pools", shells + wet + skin, "EXCLUDE"), group("only the pools", shells + wet + skin, "INCLUDE"); walls = bpy.data.collections.get("throws shadow in pools") or bpy.data.collections.new("throws shadow in pools")
     if b.name not in walls.children: walls.children.link(b)
     for o in suns:
         d = o.matrix_world.to_quaternion() @ mathutils.Vector((0, 0, 1)); i = math.acos(max(-1, min(1, d.z))); r = math.asin(math.sin(i) / 1.33); h = mathutils.Vector((d.x, d.y, 0)); h = h.normalized() * math.sin(r) if h.length > 1e-6 else h; l = o.data.copy(); l.angle = math.radians(1.1); l.energy = o.data.energy * .95 * math.cos(i) / math.cos(r); q = bpy.data.objects.new("sun in the water", l); sc.collection.objects.link(q); q.rotation_euler = mathutils.Vector((h.x, h.y, math.cos(r))).to_track_quat("Z", "Y").to_euler()

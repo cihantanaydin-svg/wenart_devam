@@ -31,7 +31,7 @@ finishes:
   out/water:      {kind: water}
   out/gazebo:     {kind: lacquer, colour: "#2f3133", gloss: .4}
   out/timber:     {kind: wood, wood: teak_veneer, dye: "#a49a8c", depth: 1.0, gloss: .2}
-  out/ground:     {kind: photo, tex: leafy_grass, sat: .95, val: .62}
+  out/ground:     {kind: photo, tex: leafy_grass, dye: "#59692f", depth: .8}
   out/garden:     out/gardenwall
   out/metal:      {kind: metal, colour: "#303234", gloss: .5}
   out/paint:      {kind: lacquer, colour: "#f2f2f0", gloss: .2}

@@ -909,14 +909,23 @@ class Furnish:
         l = bpy.data.lights.new(g.name + " light", "SPOT" if spot else "POINT"); l.energy = watt * T.LUX * (3 if spot else 1); l.shadow_soft_size = r; l.use_temperature = True; l.temperature = kelvin; o = bpy.data.objects.new(l.name, l); g.col.objects.link(o); o.location = at; o["lamp"] = watt; g.obs.append(o)
         if spot: l.spot_size = math.radians(spot); l.spot_blend = .9
 
-    def lantern(self, x, y, z, k=1.0): g = Group("lantern"); self._lantern(g, (0, 0, 0), k); return self.put(g, x, y, z, 17 * k)
+    def outside_lamp(self, g):
+        """marks a lamp of the garden: dark by day, whatever the rooms do (dress/shot.py)"""
+        import bpy
+        for o in g.obs:
+            if o.type == "LIGHT": o["out"] = 1; continue
+            for k, m in enumerate(o.data.materials):
+                if m and '"glow"' in (m.get("spec") or "") and not m.get("out"): n = bpy.data.materials.get(m.name + " out") or m.copy(); n.name = m.name + " out"; n["out"] = 1; n["spec"] = m["spec"] if m["spec"].endswith(" out") else m["spec"] + " out"; o.data.materials[k] = n
+        return g
+
+    def lantern(self, x, y, z, k=1.0): g = Group("lantern"); self._lantern(g, (0, 0, 0), k); g = self.outside_lamp(self.put(g, x, y, z, 17 * k)); [o.__setitem__("evening", 1) for o in g.obs]; return g          # put out in the evening, not by day (dress/render.py)
 
     def path_light(self, x, y, z, h=.42):
         """a low garden light on a spike: it can be moved, throws a small round pool of light down"""
-        g = Group("path light"); m = self.S["metal"]; g.lathe([(.011, -.05), (.011, h - .01)], m, n=16); g.lathe([(.012, h - .025), (.066, h - .006), (.070, h), (.068, h + .008), (.012, h + .018), (.0005, h + .018)], m, n=40); g.lathe([(.0005, h - .024), (.022, h - .022), (.022, h - .018)], dict(kind="glow", kelvin=2800, strength=3.0), n=20); self._small_light(g, (0, 0, h - .035), 1.6, 2850, .02, spot=150); return self.put(g, x, y, z)
+        g = Group("path light"); m = self.S["metal"]; g.lathe([(.011, -.05), (.011, h - .01)], m, n=16); g.lathe([(.012, h - .025), (.066, h - .006), (.070, h), (.068, h + .008), (.012, h + .018), (.0005, h + .018)], m, n=40); g.lathe([(.0005, h - .024), (.022, h - .022), (.022, h - .018)], dict(kind="glow", kelvin=2800, strength=3.0), n=20); self._small_light(g, (0, 0, h - .035), 1.6, 2850, .02, spot=150); return self.outside_lamp(self.put(g, x, y, z))
 
     def lamp_wall(self, x, y, z, face, how=None):
-        g = Group("wall lamp"); W.sconce(g, self.S, how or self.D.get("sconce", "tube")); return self.put(g, x, y, z, face)
+        g = Group("wall lamp"); W.sconce(g, self.S, how or self.D.get("sconce", "tube")); return self.outside_lamp(self.put(g, x, y, z, face))
 
     def doormat(self, x, y, z, face): g = Group("doormat"); g.block((-.40, -.25, 0), (.40, .25, .014), dict(kind="photo", tex="hessian_230", dye="#8a7350", relief=3.0, scale=1.6), .004); self.put(g, x, y, z, face)
 

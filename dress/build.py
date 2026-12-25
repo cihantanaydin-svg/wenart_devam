@@ -156,7 +156,28 @@ class Lock:
                 idx.append(slots[k])
             nrm = soft_normals(T) if p.kind in ("roof", "wall", "guard", "garden", "door", "pipe") and not self.flat else None
             o = mesh_object(p.full, T, uv, idx, mats, rnd, nrm, collection("building")); o["part"] = i; o["full"] = p.full; made.append(o)
+        if not self.flat: self.lined(made)
         return made
+
+    def lined(self, made, off=.0003):
+        """a lining for every basin with water. The sides and the underside of the water lie exactly on its walls and its floor, and of two faces in one plane a ray finds the one or the other: black bands in the pool, on one machine and not on the next.
+        So the surface one sees is a separate skin, .3 mm inside, with the finish and the map of what lies behind it. The clay stays as it is"""
+        from mathutils.bvhtree import BVHTree
+        def read(o): m = o.data; V = np.empty(len(m.vertices) * 3); m.vertices.foreach_get("co", V); u = np.empty(len(m.loops) * 2); m.uv_layers["m"].data.foreach_get("uv", u); k = np.empty(len(m.polygons), int); m.polygons.foreach_get("material_index", k); return V.reshape(-1, 3, 3), u.reshape(-1, 3, 2), k
+        wet = [o for o in made if self.s["world"].parts[o["part"]].kind == "water"]; out = []
+        for o in wet:
+            T, _, k = read(o); lo, hi = T.min((0, 1)) - .05, T.max((0, 1)) + .05; B, new, uv, slot, mats = [], [], [], [], []
+            for q in made:
+                b = np.array(q.bound_box)
+                if q in wet or (b.min(0) > hi).any() or (b.max(0) < lo).any(): continue
+                V, u, m = read(q); B.append((q, V, u, m, BVHTree.FromPolygons(V.reshape(-1, 3).tolist(), np.arange(len(V) * 3).reshape(-1, 3).tolist(), all_triangles=True)))
+            for t in T[[(o.data.materials[i].get("spec") or "").startswith('{"kind": "unseen"') for i in k]]:
+                away = np.cross(t[1] - t[0], t[2] - t[0]); l = np.linalg.norm(away); hits = [(h[3], n_, h[2]) for w in ((1, 1, 1), (4, 1, 1), (1, 4, 1), (1, 1, 4)) for n_, b in enumerate(B) for h in (b[4].find_nearest((np.array(w) @ t / sum(w)).tolist(), .002),) if h[2] is not None]
+                if not hits or l < 1e-9: continue
+                q, V, u, m, _ = B[min(hits)[1]]; i = min(hits)[2]; n = np.cross(V[i][1] - V[i][0], V[i][2] - V[i][0]); n /= max(np.linalg.norm(n), 1e-12); g = (np.abs((V - V[i][0]) @ n).max(1) < 1e-4) & (m == m[i]); P = V[g].reshape(-1, 3); c = P.mean(0); X = np.linalg.lstsq(np.c_[P - c, np.ones(len(P))], u[g].reshape(-1, 2), rcond=1e-6)[0]          # the map of the whole surface, not of one needle
+                mat = q.data.materials[m[i]]; mat in mats or mats.append(mat); new.append((t - away / l * off)[::-1]); uv.append((np.c_[t - c, np.ones(3)] @ X)[::-1]); slot.append(mats.index(mat))
+            if new: s_ = mesh_object(f"{o.name} lining", np.array(new), np.array(uv), slot, mats, col=collection("lining")); s_["lining"] = o.name; out.append(s_)
+        return out
 
     def tiled(self, p, space, side):
         """the finish of a face in a room if it is laid with tiles"""

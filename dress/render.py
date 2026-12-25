@@ -56,6 +56,7 @@ def views(S, V, names, st, site, sty):
             if g != S.MAIN: furnish.Furnish(site, g, [], st, seed=2).curtains_only()
     if hasattr(S, "outside"): S.outside(F)
     from . import check
+    late = ",".join(n for n in names if not V[n].get("room") and not 5 < V[n]["hour"] < 19.2) or "none"; [o.__setitem__("only", late) for o in bpy.data.objects if o.get("evening")]
     check.clashes(F)
     for l in bpy.data.lights:
         for o in bpy.data.objects:

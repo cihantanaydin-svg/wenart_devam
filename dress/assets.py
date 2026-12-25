@@ -77,7 +77,8 @@ def haven(id, res="2k"):
 
 def abo(id):
     """one product of Amazon Berkeley Objects as .glb"""
-    p = slim(get(f"{ABO}/3dmodels/original/{id[-1]}/{id}.glb", f"{STORE}/abo/{id}.glb"))
+    p = f"{STORE}/abo/{id}_2k.glb"
+    if not os.path.exists(p): f = get(f"{ABO}/3dmodels/original/{id[-1]}/{id}.glb", f"{STORE}/abo/{id}.glb"); p = slim(f); os.remove(f) if p != f else None          # only the slim copy is kept: the originals fill the disk
     note(id, "https://amazon-berkeley-objects.s3.amazonaws.com", "Amazon.com, Matthieu Guillaumin (Amazon Berkeley Objects)", "CC-BY 4.0"); return p
 
 
