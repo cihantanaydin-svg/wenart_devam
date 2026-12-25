@@ -64,7 +64,7 @@ def layout(site):
     """the drawn furniture of the flat: which piece it is; place and size come from its lines (boxes where one block holds several pieces). The long sofa stands 5 cm further from the window than drawn, the short one 4 cm further from it, the small desk 2 cm from its wall: real ones are deeper. In the living room, 3.85 m wide, the drawn pieces stand 48 cm apart: the short sofa is left out, the long one and its table stand 55 cm further from the balcony door, the dining table for four 40 cm to the right and 25 cm into the room: so there is room behind the chairs and before the door"""
     from dress.layout import Plan
     p = Plan(SH["second"], "tefriş|TEFRİŞ|TEFRIS", FLOOR, site["rooms"][MAIN], "second", box=(-1.9, -8.96, 7.2, -.1)); i = p.item
-    i("sofa3", (-1.47, -7.08, -.79, -5.14), "+x"); i("coffee", (-.36, -6.70, .45, -6.04), "+x"); i("tv", (1.91, -7.52, 2.21, -5.31), "-x"); i("dining", (-.25, -5.03, 1.15, -4.23), "-y", seats=4)
+    i("sofa3", (-1.47, -7.08, -.79, -5.14), "+x"); i("coffee", (-.36, -6.81, .45, -6.15), "+x"); i("tv", (1.91, -7.52, 2.21, -5.31), "-x"); i("dining", (-.25, -5.03, 1.15, -4.23), "-y", seats=4)
     i("run", (3.95, -8.95, 4.55, -5.11), "-x", hob=.32, dish=1.03, sink=2.01, upper=[(0, 3.84)], still=[(1.45, "boards"), (2.85, "kettle"), (3.45, "jars")]); i("tall", "98E24A", "+x")
     i("closet", "98E249", "+y"); i("basin", "98E21E", "+x"); i("wc", (4.38, -2.01, 4.98, -1.56), "+x"); i("shower", (4.38, -1.00, 5.10, -.28), "-y", glass=("front", "right"), door=.45)
     i("bed2", (1.09, -3.32, 2.69, -1.32), "+y"); i("night", (.62, -3.32, 1.07, -2.87), "+y"); i("night", (2.71, -3.32, 3.16, -2.87), "+y"); i("closet", "98E1ED", "-x"); i("desk", (.93, -.72, 1.93, -.28), "-y")

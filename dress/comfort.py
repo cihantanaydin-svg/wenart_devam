@@ -88,12 +88,19 @@ def usable(F, r, its):
     if ct and "coffee" in F.P:
         w, d, _ = size(F, "coffee", ct.w); turn = abs(math.cos(math.radians(ct.face - a.face))) > .7; along, deep = (w, d) if turn else (d, w); c, s = math.cos(math.radians(-a.face)), math.sin(math.radians(-a.face)); x, y = ct.x - a.x, ct.y - a.y; x, y = c * x - s * y, s * x + c * y; near = -ad / 2 - .42 - deep / 2          # the table in the frame of the sofa
         if y < 0 and abs(x) < aw / 2 and (y > near or y < near - .22): ct.x, ct.y = F.off(a, x, near); say(f"low table at 42 cm from the sofa (moved {abs(y - near) * 100:.0f} cm)")
+        old = ct.x, ct.y
+        for b in sofas[1:]:                                     # and leaves room for the legs of the other sofa
+            v = np.array([math.sin(math.radians(b.face)), -math.cos(math.radians(b.face))])
+            for _ in range(10):
+                if legs(F, b, .38).intersection(turned(ct.x, ct.y, w, d, ct.face)).area < .015: break
+                ct.x += .05 * float(v[0]); ct.y += .05 * float(v[1])
+        if legs(F, a, .34).intersection(turned(ct.x, ct.y, w, d, ct.face)).area > .03: ct.x, ct.y = (old[0] + ct.x) / 2, (old[1] + ct.y) / 2          # drawn too close for both: in the middle
     table = [turned(ct.x, ct.y, *size(F, "coffee", ct.w)[:2], ct.face)] if ct and "coffee" in F.P else []
     for i in arms:
         rest = [foot(F, j)[0] for j in sofas + arms if j is not i]; W_ = ways(F, r)
         def bad(x, y):
             i_ = Item(i.kind, i.room, x, y, i.w, i.d, i.face); P, _, _ = foot(F, i_); L = legs(F, i_, .40)
-            return not inside.contains(P) or any(P.buffer(.08).intersects(q) for q in rest + other + table) or any(L.intersection(q).area > .02 for q in rest + other) or any(q.intersection(P).area > .02 for q in chairs_out(F, r, its)) or any(k[0].intersection(P).area > .02 for k in W_)
+            return not inside.contains(P) or any(P.buffer(.08).intersects(q) for q in rest + other + table) or any(L.intersection(q).area > .02 for q in rest + other) or any(legs(F, i_, .36).intersection(q).area > .022 for q in table) or any(q.intersection(P).area > .02 for q in chairs_out(F, r, its)) or any(k[0].intersection(P).area > .02 for k in W_)
         if not bad(i.x, i.y): continue
         spots = sorted(((dx, dy) for dx in np.arange(-1.5, 1.51, .1) for dy in np.arange(-1.5, 1.51, .1)), key=lambda q: math.hypot(*q)); hit = next(((i.x + dx, i.y + dy) for dx, dy in spots if not bad(i.x + dx, i.y + dy)), None)
         if hit: say(f"armchair moved {math.dist(hit, (i.x, i.y)) * 100:.0f} cm: it stood in a way"); i.x, i.y = map(float, hit)
@@ -107,14 +114,17 @@ def chairs_out(F, r, its):
 
 def seat_places(F, r, it, g, seats, far, chair):
     """places of the chairs round a table that a person can use: 55 cm of floor beyond the edge of the table to a wall, 60 cm behind the back of the chair to a sofa; the end chairs clear of the feet of the table. -> [(dx, dy, turn)]"""
-    w, d = g.size[0], g.size[1]; cw, cd, _ = size(F, chair); n = max(1, (seats - 2) // 2) if seats > 4 else seats // 2; n = min(n, max(1, int((w - .06) / (cw + .05)))); P = []
+    w, d = g.size[0], g.size[1]; cw, cd, _ = size(F, chair); n = max(1, (seats - 2) // 2) if seats > 4 else seats // 2; n = min(n, max(1, int(w / (cw + .035) - .25))); P = []
     for k in range(n): t = (k - (n - 1) / 2) * (w / (n + (.25 if n > 1 else 0))); P += [(t, -d / 2 - far, 0), (t, d / 2 + far, 180)]
-    if seats > 4: e = max(far, end_free(g, w) + cd / 2 - w / 2); P += [(-w / 2 - e, 0, 270), (w / 2 + e, 0, 90)]
+    if seats > 4:
+        e = max(far, end_free(g, w) + cd / 2 - w / 2)
+        if d / 2 + far - cd / 2 < cw / 2 + .03: e = max(e, max(p[0] for p in P) + cw / 2 + .07 + cd / 2 - w / 2)          # at a short table the end chairs stand clear of those at the sides
+        if e < .34: P += [(-w / 2 - e, 0, 270), (w / 2 + e, 0, 90)]
     soft = [foot(F, i)[0] for i in F.items if i.room == r.key and i.kind in SEATS]; wall = r.area.buffer(.03); out = []
     for dx, dy, a in P:
         p = np.array(F.off(it, dx, dy)); v = np.array(F.off(it, dx * 9 if a in (90, 270) else dx, dy * 9 if a in (0, 180) else dy)) - p; v = v / max(np.linalg.norm(v), 1e-9); back = cd / 2; edge = far if a in (0, 180) else e; way = LineString([p + v * (back - .02), p + v * (back + .58)]).buffer(cw * .36, cap_style=2)          # behind the back of the chair
         room = min(LineString([p, p + v * 3]).intersection(wall.exterior).distance(Point(p)), 9) if wall.contains(Point(p)) else 0
-        if room + edge < .60 or any(way.intersects(q) for q in soft): continue
+        if room + edge < .60 or room < back + .14 or any(way.intersects(q) for q in soft): continue
         out.append((dx, dy, a))
     return out
 
@@ -149,7 +159,7 @@ def table(F, it, name):
 def top_table(g, w, d, s, D, h=.75):
     """a plain table: boards along its length, legs of the same wood (of black steel where the lamps of the style are of steel)"""
     m = s["wood"]; X, Y = w / 2, d / 2; steel = D.get("sconce") == "cage"; n = max(3, round(d / .16)); f = d / n; t = .032
-    for k in range(n): g.block((-X, -Y + k * f + .0004, h - t), (X, -Y + (k + 1) * f - .0002, h), m, .0009, grain=0)
+    for k in range(n): g.block((-X, -Y + k * f + .0001, h - t), (X, -Y + (k + 1) * f - .0001, h), m, .0005, grain=0)
     if steel: [g.block((x - .02, y - .02, 0), (x + .02, y + .02, h - t), s["metal"], .002) for x in (-X + .06, X - .06) for y in (-Y + .05, Y - .05)]; [g.block((x - .02, -Y + .05, h - t - .04), (x + .02, Y - .05, h - t), s["metal"], .002) for x in (-X + .06, X - .06)]
     else:
         [g.block(a, b, m, .002, grain=0) for a, b in (((-X + .07, -Y + .035, h - t - .075), (X - .07, -Y + .055, h - t)), ((-X + .07, Y - .055, h - t - .075), (X - .07, Y - .035, h - t)))]; [g.block((x - .01, -Y + .07, h - t - .075), (x + .01, Y - .07, h - t), m, .002, grain=1) for x in (-X + .045, X - .045)]
@@ -168,7 +178,8 @@ def make_nest(g, w, d, p, s):
 
 def rug_under(F, r, f):
     """the rug under a dining table: 70 cm beyond it on every side, but never under a wall and never on the rug beside it; None where too little of it would be left"""
-    x0, y0, x1, y1 = r.area.bounds; q = [max(f[0] - .75, x0 + .12), max(f[1] - .70, y0 + .12), min(f[2] + .75, x1 - .12), min(f[3] + .70, y1 - .12)]; b = getattr(F, "busy_rug", {}).get(r.key)
+    x0, y0, x1, y1 = r.area.bounds; q = [max(f[0] - .75, x0 + .12), max(f[1] - .70, y0 + .12), min(f[2] + .75, x1 - .12), min(f[3] + .70, y1 - .12)]; b = getattr(F, "busy_rug", {}).get(r.key); k = F.D.get("rug_dining") or {}
+    if b and (k.get("art"), k.get("mark")) == (F.D["rug"].get("art"), F.D["rug"].get("mark")): return None          # not the same rug twice in one room
     if b and q[0] < b[2] and q[2] > b[0] and q[1] < b[3] and q[3] > b[1]:
         cut = [(b[2] - q[0], 0, b[2] + .10), (b[3] - q[1], 1, b[3] + .10), (q[2] - b[0], 2, b[0] - .10), (q[3] - b[1], 3, b[1] - .10)]; _, k, v = min(cut); q[k] = v
     ok = q[0] < f[0] - .15 and q[1] < f[1] - .15 and q[2] > f[2] + .15 and q[3] > f[3] + .15 and r.area.buffer(.02).contains(box(*q)); return q if ok else None
@@ -324,12 +335,12 @@ def shower_side(F, r, i, g):
         return
 
 
-def hand_towel(F, r, places):
-    """a bath too small for a heated rail has a short bar with one towel, or at least a hook"""
-    for w, how in ((.42, "bar"), (.16, "hook")):
-        P = places(w, .10, .85, 1.45)
+def hand_towel(F, r, places, near=None):
+    """a bath too small for a heated rail has a short bar with one towel, or at least a hook. near: a basin: a hook with the hand towel on the wall within reach of it"""
+    for w, how in ((.42, "bar"), (.16, "hook"))[near is not None:]:
+        at = lambda q: q[0][0] + (q[0][1] - q[0][0]) / np.linalg.norm(q[0][1] - q[0][0]) * q[1]; P = places(w, .10, .85, 1.45); P = P if near is None else sorted((q for q in P if .45 < math.dist(at(q), near) < 1.5), key=lambda q: math.dist(at(q), near))
         if not P: continue
-        e, t = P[len(P) // 2]; g = Group("towel rail"); m = F.S["tap"]
+        e, t = P[len(P) // 2 if near is None else 0]; g = Group("towel rail"); m = F.S["tap"]
         if how == "bar": g.tube([(-.19, 0, 1.30), (-.19, -.06, 1.30), (.19, -.06, 1.30), (.19, 0, 1.30)], .0075, m, soft=1); W.towel(g, (0, -.06, 1.30), s=F.S, w=.32, drop=.40, back=.30, seed=3)
         else: g.lathe([(.024, -.008), (.024, 0)], m, at=(0, -.001, 1.45)).rotation_euler = (math.pi / 2, 0, 0); g.tube([(0, 0, 1.45), (0, -.035, 1.445), (0, -.045, 1.47)], .006, m, soft=1); W.towel(g, (0, -.030, 1.44), s=F.S, w=.13, drop=.46, back=.40, seed=3, folds=3, bar=.004)
         return F.wall(g, e, t, r.z0)

@@ -259,7 +259,7 @@ class Furnish:
     # ---- free space
     def taken(self, r):
         """what already stands in a room, and the way of its doors"""
-        return unary_union([_foot(i) for i in self.items if i.room == r.key and i.kind != "coffee"] + self.busy.get(r.key, []) + [Point(q.mid + q.n * .35).buffer(max(.45, q.w / 2)) for q in self.gap[r.key] if not q.glass or q.z0 < r.z0 + .2])
+        return unary_union([_foot(i).buffer(.62 if i.kind == "dining" else 0) for i in self.items if i.room == r.key and i.kind != "coffee"] + self.busy.get(r.key, []) + [Point(q.mid + q.n * .35).buffer(max(.45, q.w / 2)) for q in self.gap[r.key] if not q.glass or q.z0 < r.z0 + .2])
 
     def hold(self, r, x, y, k): self.busy.setdefault(r.key, []).append(Point(x, y).buffer(k))
 
@@ -537,9 +537,9 @@ class Furnish:
         tv = one("tv")
         if tv: self.media(r, tv)
         if sofas and "side" in self.P:                          # beside the long sofa, where the two sofas meet: small table and reading lamp
-            a = sofas[0]; k = 1
+            a = sofas[0]; k = 1; aw = max(a.w, C.foot(self, a)[1] + .02)
             if len(sofas) > 1: p, q = (self.off(a, e * (a.w / 2 + .33), .05) for e in (1, -1)); k = 1 if math.dist(p, (sofas[1].x, sofas[1].y)) < math.dist(q, (sofas[1].x, sofas[1].y)) else -1
-            x, y = self.off(a, k * (a.w / 2 + .33), .08)
+            x, y = self.off(a, k * (aw / 2 + .31), .08)
             if r.area.buffer(-.2).contains(Point(x, y)): g = self.piece("side", a, x=x, y=y, face=a.face); self.hold(r, x, y, .3); h = Group("cup"); z = g.size[2]; T.books(h, (.0, .02, 0), 1, seed=5, tones=self.D.get("books", ("#d8cfc0",)), big=.8); cup(h, (.015, .02, .024), self.S["pot"]); self.put(h, x, y, r.z0 + z, a.face + 20)
             side = Point(x, y); x, y = next((p for p in (self.off(a, k * (a.w / 2 + dx), dy) for dx, dy in ((.42, a.d / 2 - .02), (.42, .30), (.78, .10), (.30, a.d / 2 + .20))) if r.area.buffer(-.22).contains(Point(p)) and side.distance(Point(p)) > .50 and _foot(a).distance(Point(p)) > .14), (None, None))
             if "floorlamp" in self.P and x is not None: self.piece("floorlamp", a, x=x, y=y, face=a.face + k * 40); self.hold(r, x, y, .50); self.cable(r, x, y)
@@ -613,7 +613,8 @@ class Furnish:
             hit = next(((w * p, h * q, max(1.52, foot + h * q / 2)) for p, q in ((most, most), (.85 * most, most), (.85 * most, .85 * most), (.7 * most, .85 * most), (.7 * most, .7 * most), (.55 * most, .7 * most)) if (m["shape"] != "round" or p == q or abs(w - h) > .05) and i.z + max(1.52, foot + h * q / 2) + h * q / 2 < r.z1 - .06 and fits(x, w * p, h * q, max(1.52, foot + h * q / 2))), None)
             if hit: W.mirror(g, hit[0], hit[1], self.S, m["shape"], m.get("frame"), at=(x, 0, hit[2]))
             w_, h_, z_ = hit or (.3, .5, 1.55); side = [x + e * (w_ / 2 + .13) for e in (-1, 1)]; up = z_ + h_ / 2 + .12
-            if len(X) == 1 and all(abs(q) < i.w / 2 + .20 and fits(q, .12, .26, 1.62, .10) for q in side): [lamp(q, 1.58) for q in side]
+            wet = [_foot(j).buffer(.07) for j in self.items if j.room == r.key and j.kind in ("shower", "tub", "tub_corner")]; side = [q for q in side if not any(k.contains(Point(self.off(i, q, i.d / 2 - .10))) for k in wet)]          # no lamp over a shower
+            if len(X) == 1 and len(side) == 2 and all(abs(q) < i.w / 2 + .20 and fits(q, .12, .26, 1.62, .10) for q in side): [lamp(q, 1.58) for q in side]
             elif i.z + up + .25 < r.z1 and fits(x, .10, .10, up): lamp(x, up)
             elif len(X) == 1: [lamp(q, 1.62) for q in [q for q in side if fits(q, .12, .26, 1.66, .10)][:1]]          # one at the free side
 
@@ -656,6 +657,7 @@ class Furnish:
                 u = (e[1] - e[0]) / np.linalg.norm(e[1] - e[0]); c = e[0] + u * t + e[2] * .20
                 if math.dist(c, (wet.x, wet.y)) < 1.35: g = Group("stool"); g.loft(pebble(outline(.33, .33, .16, 8), .42, .455, .010), s["wood"]); [g.tube([(.10 * math.cos(q), .10 * math.sin(q), .43), (.145 * math.cos(q), .145 * math.sin(q), 0)], .013, s["wood"]) for q in np.radians([45, 135, 225, 315])]; W.rolls(g, (0, 0, .456), .15, s, n=1, l=.26); self.put(g, *c, r.z0, 20); self.hold(r, *c, .2); break
         v = next((i for i in its if i.kind in ("vanity", "basin")), None)
+        if v and W_: C.hand_towel(self, r, lambda w, d, low, high: _at_wall(self, r, w, d, low, high), (v.x, v.y))
         if v and v.w > 1.0: g = Group("plant"); T.model(g, "potted_plant_04", h=.24); x, y = self.off(v, -v.w / 2 + .13, v.d / 2 - .14); self.put(g, x, y, r.z0 + self.D["bath"].get("top", .80), 0)
 
     # ---- eating

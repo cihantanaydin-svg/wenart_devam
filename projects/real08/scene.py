@@ -1,5 +1,5 @@
 """real08 for the renders: rooms and layout from the plans, garden, trees and cars from the site plan. The west flat on the third floor of tower A is furnished: its living room looks over the 24 m road to the evening sun"""
-import ctypes, gc, re
+import copy, ctypes, gc, re
 import numpy as np
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import nearest_points, unary_union
@@ -8,22 +8,33 @@ from projects.real08 import base as B, block_c as C, ground as G, model as M, to
 from dress import comfort, furnish, garden as K, site as D, tags as T
 from dress.slope import Slope
 
-SH = M.load()[1]; BACK = "kloofendal_48d_partly_cloudy_puresky"          # the photographed clouds; the land to the horizon is ours
+BACK = "kloofendal_48d_partly_cloudy_puresky"          # the photographed clouds; the land to the horizon is ours
 MAIN = "tower A"; TOWERS = {MAIN: Frame(), "tower B": Frame((38.55, 0), mirror=True), "tower C": C.PLACE}          # as placed in model.py: one type, three times
 LAT, NORTH = 39.0, 90.0                                      # sun of the middle of Turkey; on the plans the compass points left: x looks south, y looks east
 FLOOR = W.FLOORS[2]; FLAT = "floor3/west_"; SAMPLE = "floor4"          # the furnished flat; the floor whose curtains and lamps stand on all other floors too
 
 RULES = [  # (part, side or space, finish)
     ("site/land/roads", None, "out/road"), ("site/land/pavements", None, "out/steps"), ("site/land/lowered pavement*", None, "out/steps"), ("site/garden/kerb*", None, "out/poolrim"), ("site/garden/narrow bed*", None, "out/poolrim"), ("site/garden/garden wall", None, "out/gardenwall"), ("site/ramp/walls*", None, "out/gardenwall"),
-    ("site/garden/ornamental pool", "pool", "out/pool"), ("site/garden/ornamental pool", None, "out/poolrim"), ("site/garden/covers*", None, "out/metal"), ("site/garden/step*", None, "out/steps"),
+    ("site/garden/ornamental pool", "pool", "out/pool"), ("site/garden/ornamental pool", None, "out/poolrim"), ("site/garden/covers*", None, "out/metal"), ("site/garden/step*", None, "out/steps"), ("car park/*/roof slab", "out/floor", "out/drive"),
     ("*/window sills", None, "out/trim"), ("*/chimneys", None, "out/chimney"), ("*/flues", None, "out/chimney"), ("*/roof plate", None, "out/trim")]
 
 ROOMS = {"SALON": "salon", "OTURMA": "oturma", "YATAK ODASI": "yatak", "OCUK": "cocuk", "MUTFAK": "mutfak", "BANYO": "banyo", "W.C": "wc", "HOLÜ": "hol", "K.LER": "kiler", "KA.ISI": "escape"}
 
 
+SH = {}
+
+
+def sheets():
+    """the sheets of the drawing, loaded when they are needed: they weigh 1.3 GB, and this is the largest of the scenes"""
+    SH or SH.update(M.load()[1]); return SH
+
+
+def put_away(): SH.clear(); gc.collect(); ctypes.CDLL("libc.so.6").malloc_trim(0)
+
+
 def text(k):
     """what is written in the rooms (D Ü K K A N with its gaps closed)"""
-    return [(tuple(SH[k].pts(e)[0]), re.sub(r"(?<=\S) (?=\S)", "", e.text) if re.match(r"\S \S ", e.text) else e.text) for e in SH[k].ents(kind="text", layer="YAZI") if re.search("[A-ZÇĞİÖŞÜ] ?[A-ZÇĞİÖŞÜ]|W.C", e.text)]
+    s = sheets()[k]; return [(tuple(s.pts(e)[0]), re.sub(r"(?<=\S) (?=\S)", "", e.text) if re.match(r"\S \S ", e.text) else e.text) for e in s.ents(kind="text", layer="YAZI") if re.search("[A-ZÇĞİÖŞÜ] ?[A-ZÇĞİÖŞÜ]|W.C", e.text)]
 
 
 def names(t):
@@ -35,14 +46,14 @@ def site():
     """the towers are one type, so their rooms are looked for once (also at 50 cm over the floor: no window recess is a corner of a room); the basements have no window to the outside and stay without rooms. Block C has no drawing below its first floor: its rooms there are just rooms with curtains"""
     t = text("floorA"); S = [T.Storey(f"floor{k + 1}", z, z + 3 - W.SLAB, t, names(t), high=(z + .5,)) for k, z in enumerate(W.FLOORS)]; s = D.assemble(M, dict(TOWERS), S, RULES, along={FLAT + "salon": "y", FLAT + "oturma": "y"})
     b = D.assemble(M, {"base A-B": Frame(), "block C": C.PLACE}, {"base A-B": [T.Storey("ground", 0, 3 - W.SLAB, text("ground")), T.Storey("mezzanine", 3, 5.5 - W.SLAB, text("mezzanine"), high=(5.13,))], "block C": [T.Storey("low", 0, 3 - W.SLAB), T.Storey("upper", 3, 5.5 - W.SLAB, high=(5.13,))]}, same=False)
-    X = W.Shape(SH); doors = [g for p, _ in W.DOORS + [((2.52, 11.77), 0)] for g in (X.gap(*p), W.fg(X.gap(*p)))]          # doors in thin walls leave no recess in the clay: their openings come from the plan
+    X = W.Shape(sheets()); doors = [g for p, _ in W.DOORS + [((2.52, 11.77), 0)] for g in (X.gap(*p), W.fg(X.gap(*p)))]          # doors in thin walls leave no recess in the clay: their openings come from the plan
     for r in s["rooms"][MAIN]: r.reach = unary_union([r.reach, *(g.buffer(.004, join_style=2) for g in doors if g.distance(r.area) < .02 and (g & r.reach).area < .1 * g.area)])
     for g in TOWERS: s["rooms"][g] = [r for r in s["rooms"][g] if g == MAIN and r.storey in (FLAT[:6], SAMPLE)]          # 42 flats are one flat: curtains and lamps are made on one floor, outside() sets them up on all others
     for k in ("rooms", "kinds", "cover", "frames"): s[k].update(b[k])
     basin = T.cut_at([p for p in s["world"].parts if p.kind == "water"], -.4).buffer(.03); s["zone"] = lambda c, g: "pool" if g == "site" and c[2] < -.2 and basin.contains(Point(c[:2])) else None
     for k in s["kinds"]:                                     # stairs, corridors, lift and shafts: no curtains, no carpet; the shops are fitted out by shops()
         if re.search("floor./(room|escape)|upper/room2|ground/|mezzanine/", k) and s["kinds"][k] != "bath": s["kinds"][k], s["cover"][k] = "hall", "ceramic"
-    return s
+    del X; put_away(); return s
 
 
 def at(x, y, z): return x, y, z                              # tower A stands in the frame of the site
@@ -56,15 +67,15 @@ def layout(site):
     """the drawn furniture of the flat: which piece it is; place and size come from its lines. Real sofas are 25 cm deeper than the drawn ones: they keep their wall, and what stands before them moves out by as much. One armchair moves out of the way to the balcony door. The bath is 70 cm wide instead of 60; the washing machine beside the basin
     stands behind the fronts of one long cabinet; the squat pan of the WC is a seat, the kit has no other. No hob is drawn: it lies left of the sink"""
     from dress.layout import Plan
-    p = Plan(SH["floorA"], "TEFRİŞ", FLOOR, site["rooms"][MAIN], "floor3", box=(-1.6, -1.6, 12.0, 7.6)); i = p.item
+    p = Plan(sheets()["floorA"], "TEFRİŞ", FLOOR, site["rooms"][MAIN], "floor3", box=(-1.6, -1.6, 12.0, 7.6)); i = p.item
     i("sofa3", (1.40, -1.30, 3.21, -.40), "+y"); i("sofa2", (1.62, .85, 2.90, 1.70), "-y"); i("armchair", (.50, -.36, 1.28, .39), "+x"); i("armchair", (3.37, -.36, 4.12, .39), "-x"); i("coffee", (1.80, .02, 2.70, .52), "+y")
     i("tv", (.50, 4.18, 2.50, 4.63), "-y"); i("dining", "424396", "+x", seats=8); i("shelf", (.12, .62, .45, 1.19), "+x")
     i("sofa2", (4.97, -1.30, 6.25, -.45), "+y"); i("armchair", (4.62, -.27, 5.33, .48), "+x"); i("armchair", (6.50, .50, 7.21, 1.25), 300); i("coffee", (5.42, -.05, 6.30, .45), "+y"); i("tv", (4.37, 3.20, 6.37, 3.65), "-y"); i("shelf", (7.27, .79, 7.62, 2.59), "-x")
     i("bed2", (9.73, 1.10, 11.77, 2.70), "-x"); i("night", (11.30, .60, 11.77, 1.08), "-x"); i("night", (11.30, 2.72, 11.77, 3.20), "-x"); i("closet", "422CE9", "+x")
     i("bed1", (10.78, 5.31, 11.77, 7.35), "-y"); i("night", (10.28, 6.88, 10.76, 7.35), "-y"); i("desk", (10.35, 3.85, 11.77, 4.56), "+y"); i("closet", "422A9F", "+x")
     i("run", (-1.40, 6.90, 1.75, 7.50), "-y", hob=.95, dish=1.90, sink=2.50, upper=[(0, 3.15)], still=[(.30, "coffee"), (1.45, "boards"), (3.00, "herbs")]); i("tall", (1.82, 6.20, 2.42, 6.85), "-x")
-    i("vanity", (7.07, 5.01, 7.57, 6.43), "-x", bowls=(.32,)); i("wc", "22263C", "+x"); i("tub", (5.87, 6.45, 7.57, 7.15), "-y"); i("basin", "4226E1", "+x"); i("wc", "42272C", "-y"); i("closet", "42324B", "-x")
-    PLANS.update(floor3=p); return p.items
+    i("vanity", (7.07, 5.01, 7.57, 6.43), "-x", bowls=(.32,)); i("wc", "22263C", "+x"); i("tub", (5.87, 6.45, 7.57, 7.15), "-y"); i("free", (6.56, 5.01, 7.05, 5.16), "+y"); i("basin", "4226E1", "+x"); i("wc", "42272C", "-y"); i("closet", "42324B", "-x")
+    p.sheet = copy.copy(p.sheet); p.sheet.d = None; PLANS.update(floor3=p); put_away(); return p.items
 
 
 FURNISHED = [FLAT + k for k in ("salon", "oturma", "yatak", "cocuk", "mutfak", "banyo", "wc", "hol")]
@@ -111,7 +122,6 @@ def repeat(F):
 
 def outside(F):
     """on the balconies of the towers a pot here and there, on every second one of tower A chairs that look out; mat and lamps at the house door"""
-    SH.clear(); PLANS.clear(); gc.collect(); ctypes.CDLL("libc.so.6").malloc_trim(0)          # the drawing has done its work: 1.5 GB less for the largest of the scenes
     repeat(F)
     for k, z in enumerate(W.FLOORS):
         F.pot_out(-1.38, .95, z, k, 1.4, size=.75); F.pot_out(11.55, -1.10, z, k + 2, 1.35, size=.75)
@@ -124,17 +134,17 @@ def outside(F):
 def drawn():
     """the symbols of the site plan: trees with branches, trees with three crowns, bushes (dark, green), small flowers, cars -> middles; cars with their direction"""
     from dress.layout import pieces
-    s = SH["site"]; P = lambda near=.05, **k: [(((b[0] + b[2]) / 2, (b[1] + b[3]) / 2), max(b[2] - b[0], b[3] - b[1]), np.vstack([s.pts(e) for e in es])) for b, es in pieces([e for e in s.ents(box=(-9, -6, 69, 63), **k) if e.kind in ("line", "arc", "poly", "ellipse", "circle")], s.pts, near)]
+    s = sheets()["site"]; P = lambda near=.05, **k: [(((b[0] + b[2]) / 2, (b[1] + b[3]) / 2), max(b[2] - b[0], b[3] - b[1]), np.vstack([s.pts(e) for e in es])) for b, es in pieces([e for e in s.ents(box=(-9, -6, 69, 63), **k) if e.kind in ("line", "arc", "poly", "ellipse", "circle")], s.pts, near)]
     trees = [q[0] for q in P(layer="BİTKİ", color=11)]; three = [q[0] for q in P(layer="0", kind=["poly", "arc"]) if 1.9 < q[1] < 2.3]; dark = [q[0] for q in P(.2, layer="BİTKİ", color=222) if q[1] > .6]; green = [q[0] for q in P(layer="BİTKİ", color=96, kind="poly") if 1 < q[1] < 1.2]; dots = [q[0] for q in P(.12, layer="BİTKİ", color=96, kind="line") if q[1] < .6]; cars = []
     for m, w, q in P(.06, layer="ARABA"):
         if w > 3.5: c = q - q.mean(0); u = np.linalg.svd(c[::3], full_matrices=False)[2][0]; cars.append((*m, float(np.degrees(np.arctan2(u[0], -u[1])))))
-    return trees, three, dark, green, dots, cars
+    del P, s; put_away(); return trees, three, dark, green, dots, cars
 
 
 def garden():
-    """lawn with the drawn trees, bushes and flowers; earth in the narrow beds; cars in two of three drawn bays, none right before a camera. The streets go on where the clay ends, with lines on the 24 m road and grass on the plots around"""
+    """lawn with the drawn trees, bushes and flowers; earth in the narrow beds; cars in every second of the drawn bays, none right before a camera. The streets go on where the clay ends, with lines on the 24 m road and grass on the plots around"""
     from projects.real08.views import VIEWS
-    w = {p.name: p for p in D.kept(M.OUT + "/model.pkl").parts if p.group == "site"}; eyes = [v["eye"] for v in VIEWS.values() if not v.get("room")]; plot = D.kept(M.OUT + "/model.pkl").notes["plot"]; limit = G.LIMIT.buffer(-.01)
+    world = D.kept(M.OUT + "/model.pkl"); w = {p.name: p for p in world.parts if p.group == "site"}; eyes = [v["eye"] for v in VIEWS.values() if not v.get("room")]; plot = world.notes["plot"]; limit = G.LIMIT.buffer(-.01)
     def on_from(part):
         """a street or pavement beyond the clay: its section at the edge of the clay, straight on"""
         g = T.cut_at([w[part]], -.2); x0, y0, x1, y1 = G.LIMIT.bounds; q = [b.bounds for b in polys(g & G.LIMIT.exterior.buffer(.05)) if b.area > .02]
@@ -151,5 +161,5 @@ def garden():
     ground = unary_union(beds).buffer(-.2); low = []; [low.append(q) for q in dots if ground.contains(Point(q)) and all(np.hypot(q[0] - k[0], q[1] - k[1]) > .42 for k in low)]; g = np.random.default_rng(3); low = [(*q, .24, float(g.uniform(.35, .6)), level(*q)) for q in low]
     patch = unary_union([Point(q[:2]).buffer(.5) for q in low]).buffer(.3).buffer(-.3); soil = [(b, z) for a, z in soil + [(a & patch, z) for a, z in lawn[:2]] for b in polys(a) if b.area > .05]; lawn = [(a - patch, z) for a, z in lawn]          # flowers stand in earth
     K.lavender(low[::2]); K.tall_grass(low[1::4]); K.bushes([(*q[:3], q[2] * 1.4, q[4]) for q in low[3::4]], "low balls", seed=8, leaf_size=.55, dense=1.1, loose=.15); K.bushes([(*q, .50, .85, level(*q)) for q in green], "green bushes", seed=6, leaf_size=.8, dense=1.4, loose=.35)
-    paint = ("white", "graphite", "silver", "white", "navy", "sand")
-    return dict(plot=plot, road=street | view, pavement=False, z=0.0, hole=NEAR.buffer(-.05), levels=level, first=17, floors=(3, 4, 4, 5), ways=[(K.onward(LineString([(0, m), (50, m)])), 4 * w4), (LineString([north(20), north(400)]), a_)], streets=street, lawn=lawn, beds=soil, trees=[(*q, 1.14 if k < len(trees) else .95) for k, q in enumerate(trees + three)], shrubs=[(*q, .42) for q in dark], cars=[(x, y, a, paint[k % 6]) for k, (x, y, a) in enumerate(cars) if g.random() < .67 and min(np.hypot(x - e[0], y - e[1]) for e in eyes) > 7])
+    paint = ("white", "compact silver", "graphite", "compact white", "navy", "compact graphite", "silver", "compact sand")
+    return dict(plot=plot, road=street | view, pavement=False, z=0.0, hole=NEAR.buffer(-.05), levels=level, first=17, floors=(3, 4, 4, 5), ways=[(K.onward(LineString([(0, m), (50, m)])), 4 * w4), (LineString([north(20), north(400)]), a_)], streets=street, lawn=lawn, beds=soil, trees=[(*q, 1.14 if k < len(trees) else .95) for k, q in enumerate(trees + three)], shrubs=[(*q, .42) for q in dark], cars=[(x, y, a, paint[k * 3 % 8]) for k, (x, y, a) in enumerate(cars) if g.random() < .5 and min(np.hypot(x - e[0], y - e[1]) for e in eyes) > 11])

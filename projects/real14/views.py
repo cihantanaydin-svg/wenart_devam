@@ -4,7 +4,7 @@ from projects.real14.scene import at, on
 ground = lambda x, y, g="block A", up=1.65: on(*at(x, y, 0, g)[:2], up)
 
 VIEWS = {
-    "gate": dict(eye=ground(-23.0, -10.5, up=3.3), to=at(10.5, 6.0, 0), lens=21, shift=.27, hour=15.4, ev=.35, bright=-.5, lamps=True),
+    "gate": dict(eye=ground(-23.0, -10.5, up=3.3), to=at(10.5, 6.0, 0), lens=20, shift=.245, hour=15.4, ev=.35, bright=-.5, lamps=True),
     "south": dict(eye=ground(27.0, -30.0, "block B", 2.2), to=at(10.5, 4.0, 0, "block B"), lens=22, shift=.29, day=110, hour=9.6, ev=.35, bright=-.5, lamps=True),
     "garden": dict(eye=on(-.7, 38.0, 1.9), to=at(8.0, 6.0, 0), lens=20.5, shift=.30, day=110, hour=14.3, ev=.35, bright=-.5, lamps=True),
     "living": dict(eye=at(14.28, 13.42, 14.05), to=at(18.38, 10.42, 14.05), lens=20, shift=-.08, hour=7.4, ev=4.3, white=4900, lamps=True, dim=.45, room="floor4/east_salon"),
