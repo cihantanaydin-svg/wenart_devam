@@ -126,8 +126,6 @@ class Furnish:
             for dz in np.linspace(-h / 2, h / 2, max(3, int(h / .14) + 1)):
                 s = self.ray((*(p + n * .30 + u * dx), z + dz), (*-n, 0), .62)
                 if s is None or s[2] not in ("wall", "column", "beam") or s[1][:2] @ n < .97: return None
-                k = self.ray((*(p + n * (.304 - s[0]) + u * dx), z + dz), (*n, 0), s[0] + .05)          # the look began inside another piece of wall that stands before this one
-                if k and k[2] in ("wall", "column", "beam"): return None
                 m0 = s[1] if m0 is None else m0; D.append((*(p + n * (.30 - s[0]) + u * dx), z + dz))
         D = np.array(D); m = m0[:2] / np.linalg.norm(m0[:2]); far = (D[:, :2] - D[0, :2]) @ m
         if np.abs(far).max() > .002: return None
@@ -591,7 +589,7 @@ class Furnish:
             if P_: k, x, y = P_[0]
             else: x, y = self.off(a, k * (aw / 2 + .31), .08)
             for n_, (x_, y_, f_) in enumerate(([(x, y, a.face)] if P_ else []) + ([(two[0].x / 2 + two[1].x / 2, two[0].y / 2 + two[1].y / 2, two[0].face)] if two else [])): g = self.piece("side", a, x=x_, y=y_, face=f_); self.hold(r, x_, y_, .3); h = Group("cup"); z = g.size[2]; T.books(h, (.0, .02, 0), 1, seed=5 + n_, tones=self.D.get("books", ("#d8cfc0",)), big=.8); n_ and P_ or cup(h, (.015, .02, .024), self.S["pot"]); self.put(h, x_, y_, r.z0 + z, f_ + 20 + 60 * n_)
-            side = Point(x, y) if P_ else Point(1e3, 1e3); shut = C.door_zones(self, r, .90, .30) + C.curtain_bands(self, r, .20); x, y = next((p for p in (self.off(a, k * (a.w / 2 + dx), dy) for dx, dy in ((.42, a.d / 2 - .02), (.42, .30), (.78, .10), (.30, a.d / 2 + .20), (.98, a.d / 2 - .06))) if r.area.buffer(-.22).contains(Point(p)) and side.distance(Point(p)) > .50 and _foot(a).distance(Point(p)) > .14 and not any(q.distance(Point(p)) < .15 for q in shut) and not any(_foot(i).distance(Point(p)) < (.85 if i.kind == "dining" else .20) for i in its if i.kind not in ("coffee", "free"))), (None, None))
+            side = Point(x, y) if P_ else Point(1e3, 1e3); shut = C.door_zones(self, r, .90, .30); x, y = next((p for p in (self.off(a, k * (a.w / 2 + dx), dy) for dx, dy in ((.42, a.d / 2 - .02), (.42, .30), (.78, .10), (.30, a.d / 2 + .20))) if r.area.buffer(-.22).contains(Point(p)) and side.distance(Point(p)) > .50 and _foot(a).distance(Point(p)) > .14 and not any(q.distance(Point(p)) < .15 for q in shut) and not any(_foot(i).distance(Point(p)) < (.85 if i.kind == "dining" else .20) for i in its if i.kind not in ("coffee", "free"))), (None, None))
             if "floorlamp" in self.P and x is not None: self.piece("floorlamp", a, x=x, y=y, face=a.face + k * 40); self.hold(r, x, y, .50); self.cable(r, x, y)
         if "pendant" in self.P: o = ct or (sofas + chairs + [None])[0]; self.lamp_over(*((o.x, o.y) if o else shapely.maximum_inscribed_circle(r.area).coords[0]), r)
         for k, (x, y) in enumerate(self.corners(r, .38, self.D.get("plants", 2))): self.pot(r, x, y, "plant2" if k == 0 and "plant2" in self.P else "plant", seed=k + 1); self.hold(r, x, y, .35)

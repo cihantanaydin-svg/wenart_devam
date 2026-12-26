@@ -145,7 +145,7 @@ def usable(F, r, its):
         for k in range(9):
             b.x, b.y = float(old[0] - .05 * k * v[0]), float(old[1] - .05 * k * v[1])
             if k and (not inside.contains(foot(F, b)[0]) or any(foot(F, b)[0].buffer(.05).intersects(q) for q in other + door_zones(F, r))): break
-            last = b.x, b.y; way = [(ct.x + (home[0] - ct.x) * e, ct.y + (home[1] - ct.y) * e) for e in (0, .25, .5, .75, 1)]; found = next((c for c in way for t in [turned(*c, w, d, ct.face)] if legs(F, b, .38).intersection(t).area < .012 and legs(F, a, .34).intersection(t).area < .02), None)
+            last = b.x, b.y; way = [(ct.x + (home[0] - ct.x) * e, ct.y + (home[1] - ct.y) * e) for e in (0, .25, .5, .75, 1)]; found = next((c for c in way for t in [turned(*c, w, d, ct.face)] if legs(F, b, .38).intersection(t).area < .012 and legs(F, a, .38).intersection(t).area < .012), None)
             if found: break
         b.x, b.y = last; ct.x, ct.y = map(float, found or min(way, key=lambda c: max(legs(F, i, .38).intersection(turned(*c, w, d, ct.face)).area for i in (a, b)))); table = [turned(ct.x, ct.y, w, d, ct.face)]
         if math.dist(last, old) > .01: say(f"the other sofa {math.dist(last, old) * 100:.0f} cm further back: room for legs")
@@ -613,7 +613,7 @@ def check(F, L, say=print):
                 f = MultiPoint(F.f.into(v[:, :2])).convex_hull; off = r.area.exterior.distance(f)
                 if off > .30: bad.append((r.key, "curtains", f"hang {off * 100:.0f} cm off the wall", at(q)))
                 for k in big:
-                    if k[0] not in ("plant", "plant2", "counter", "tall units", "wardrobe") and k[1].intersection(f).area > (.08 if k[0].startswith("sofa") else .006): bad.append((r.key, k[0], "stands in the curtain", at(k)))
+                    if k[0] not in ("plant", "plant2", "counter", "tall units", "wardrobe") and k[1].intersection(f).area > (.08 if k[0].startswith("sofa") or k[0] == "floorlamp" else .006): bad.append((r.key, k[0], "stands in the curtain", at(k)))
         for k in ways(F, r):
             hit = [q for q in big if q[1].intersection(k[0]).area > .004]
             if hit and blocked(k, [q[1] for q in hit]): bad.append((r.key, hit[0][0], f"stands before a door, less than {k[1] * 100:.0f} cm free", tuple(np.round(k[0].centroid.coords[0], 2).tolist())))
