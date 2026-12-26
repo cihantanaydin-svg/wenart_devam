@@ -381,8 +381,8 @@ class Furnish:
     def reception(self, r, i):
         g = Group("reception"); X, d = i.w / 2, i.d; s = self.S; W.fronts(g, -X, X, .08, 1.06, -d / 2 + .02, s, n=max(2, round(i.w / .5)), how="flute", mat="wood", pull="none"); g.block((-X, -d / 2 + .02, .0), (X, -d / 2 + .06, 1.06), s["wood"], 0); [g.block((x, -d / 2 + .02, 0), (x + .04, d / 2, 1.06), s["wood"], .002) for x in (-X, X - .04)]; g.block((-X - .02, -d / 2 - .01, 1.06), (X + .02, -d / 2 + .30, 1.10), s["stone"], .003); g.block((-X + .04, -d / 2 + .06, .72), (X - .04, d / 2, .75), s["wood"], .002); T.laptop(g, (.3, .10, .75), math.pi); C.bunch(self, g, (-X + .35, -d / 2 + .14, 1.10), "round", s["pot"], .8, .42, 9, seed=3); self.put(g, i.x, i.y, r.z0, i.face)
 
-    def curtains_only(self, skip=()):
-        """rooms nobody looks into still have curtains and a lamp: no house has black holes for windows"""
+    def curtains_only(self, skip=(), outside=()):
+        """rooms nobody looks into still have curtains and a lamp: no house has black holes for windows. outside: the views from outside; only they see such a cloth in a furnished room"""
         for k, r in self.rooms.items():
             if k in skip or self.s["kinds"][k] in ("garage", "store", "hall"): continue
             if self.s["kinds"][k] == "shop": self.room_shop(r, [i for i in self.items if i.room == k]); continue
@@ -390,7 +390,9 @@ class Furnish:
                 if q.glass and q.z1 - q.z0 > .8 and self.s["kinds"][k] not in ("bath", "kitchen"): self.dress_window(r, q, 70 + j, sheer=False)
             c = shapely.maximum_inscribed_circle(r.area).coords[0]
             if any(q.glass for q in self.gap[k]) and "pendant" in self.P: self.lamp_over(*c, r, "pendant")
-        C.life(self, [k for k in self.rooms if k not in skip or not self.D.get("curtains", {}).get("sheer", True) and self.s["kinds"][k] not in ("bath", "kitchen")], seed=self.seed)
+        C.life(self, [k for k in self.rooms if k not in skip], seed=self.seed)
+        if not self.D.get("curtains", {}).get("sheer", True):          # a style without light curtains
+            for o in C.life(self, [k for k in self.rooms if k in skip and self.s["kinds"][k] not in ("bath", "kitchen")], seed=self.seed): o["only"] = ",".join(outside)
 
     # ---- in every room
     def trim(self, r):

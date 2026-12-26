@@ -445,7 +445,7 @@ def drapes(F, g, W_, h, seed, sheer, rail, left, right, glass, part=0.0):
 
 def life(F, rooms, places=(None,), seed=0, kind=None):
     """windows as the street sees them, in every flat others: a light cloth of few points behind each one, closed, half open or drawn to both sides, a blind at another height, now and then the thick curtain closed or nothing at all, a standing lamp in some rooms. One mesh for each material of a house. rooms: which; places: None = here, or matrices (world to world) for floors that are copies of this one; kind: what a room is, where the project calls it a store"""
-    s = F.S; kind = kind or (lambda k: F.s["kinds"][k]); thin, thick, m = dict(s.get("sheer", s["curtain"]), colour="#f4f1ea", open=.08, glow=.30), s["curtain"], s["metal"]; W_ = [(r, q) for k in rooms for r in [F.rooms[k]] if kind(k) not in ("garage", "store", "hall", "shop", None) for q in F.gap[k] if q.glass and q.z1 - q.z0 > .5 and q.w > .35 and q.w < 5]
+    s = F.S; kind = kind or (lambda k: F.s["kinds"][k]); thin, thick, m = dict(s.get("sheer", s["curtain"]), colour="#f4f1ea", open=.08, glow=.30), s["curtain"], s["metal"]; W_ = [(r, q) for k in rooms for r in [F.rooms[k]] if kind(k) not in ("garage", "store", "hall", "shop", None) for q in F.gap[k] if q.glass and q.z1 - q.z0 > .5 and q.w > .35 and q.w < 5]; made = []
     for n, M in enumerate(places):
         g = Group("window cloth")
         with g.one():
@@ -468,9 +468,10 @@ def life(F, rooms, places=(None,), seed=0, kind=None):
                     p = q.a + u * rng.uniform(.3, .7) * q.w + q.n * rng.uniform(.7, 1.3)
                     if r.area.buffer(-.25).contains(Point(p)): h = float(rng.uniform(1.35, 1.6)); g.tube([(*p, r.z0), (*p, r.z0 + h)], .010, m, n=8); g.lathe([(.18, h), (.13, h + .24)], dict(kind="glow", kelvin=3000, strength=1.6), at=(*map(float, p), r.z0), n=24, caps=False)
         if not g.obs: continue
-        F.lay(g, 0); F.made.remove(g)
+        F.lay(g, 0); F.made.remove(g); made += g.obs
         for o in g.obs:
             if M is not None: o.matrix_world = M
+    return made
 
 
 def reveal(F, q):
