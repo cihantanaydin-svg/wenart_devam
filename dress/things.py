@@ -91,6 +91,17 @@ def rug_art(id, wide=900):
     os.makedirs(os.path.dirname(path), exist_ok=True); Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8)).save(path); return path
 
 
+TASSELS = {"B0719STF79": .052, "B072PW7DW9": .036}          # what the photo of a rug shows of its tassels, as a part of its length: pulled over a pile they become black blocks
+
+
+def trimmed(f, part):
+    """a picture of a rug without its two short ends"""
+    from PIL import Image
+    g = f"{f[:-4]}_{round(part * 1000)}.png"
+    if part and not os.path.exists(g): p = Image.open(f); k = round(p.width * part); p.crop((k, 0, p.width - k, p.height)).save(g)
+    return g if part else f
+
+
 def drawn(mark, w, d, ground, ink, wide=1400):
     """the pattern of a flat weave as a picture, long side across: mark(u, v) tells where the second yarn runs. Nothing woven by hand is ruled: the bands wander by a few mm and their edges are as rough as the threads"""
     import hashlib
@@ -103,7 +114,7 @@ def rug(g, w, d, s, how="loop", seed=0, colour=None, mark=None, high=.011, art=N
     """a wool rug with a real pile: a body, on it some hundred thousand small loops or tufts. art: a library rug whose pattern the pile takes; how "flat": woven, without pile"""
     from .garden import scatter, _raw
     if how == "flat" or art:
-        q = s["rug"]; o = outline(w, d, .008, 3); f = rug_art(art) if art else drawn(mark, w, d, q["colour"], q.get("mark", "#8a8378")) if mark else None; look = dict(size=[round(float(w), 4), round(float(d), 4)], turn=bool(d > w), file=f, val=q.get("val", 1.0), sat=q.get("sat", 1.0)); b = g.loft(pebble(o, 0, .006 if how == "flat" else .007, .0025), dict(kind="lacquer", colour=q["colour"], gloss=.05)); b.name = f"{g.name} {len(bpy.data.objects)}"; b.data.materials[0] = stuff.make(dict(look, kind="weave", colour=q["colour"], of=b.name))
+        q = s["rug"]; o = outline(w, d, .008, 3); f = trimmed(rug_art(art), TASSELS.get(art, 0)) if art else drawn(mark, w, d, q["colour"], q.get("mark", "#8a8378")) if mark else None; look = dict(size=[round(float(w), 4), round(float(d), 4)], turn=bool(d > w), file=f, val=q.get("val", 1.0), sat=q.get("sat", 1.0)); b = g.loft(pebble(o, 0, .006 if how == "flat" else .007, .0025), dict(kind="lacquer", colour=q["colour"], gloss=.05)); b.name = f"{g.name} {len(bpy.data.objects)}"; b.data.materials[0] = stuff.make(dict(look, kind="weave", colour=q["colour"], of=b.name))
         if how == "flat":
             for y in np.arange(-(w if d > w else d) / 2 + .01, (w if d > w else d) / 2, .016):          # its fringe at the short ends
                 for e in (-1, 1): a = e * (max(w, d) / 2); r_ = np.random.default_rng(int((y + 9) * 1e4) + e); z = [(a - e * .004, y, .004), (a + e * .02, y + r_.normal(0, .002), .003), (a + e * r_.uniform(.038, .055), y + r_.normal(0, .006), .002)]; g.tube([(p[1], p[0], p[2]) for p in z] if d > w else z, .0016, dict(kind="lacquer", colour="#d9cfba", gloss=.05), n=5)

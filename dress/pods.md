@@ -19,5 +19,7 @@
 | 2026-12-26 06:38 | qf20zguq1ztjik | 2 x GeForce RTX 4090 | 18 | 0.53 | last repairs: 18 pictures |
 | 2026-12-26 09:48 | dy42qwffc5v5uf | GeForce RTX 4090 | 122 | 1.81 | real17: building the package (tests) |
 | 2026-12-26 12:43 | 4x71ig9ymebyyp | GeForce RTX 4090 | 30 | 0.45 | real17: test of the whole package in one style |
+| 2026-12-26 16:13 | 9um5wnk7nvd8a9 | GeForce RTX 4090 | 3 | 0.05 | real17: second look at one style after the repairs |
+| 2026-12-26 16:17 | 95811alubdarqj | GeForce RTX 4090 | 39 | 0.59 | real17: second look at one style after the repairs |
 
-Together 37.99 USD of 100.
+Together 38.63 USD of 100.

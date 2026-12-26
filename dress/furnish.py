@@ -1,6 +1,6 @@
 """Rooms are furnished from the drawn layout: the same places in every style, other models. What a style owns stands in its file (stuff, pieces, decor); what a kind of thing needs around it stands here."""
 from __future__ import annotations
-import math
+import math, re
 import numpy as np
 import shapely
 from dataclasses import dataclass
@@ -466,6 +466,13 @@ class Furnish:
             done[r.z0] = done.get(r.z0, Polygon()) | (body.buffer(t, join_style=2) - body) & air
         if kind in ("living", "bed", "dining", "office"):
             for e, t0, t1 in self.free_walls(r, .8)[:2]: self.socket(r, e, t0 + .30, .30, 2, max(.6, t1 - t0 - .4))
+        for q in self.gap[r.key]:                               # beside the door of a lift: a small steel plate with the button that calls it, on the wall or on a broad frame
+            if q.glass or not any(self.s["kinds"][k] == "lift" and o.z0 == r.z0 and o.area.distance(Point(q.mid)) < .6 and o.area.distance(Point(q.mid + q.n * .3)) > o.area.distance(Point(q.mid - q.n * .3)) for k, o in self.rooms.items()): continue
+            u = (q.b - q.a) / q.w; z = r.z0 + 1.10
+            for p in [e + s * u * t for t in (.09, .13, .18, .25, .32) for e, s in ((q.b, 1), (q.a, -1))]:
+                h = [self.ray((*(p + u * dx + q.n * .30), z + dz), (*-q.n, 0), .55) for dx in (-.045, 0, .045) for dz in (-.11, .11)]
+                if not all(h) or max(k[0] for k in h) - min(k[0] for k in h) > .001 or any(k[1][:2] @ q.n < .99 for k in h): continue
+                g = Group("lift button"); m = dict(kind="metal", colour="#8d8f90", gloss=.55, metal=.9); g.block((-.035, -.006, -.095), (.035, 0, .095), m, .002); turn = lambda o: setattr(o, "rotation_euler", (math.pi / 2, 0, 0)); turn(g.lathe([(.0165, .005), (.0165, .0085), (.0150, .0095), (.0005, .0095)], m, at=(0, 0, -.03), n=40)); turn(g.lathe([(.0195, .0055), (.0195, .0072), (.0172, .0072), (.0172, .0055)], dict(kind="glow", kelvin=3000, strength=1.0), at=(0, 0, -.03), n=40)); self.stick(g, (p + q.n * (.30 - h[0][0]), q.n), z); break
         put = []
         for q in self.gap[r.key]:
             if q.glass or q.w > 1.4: continue
@@ -529,7 +536,7 @@ class Furnish:
         from types import SimpleNamespace as part
         from clay.world import mesh
         from .tags import cut_at
-        flats = sum(v == "kitchen" for v in self.s["kinds"].values()) > 1; leaves = [(p, c) for p in self.parts if p.kind == "door" and "partition" not in p.full for c in p.solid.decompose()]; small = []; turn = lambda o: setattr(o, "rotation_euler", (math.pi / 2, 0, 0))
+        flats = sum(v == "kitchen" for v in self.s["kinds"].values()) > 1; leaves = [(p, c) for p in self.parts if p.kind == "door" and not re.search(r"partition|\blift\b|elevator", p.full.lower()) for c in p.solid.decompose()]; small = []; turn = lambda o: setattr(o, "rotation_euler", (math.pi / 2, 0, 0))
         for p, c in leaves:                                     # a pull that is a solid of its own
             b = c.bounding_box()
             if max(b[3] - b[0], b[4] - b[1]) < .35 and b[5] - b[2] < 1.5: small.append(np.array(b))
@@ -564,7 +571,7 @@ class Furnish:
             way = -math.copysign(1, at)
             if bar: q_ = next(iter(grip[0])); X = np.asarray(D.exterior.coords) - m; mine = kin = Polygon(np.c_[(X @ u - at) * way, -(X @ n * q_ - (-face[0] if q_ < 0 else face[1]))]), grip[2]
             else: mine = kin
-            out = [next((r for r in self.rooms.values() if r.z0 - .1 < z0 < r.z1 for d in (.12, .2, .3) if r.area.contains(Point(m + n * s_ * (th / 2 + d)))), None) for s_ in (-1, 1)]; K = [r and self.s["kinds"][r.key] for r in out]; entry = flats and .85 < L < 1.25 and "stairs" in K and any(k in FLAT for k in K); k = self.S.get("doorset", self.S.get("handle", self.S["metal"])) if mine else self.S.get("handle", self.S["metal"])
+            out = [next((r for r in self.rooms.values() if r.z0 - .1 < z0 < r.z1 for d in (.12, .2, .3) if r.area.contains(Point(m + n * s_ * (th / 2 + d)))), None) for s_ in (-1, 1)]; K = [r and self.s["kinds"][r.key] for r in out]; entry = flats and .85 < L < 1.25 and z1 - z0 > 1.8 and "stairs" in K and any(k in FLAT for k in K); k = self.S.get("doorset", self.S.get("handle", self.S["metal"])) if mine else self.S.get("handle", self.S["metal"])
             for s_, d, d_ in ((-1, -face[0], -mid[0]), (1, face[1], mid[1])):
                 f = n * s_; a = m + u * at; own = bool(grip) and s_ in grip[0]
                 if own and not bar or not own and self.ray((*(a + f * (d + .003)), zc), (*f, 0), .065): continue          # a round knob of its own; a wall stands right before this face
@@ -1078,10 +1085,10 @@ class Furnish:
                     if z: m = Group("mirror"); W.mirror(m, .55, .55, self.S, q.get("shape", "round"), q.get("frame", "wood"), at=(0, 0, 0)); self.stick(m, ok, r.z0 + z)
                 else: k = Group("hooks"); self.hooks(k, w); self.stick(k, ok, r.z0 + 1.62)
                 break
-        if not used:                                            # too narrow for anything that stands: a rail with hooks and a scarf
+        if not used:                                            # too narrow for anything that stands: a rail with hooks
             for e, t0, t1 in W_:
                 w = min(t1 - t0 - .3, .9); s = next((s for z in (1.62, 1.50) for t in sorted(np.arange(t0 + w / 2 + .1, t1 - w / 2 - .1, .1), key=lambda t: abs(t - (t0 + t1) / 2)) if (s := self.flat(e[0] + (e[1] - e[0]) / np.linalg.norm(e[1] - e[0]) * t, e[2], r.z0 + z - .20, w, .60))), None) if w > .5 else None
-                if s: k = Group("hooks"); self.hooks(k, w); x = w * .42 - .07; "wool" in self.S and W.towel(k, (-x, -.052, -.012), s=self.S, w=.15, drop=.62, back=.50, mat="wool", seed=4, folds=3, bar=.008); self.stick(k, s, r.z0 + 1.62); used.append(e); break
+                if s: k = Group("hooks"); self.hooks(k, w); self.stick(k, s, r.z0 + 1.62); used.append(e); break
         self.hang(r, [k for k in self.free_walls(r, .9) if not any(np.allclose(k[0][0], e[0]) and np.allclose(k[0][1], e[1]) for e in used)], 1, seed=self.seed + 3, near=c, pair=False)
         doors = unary_union([Point(q.mid + q.n * .3).buffer(.75) for q in self.gap[r.key] if not q.glass]); a_ = r.area - doors; c = shapely.maximum_inscribed_circle(max(getattr(a_, "geoms", [a_]), key=lambda k: k.area)).coords[0] if a_.area > .4 else c          # not in the swing of a door
         if not (r.z1 - r.z0 > 2.6 and self.lamp_over(*c, r, "pendant_hall" if "pendant_hall" in self.P else "pendant")): C.low_lamps(self, r, c)

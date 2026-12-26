@@ -1,6 +1,6 @@
 """The locked building as Blender objects: every face with its tag, a map in real metres and the finish that the style gives to the tag. The shape comes from model.pkl and is never touched."""
 from __future__ import annotations
-import colorsys, fnmatch, hashlib
+import colorsys, fnmatch, hashlib, re
 import numpy as np
 import bpy
 from clay.world import mesh
@@ -19,6 +19,7 @@ def role(part, space, side, rules, kinds, cover={}, zone=None):
     if side in ("cheek", "tiled"): return "out/fascia" if side == "cheek" else "out/roof"          # a piece of wall flush with the cheek or the tiles of a dormer (Lock.aloft)
     if part.kind == "roof": return "out/fascia" if side == "wall" else "out/eaves" if side == "ceiling" else "out/roof"       # tiles lie on the roof, never round its edge
     if part.kind == "door" and any(q in part.full.lower() for q in ("balcony", "terrace", "sliding", "glass door")): return "out/frame"          # a glazed door is of one family with the windows beside it
+    if part.kind == "door" and re.search(r"\blift\b|elevator", part.full.lower()): return "in/lift"
     if part.kind == "door" and space.startswith("in"): return "in/entrance" if space == "in/entrance" else "in/door"
     if part.kind == "glass" and any(q in part.full.lower() for q in ("railing", "guard", "screen")): return "out/guard glass"
     if part.kind in FITTINGS + ("glass", "water", "paving", "ground", "roof", "paint", "garden"): return "out/" + OUT[part.kind]
@@ -32,6 +33,7 @@ def finish(style, r, texts=()):
     if r == "out/unseen": return dict(kind="unseen")            # sides and underside of water lie on the pool shell: only its top is a surface
     F = style["finishes"]; a, b = r.split("/", 1); S = style.get("stuff", {})
     if r == "in/entrance" and r not in F: r = "in/door"         # the door of a flat may have a colour of its own
+    if r == "in/lift" and r not in F: return S.get("lift", dict(kind="metal", colour="#8d8f90", gloss=.52, metal=.9))          # brushed steel, whatever the doors of the rooms look like
     if r == "out/guard glass": return dict(finish(style, "out/glass"), still=True)          # the view through a window is held down once, not again by the railing behind it
     if r == "out/pipe" and r not in F:                          # rain pipes are painted like the wall they run on
         w = finish(style, "out/wall"); return dict(kind="lacquer", colour=w.get("colour") or w.get("to") or w.get("dye") or "#d8d4cb", gloss=.35)
@@ -282,5 +284,5 @@ class Lock:
         for k in np.unique(own):
             i = own == k; m = c[i].mean(0)
             if any(z0 - .1 < m[2] < z1 + .1 and g.contains(Point(m[:2])) for (z0, z1), g in core.items()):
-                by = {self.s["kinds"].get(r.key) for r in R if r.z0 - .1 < m[2] < r.z1 + .1 and r.area.distance(Point(m[:2])) < .30}; sp[i] = "in/entrance" if flats and "stairs" in by and by & FLAT else "in/"
+                by = {self.s["kinds"].get(r.key) for r in R if r.z0 - .1 < m[2] < r.z1 + .1 and r.area.distance(Point(m[:2])) < .30}; sp[i] = "in/entrance" if flats and np.ptp(T[i][:, :, 2]) > 1.8 and "stairs" in by and by & FLAT else "in/"
         return sp.tolist(), sd.tolist()

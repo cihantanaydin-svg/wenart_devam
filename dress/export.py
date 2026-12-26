@@ -15,7 +15,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MOST, SKY = 2048, 4096          # pixels of a texture, of the sky
 THING = {"sofa3": "Sofa", "sofa2": "Small sofa", "sofa_corner": "Corner sofa", "coffee": "Coffee table", "side": "Side table", "night": "Bedside table", "tablelamp": "Table lamp", "floorlamp": "Floor lamp", "plant2": "Tall plant", "table": "Dining table", "table_small": "Small table", "deskchair": "Desk chair",
          "officechair": "Office chair", "chair_meeting": "Meeting chair", "media": "TV cabinet", "wc": "Toilet", "basin": "Washbasin", "spot": "Ceiling spot", "pendant": "Ceiling lamp", "pendant_table": "Lamp over the table", "pendant_bed": "Lamp beside the bed", "pendant_hall": "Hall lamp", "lever": "Door handle", "handle": "Door pull",
-         "joint": "Joint at the wall", "counter": "Kitchen counter", "paper": "Paper holder", "centre": "Things on the table", "work": "Things on the desk", "still life": "Small things", "lamp light": "Lamp", "far": "Land around", "cup": "Cups"}
+         "joint": "Joint at the wall", "counter": "Kitchen counter", "paper": "Paper holder", "lift button": "Lift button", "centre": "Things on the table", "work": "Things on the desk", "still life": "Small things", "lamp light": "Lamp", "far": "Land around", "cup": "Cups"}
 ROOM = dict(living="living room", dining="dining room", bath="bathroom", bed="bedroom", dressing="dressing room", office="study", store="store room", wc="toilet", shower="shower room", meeting="meeting room", technical="technical room")
 say = lambda *a: print(" ", *a, flush=True)
 peak = lambda: resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6
@@ -327,12 +327,13 @@ def asks(m):
 def leaner(step=2.0 ** -14):
     """what nobody sees goes: numbers no material asks for, digits below 0.06 mm, corners a flat face shares with its neighbour stored twice, the same thing twice. The building keeps every digit"""
     import bmesh, hashlib
-    with alone():                                               # the trees of the picture have half a million faces each: half of the leaves, a little larger, do the same
+    with alone():                                               # the trees of the picture have half a million faces each: less than half of the leaves, a little larger, do the same
         for m in [m for m in bpy.data.meshes if len(m.polygons) > 150000 and green(m) and not (m.materials[0] and m.materials[0].get("spec"))]:
-            q = lighter(m, .55 * len(m.polygons), True); q.name, n = m.name, len(m.polygons); m.user_remap(q); say(f"{m.name}: {n} -> {len(q.polygons)} faces"); bpy.data.meshes.remove(m)
+            q = lighter(m, .40 * len(m.polygons), True); q.name, n = m.name, len(m.polygons); m.user_remap(q); say(f"{m.name}: {n} -> {len(q.polygons)} faces"); bpy.data.meshes.remove(m)
     lock = {o.data for o in bpy.data.objects if o.get("part") is not None}; dots = {o.data for o in bpy.data.objects if any(x.type == "NODES" for x in o.modifiers)}; a = b = 0
-    for m in [m for m in bpy.data.meshes if len(m.polygons) > 40000 and m not in lock and m not in dots and not green(m)]:          # cars, beds, full shelves: a third of the faces do in every view
-        q = lighter(m, max(80000, .36 * 2 * len(m.polygons)))
+    land = {o.data for o in bpy.data.objects if o.type == "MESH" and o.name.startswith("Neighbour")}
+    for m in [m for m in bpy.data.meshes if len(m.polygons) > 25000 and m not in lock and m not in dots and not green(m)]:          # cars, beds, full shelves: a part of the faces does in every view
+        q = lighter(m, 200000 if len(m.polygons) > 400000 else 90000 if m in land else 50000)
         if q is not m: a += len(m.polygons); b += len(q.polygons); q.name = m.name; m.user_remap(q); bpy.data.meshes.remove(m)
     say(f"big things: {a / 1e6:.1f} -> {b / 1e6:.1f} million faces"); need = {m: asks(m) for m in bpy.data.materials}; KEEP = {"position", ".edge_verts", ".corner_vert", ".corner_edge", "material_index", "sharp_face", "sharp_edge", "custom_normal"}; slots = collections.defaultdict(set); [slots[o.data].update(q.material for q in o.material_slots) for o in bpy.data.objects if o.type == "MESH"]; same = {}; gone = 0
     for m in list(bpy.data.meshes):
@@ -722,7 +723,7 @@ def write(out, shapes, nodes, skins, cams):
         if path not in at: up = drawer_(path[:-1]); at[path] = dict(name=re.sub(r"^\d ", "", path[-1]), children=[]); j["nodes"].append(at[path]); up["children"].append(len(j["nodes"]) - 1)
         return at[path]
     for path, name, k, M in nodes: d = drawer_(tuple(path)); n = dict(name=name, mesh=k); np.allclose(M, np.eye(4)) or n.update(matrix=[float(v) for v in M.T.ravel()]); j["nodes"].append(n); d["children"].append(len(j["nodes"]) - 1)
-    for o in cams: d = drawer_(("6 Cameras",)); c = o.data; w = 2 * math.atan(c.sensor_width / 2 / c.lens); j["cameras"].append(dict(type="perspective", name=o.name, perspective=dict(aspectRatio=16 / 9, yfov=2 * math.atan(math.tan(w / 2) * 9 / 16), znear=.03, zfar=1000))); M = Y @ np.array(o.matrix_world); j["nodes"].append(dict(name=f"View {o.name}", camera=len(j["cameras"]) - 1, matrix=[float(v) for v in M.T.ravel()])); d["children"].append(len(j["nodes"]) - 1)
+    for o in cams: d = drawer_(("6 Cameras",)); c = o.data; w = 2 * math.atan(c.sensor_width / 2 / c.lens); j["cameras"].append(dict(type="perspective", name=o.name, perspective=dict(aspectRatio=16 / 9, yfov=2 * math.atan(math.tan(w / 2) * 9 / 16), znear=max(.03, float(c.clip_start)), zfar=1000))); M = Y @ np.array(o.matrix_world); j["nodes"].append(dict(name=f"View {o.name}", camera=len(j["cameras"]) - 1, matrix=[float(v) for v in M.T.ravel()])); d["children"].append(len(j["nodes"]) - 1)
     j["scenes"] = [dict(name="Finished building", nodes=[0])]; j = {k: v for k, v in j.items() if v != []}; bin_.extend(b"\0" * (-len(bin_) % 4)); j["buffers"] = [dict(byteLength=len(bin_))]; t = json.dumps(j, separators=(",", ":")).encode(); t += b" " * (-len(t) % 4)
     with open(out, "wb") as f: f.write(struct.pack("<III", 0x46546C67, 2, 28 + len(t) + len(bin_)) + struct.pack("<II", len(t), 0x4E4F534A) + t + struct.pack("<II", len(bin_), 0x004E4942)); f.write(bin_)
 

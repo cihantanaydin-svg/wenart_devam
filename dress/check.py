@@ -117,7 +117,7 @@ def clashes(F, say=print):
         if r is None: continue
         wide = r.reach.buffer(.02) if n not in SOFT else r.reach.buffer(.06); out = a.difference(wide).area
         if n not in ("worktop", "skirting", "door trim", "switch", "socket", "blind", "curtains", "picture", "mirror") and out > (.15 if n == "counter" else .004) and z1 - z0 > .02: bad.append((r.key, n, f"{out * 1e4:.0f} cm2 inside a wall", tuple(np.round(c.coords[0], 2).tolist())))
-        if n in FLAT + ON + SOFT + ("skirting", "switch", "socket", "picture", "mirror", "pendant", "pendant_table", "pendant_bed", "pendant_hall", "hooks", "spot"): continue
+        if n in FLAT + ON + SOFT + ("skirting", "switch", "lift button", "socket", "picture", "mirror", "pendant", "pendant_table", "pendant_bed", "pendant_hall", "hooks", "spot"): continue
         if z0 > r.z0 + .03 and n not in ("wall panel", "vanity", "wc", "basin", "towel rail", "paper", "stool", "wall panel") and z0 < r.z0 + 1.2 and not any(m != n and abs(q1 - z0) < .03 and b.intersects(a) for m, b, q0, q1 in L): bad.append((r.key, n, f"floats {100 * (z0 - r.z0):.0f} cm over the floor", tuple(np.round(c.coords[0], 2).tolist())))
         for q in F.gap[r.key] if n not in ("door trim", "wall panel") else ():
             if not q.glass and .5 < q.w < 1.5:
@@ -125,7 +125,7 @@ def clashes(F, say=print):
                 if a.intersection(way).area > (.045 if n == "basin" else .02):          # a slim guest basin may reach a hand into the way
                     bad.append((r.key, n, "stands in a door", tuple(np.round(c.coords[0], 2).tolist())))
         for m, b, q0, q1 in L[i + 1:]:
-            if m in FLAT + ON + SOFT + ("skirting", "switch", "socket", "picture", "mirror", "spot", "pendant", "pendant_table", "pendant_bed", "pendant_hall", "hooks") or min(z1, q1) - max(z0, q0) < .02: continue
+            if m in FLAT + ON + SOFT + ("skirting", "switch", "lift button", "socket", "picture", "mirror", "spot", "pendant", "pendant_table", "pendant_bed", "pendant_hall", "hooks") or min(z1, q1) - max(z0, q0) < .02: continue
             k = a.intersection(b).area; pair = {n, m}
             if n == m == "wall panel" or pair == {"wall panel", "door trim"} or "door" in pair: continue          # two walls meet in a corner
             if pair & {"chair", "deskchair", "officechair", "chair_meeting"} and pair & {"table", "table_small", "desk", "meeting"}: k -= .16             # a chair pushed under its table

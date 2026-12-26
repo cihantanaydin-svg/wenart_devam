@@ -18,7 +18,7 @@ COMPASS = ("north", "north_east", "east", "south_east", "south", "south_west", "
 # what a picture of a room is about: (part of the name of a thing, weight). What is not named here counts by its size
 WORTH = [("stairs", 2.6), ("guard", 1.2), ("sofa", 3), ("bed", 3), ("counter", 3), ("tall units", 1.6), ("vanity", 2.8), ("basin", 2.4), ("tub", 2.6), ("shower", 1.2), ("wc", .9), ("table_small", 1.8), ("table", 2.2), ("coffee", 1.3), ("armchair", 1.4), ("media", 1.5), ("night", .8), ("tablelamp", .4), ("deskchair", .6), ("officechair", .6),
          ("desk", 1.9), ("worktop", 1.9), ("meeting", 2.6), ("reception", 2.4), ("bookcase", 1.3), ("display", 1.4), ("console", 1.8), ("bench", 1.4), ("wardrobe", 1.3), ("sideboard", 1.5), ("mirror", .5), ("picture", .5), ("plant", .4), ("chair", .5), ("towel rail", .4), ("laundry", 2.5), ("car", 3)]
-SKIP = ("joint", "skirting", "switch", "socket", "cable", "spot", "lever", "handle", "door trim", "wall panel", "mat", "rug", "doormat", "cup", "still life", "work", "cushion", "throw", "hooks", "centre")          # flat or small: neither subject nor obstacle
+SKIP = ("joint", "skirting", "switch", "lift button", "socket", "cable", "spot", "lever", "handle", "door trim", "wall panel", "mat", "rug", "doormat", "cup", "still life", "work", "cushion", "throw", "hooks", "centre")          # flat or small: neither subject nor obstacle
 
 
 def compass(v, north=0.0):
@@ -186,7 +186,7 @@ class Room:
         f = np.stack([np.cos(yaws), np.sin(yaws)], -1); side = np.stack([f[:, 1], -f[:, 0]], -1); out = []; names = [self.S.what[i][0] for i in self.main]; W = self.W; top = max(W.sum(), .5) if len(W) else 1.0; size = math.sqrt(self.big)
         if back: H_, air = self.gate(p, z, yaws)
         def seen(q): d = q[:, :2] - e[:2]; a = d @ f.T + back; return (d @ side.T) / np.maximum(a, 1e-3), (q[:, 2:] - e[2]) / np.maximum(a, 1e-3), a > .05
-        proj = [seen(q) for q in self.P]; win = [seen(np.array([[*q.a, q.z0], [*q.b, q.z0], [*q.a, q.z1], [*q.b, q.z1]])) for q in self.windows]; long = np.array([n.startswith(("counter", "tall units", "wardrobe", "bookcase")) for n in names]); need = np.array([.16 if self.S.what[i][1] == "stair" else .035 if w > 1.5 else .02 for i, w in zip(self.main, W)])[:, None]; blank = np.array([n.startswith(("wardrobe", "tall units")) for n in names]); sq = np.abs(((yaws - self.turn) + math.pi / 4) % (math.pi / 2) - math.pi / 4)          # how far from square to a wall
+        proj = [seen(q) for q in self.P]; win = [seen(np.array([[*q.a, q.z0], [*q.b, q.z0], [*q.a, q.z1], [*q.b, q.z1]])) for q in self.windows]; long = np.array([n.startswith(("counter", "tall units", "wardrobe", "bookcase")) for n in names]); need = np.array([.16 if self.S.what[i][1] == "stair" else .035 if w > 1.5 else .02 for i, w in zip(self.main, W)])[:, None]; blank = np.array([n.startswith(("wardrobe", "tall units")) for n in names]); stub = np.array(["chair" in n or n.startswith(("stool", "bench")) for n in names], bool); sq = np.abs(((yaws - self.turn) + math.pi / 4) % (math.pi / 2) - math.pi / 4)          # how far from square to a wall
         for lens in lenses:
             tan, h = WIDE / 2 / lens, WIDE * RATIO / lens; c = np.nonzero(np.abs(u) <= tan)[0]; c0, c1 = c[0], c[-1] + 1
             for shift in shifts:
@@ -198,6 +198,8 @@ class Room:
                 whole = np.array([(ok & (np.abs(a) < tan) & (b < hi)).all(0) for a, b, ok in win]).reshape(len(win), len(yaws)).any(0) if win else np.zeros(len(yaws))
                 bath = self.kind == "bath"; way = .7 * (self.kind in ("hall", "stairs")); steps = self.kind == "stairs"; low = .10 if self.big < 6 else .14; M = (4.2 if self.big < 3.5 else 2.6) * min(1, .3 + top / 3) * mark + (.8 + way) * np.minimum(1, deep / max(1.2, .75 * size)) + .45 * np.minimum(1, gl / .05) + .30 * whole - 5.0 * np.maximum(0, near_ - .02) * (.6 if self.big < 6 else 1) - 4.0 * np.maximum(0, before - .015) - 2.2 * np.maximum(0, tall - .04) - 1.3 * np.maximum(0, dr - .06) - (.4 if bath else 3.0 if steps else 1.2) * np.maximum(0, wa - .42) - (3.6 if self.big < 6 else 2.2) * np.maximum(0, low - fl) - 2.0 * np.maximum(0, fl - .34) - (.8 if self.big < 6 else 2.6) * np.maximum(0, .06 - ce) - 1.8 * np.maximum(0, ce - .24)
                 M += (.35 if self.big < 6 else .10) * (sq < .018) * np.clip(mark / .4, 0, 1) - (0 if bath else 1.1) * np.maximum(0, bare - .60) - .18 * ((sq >= .018) & (sq < .14)) + .08 * (lens - 20) / 4 - .4 * abs(shift + .08) - 1.4 * max(0, -shift - (.27 if self.big < 5 else .17))
+                if len(W): M = M - .35 * np.minimum(2, np.where((C > .0004) & stub[:, None], np.clip(1.4 * (1 - G) - .05, 0, 1), 0).sum(0))          # the back of a chair that sticks up into the picture, or one cut by its lower edge
+                if len(W) and not bath: M = M - .20 * np.minimum(2, ((C > .0015) & (G < .30) & (W > 1.2)[:, None] & ~(stub | long)[:, None]).sum(0))          # nor the end of a television or an armchair at the edge
                 if way: M = M - 3.0 * (C * (1 - G)).sum(0)          # a print cut by the edge of a small picture
                 if bath and len(W):                             # what the room is named after must be in its picture: the tub, or the WC where there is neither tub nor shower
                     for j, n in enumerate(names):
