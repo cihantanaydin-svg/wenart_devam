@@ -7,6 +7,7 @@ What comes out, in <work>/<project>/package/<project>/:
     5_directions/        for every picture the plan with the place of the camera and the way it looks; one plan with all of them per floor and one of the plot
     6_side_by_side/      every view in all styles, its direction plan beside them
     7_models/            the finished building per style as .blend and .glb, and the clay
+    overview_<style>.jpg everything of one style on one sheet
     index.html           all of it on one page
 A picture that is there stays (--again makes it new), so a run that broke off goes on where it was."""
 from __future__ import annotations
@@ -134,12 +135,12 @@ def models(p, styles, again=False):
 def sheets(p, styles, w=1280):
     """every view in all styles side by side; under them the plan with the place and the direction of the camera"""
     from PIL import Image, ImageDraw, ImageFont
-    R, _ = views(p); N = number(p); H = home(p); d = f"{H}/6_side_by_side"; os.makedirs(d, exist_ok=True); font = lambda k: ImageFont.truetype(next(f for f in sorted(glob.glob("/usr/share/fonts/truetype/*/*.ttf")) if "Sans" in f and not any(x in f for x in ("Bold", "Mono", "Oblique", "Italic", "Narrow", "Condensed"))), k)
+    R, V = views(p); N = number(p); H = home(p); d = f"{H}/6_side_by_side"; os.makedirs(d, exist_ok=True); font = lambda k: ImageFont.truetype(FONT(), k); from .cams import title
     for part in ("outside", "floors", "rooms"):
         for n in R[part]:
             I = [(label(s), f"{H}/{PARTS[part]}/{s}/{N[n]}.jpg") for s in styles] + ([("Clay", f"{H}/{PARTS['clay']}/{N[n]}.jpg")] if part == "outside" else []); I = [q for q in I if os.path.exists(q[1])]
             if not I: continue
-            cols = 1 if len(I) == 1 else 2; q = Image.open(I[0][1]).size; h = round(w * q[1] / q[0]); g, b, top = 24, 54, 92; q = f"{H}/5_directions/{N[n]}.png"; P = Image.open(q).convert("RGB") if os.path.exists(q) else None; cell = I + ([("", P)] if P else []); rows = -(-len(cell) // cols); im = Image.new("RGB", (cols * w + (cols + 1) * g, top + rows * (h + b) + g), "white"); D = ImageDraw.Draw(im); D.text((g, 24), N[n][3:].replace("_", " ").capitalize(), font=font(42), fill="#222222")
+            cols = 1 if len(I) == 1 else 2; q = Image.open(I[0][1]).size; h = round(w * q[1] / q[0]); g, b, top = 24, 54, 92; q = f"{H}/5_directions/{N[n]}.png"; P = Image.open(q).convert("RGB") if os.path.exists(q) else None; cell = I + ([("", P)] if P else []); rows = -(-len(cell) // cols); im = Image.new("RGB", (cols * w + (cols + 1) * g, top + rows * (h + b) + g), "white"); D = ImageDraw.Draw(im); D.text((g, 24), f"{nr(N[n])}   {title(N[n].split('_', 1)[1].split('_looking')[0])}" + ("" if part == "floors" else ", looking " + V[n]["looks"].replace("_", "-")), font=font(42), fill="#222222")
             for k, (t, f) in enumerate(cell):
                 x, y = g + k % cols * (w + g), top + k // cols * (h + b)
                 if t: im.paste(Image.open(f).convert("RGB").resize((w, h), Image.LANCZOS), (x, y)); D.text((x + 2, y + h + 8), t, font=font(28), fill="#333333")
@@ -148,20 +149,66 @@ def sheets(p, styles, w=1280):
     say(f"{len(glob.glob(d + '/*.jpg'))} sheets")
 
 
+def overview(p, styles, cols=5, w=520, g=10):
+    """one sheet per style with everything that was made in it, small"""
+    from PIL import Image, ImageDraw, ImageFont
+    from .cams import title
+    R, _ = views(p); N = number(p); H = home(p); font = lambda k: ImageFont.truetype(FONT(), k)
+    for s in styles:
+        P = [(t, [(f"{nr(N[n])} {title(N[n].split('_', 1)[1].split('_looking')[0])}", f) for n in R[q] if os.path.exists(f := f"{H}/{PARTS[k]}/{s + '/' if k != 'clay' else ''}{N[n]}.jpg")]) for t, q, k in (("Outside", "outside", "outside"), ("Clay", "outside", "clay"), ("Every different floor from above", "floors", "floors"), ("Every different room", "rooms", "rooms"))]
+        if not P[0][1] and not P[3][1]: continue
+        im = Image.new("RGB", (cols * (w + g) + g, 400 + sum(80 + (w + 40) * -(-len(L) // cols) for _, L in P)), "white"); D = ImageDraw.Draw(im); D.text((g, 14), f"{p}   {label(s)}", font=font(40), fill="#222222"); y = 80
+        for t, L in P:
+            if not L: continue
+            D.text((g, y), t, font=font(28), fill="#222222"); y += 44
+            for i in range(0, len(L), cols):
+                I = [Image.open(f).convert("RGB") for _, f in L[i:i + cols]]; h = max(round(w * q.height / q.width) for q in I)
+                for k, ((n, _), q) in enumerate(zip(L[i:i + cols], I)): im.paste(q.resize((w, round(w * q.height / q.width)), Image.LANCZOS), (x := g + k * (w + g), y)); D.text((x, y + h + 3), n, font=font(15), fill="#555555")
+                y += h + 30
+            y += 12
+        im.crop((0, 0, im.width, y)).save(f"{H}/overview_{s}.jpg", quality=88)
+
+
+nr = lambda name: int(name.split("_")[0])
+FONT = lambda: next(f for f in sorted(glob.glob("/usr/share/fonts/truetype/*/*.ttf")) if "Sans" in f and not any(x in f for x in ("Bold", "Mono", "Oblique", "Italic", "Narrow", "Condensed")))
+
+
 def index(p, styles):
     """one page with everything on it; it opens from the folder, without a network"""
+    from .cams import title
     R, V = views(p); N = number(p); H = home(p); T = [f"<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>{p}</title><style>body{{font:16px/1.5 system-ui,sans-serif;margin:32px;color:#222;background:#fff}}h1{{font-weight:600}}h2{{margin-top:48px}}h3{{margin:28px 0 8px;font-weight:600}}.r{{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}}figure{{margin:0}}img{{width:100%;display:block;background:#f3f3f3}}figcaption{{font-size:13px;color:#666;padding:4px 0}}a{{color:inherit}}</style><h1>{p}</h1>"]
     pic = lambda f, t: f"<figure><a href='{html.escape(f)}'><img loading=lazy src='{html.escape(f)}'></a><figcaption>{html.escape(t)}</figcaption></figure>" if os.path.exists(f"{H}/{f}") else ""
     for part, t in (("outside", "Outside"), ("floors", "Floors from above"), ("rooms", "Rooms")):
         T.append(f"<h2>{t}</h2>")
-        for n in R[part]: T.append(f"<h3>{html.escape(N[n].replace('_', ' '))}</h3><div class=r>" + pic(f"5_directions/{N[n]}.png", "where the picture was taken from") + "".join(pic(f"{PARTS[part]}/{s}/{N[n]}.jpg", label(s)) for s in styles) + (pic(f"2_clay/{N[n]}.jpg", "Clay") if part == "outside" else "") + "</div>")
+        for n in R[part]: T.append(f"<h3>{nr(N[n])} &nbsp; {html.escape(title(N[n].split('_', 1)[1].split('_looking')[0]))}" + ("" if part == "floors" else f", looking {V[n]['looks'].replace('_', '-')}") + "</h3><div class=r>" + pic(f"5_directions/{N[n]}.png", "where the picture was taken from") + "".join(pic(f"{PARTS[part]}/{s}/{N[n]}.jpg", label(s)) for s in styles) + (pic(f"2_clay/{N[n]}.jpg", "Clay") if part == "outside" else "") + "</div>")
     all_ = [os.path.basename(f) for f in sorted(glob.glob(f"{H}/5_directions/*.png")) if os.path.basename(f)[:-4] not in N.values()]; T.append("<h2>All cameras</h2><div class=r>" + "".join(pic(f"5_directions/{f}", f[:-4].replace("_", " ")) for f in all_) + "</div>")
     T.append("<h2>Models</h2><ul>" + "".join(f"<li><a href='7_models/{os.path.basename(f)}'>{os.path.basename(f)}</a> {os.path.getsize(f) / 1e6:.0f} MB</li>" for f in sorted(glob.glob(f"{H}/7_models/*"))) + "</ul><p>The furniture and materials are free for commercial use. Models from Amazon Berkeley Objects need the credit line “Amazon Berkeley Objects, CC BY 4.0”.</p>"); open(f"{H}/index.html", "w").write("\n".join(T))
 
 
+READ = """READ ME
+
+Open index.html first: it shows everything on one page.
+
+1_outside        five pictures round the building, one folder per style
+2_clay           the same five of the plain model
+3_floors         every different floor from straight above, without its ceiling
+4_rooms          one picture of every different room
+5_directions     for every picture a plan: where the camera stood and which way it looked
+6_side_by_side   every view in all styles on one sheet, with its plan
+7_models         the finished building per style (.blend for Blender 5.3 or newer, .glb for all other 3D programs) and the clay
+overview_...     all pictures of one style on one sheet
+
+The number of a picture is the same everywhere.
+Rooms and floors that are the same (or turned, or mirrored) are shown once.
+In very small rooms the camera stands behind the wall, or one would see only half of the room. The plan says so.
+
+Commercial use: yes. Please keep this line with the pictures: contains models of Amazon Berkeley Objects (CC BY 4.0).
+"""
+
+
 def pack_zip(p, styles):
     """one zip; pictures and models are packed already, so nothing is pressed again"""
-    index(p, styles); H = home(p); f = f"{out(p)}/package/{p}_package.zip"; F = sorted(q for q in glob.glob(H + "/**/*", recursive=True) if os.path.isfile(q))
+    index(p, styles); open(f"{home(p)}/READ ME.txt", "w").write(READ); H = home(p); f = f"{out(p)}/package/{p}_package.zip"; F = sorted(q for q in glob.glob(H + "/**/*", recursive=True) if os.path.isfile(q))
     with zipfile.ZipFile(f, "w", zipfile.ZIP_STORED, allowZip64=True) as z: [z.write(q, os.path.relpath(q, os.path.dirname(H))) for q in F]
     say(f"{f}: {len(F)} files, {os.path.getsize(f) / 1e6:.0f} MB"); return f
 
@@ -174,6 +221,6 @@ if __name__ == "__main__":
     if "scenes" in steps: scenes(p, styles, again)
     ok = pictures(p, styles, int(o.get("width", 2560)), int(o.get("samples", 100)), again) if "pictures" in steps else True
     if "models" in steps: models(p, styles, again)
-    if "sheets" in steps: sheets(p, styles)
+    if "sheets" in steps: sheets(p, styles); overview(p, styles)
     if "zip" in steps: pack_zip(p, styles)
     sys.exit(0 if ok else 1)

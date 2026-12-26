@@ -14,9 +14,10 @@ Make the package of **$ARGUMENTS**. `CLAUDE.md` holds the rules and the traps: r
 **3. The plan of the pictures.** `python3 -m dress.whole <p>` prints the different rooms and floors and draws each floor with its furniture: look at every plan like an architect; a wrong use or a bad place is corrected in the rule (`dress/whole.py`) or, when the drawing says so, in `layout`.
    `python3 -m dress.package <p> plans` finds all cameras once (the same in every style) and draws the direction plans. Look at them. A camera that must be another one gets an entry of the same name in `views.py`.
 
-**4. A look before the money.** `python3 -m dress.pod start --minutes 240 --cards 2 --why "<p>"` (limits in `CLAUDE.md`, rule 6). `python3 -m dress.package <p> <one style> pictures --width 1280 --samples 60`: look at every picture, whole and enlarged. Fix causes in the kit. Then `--again` for these.
+**4. A look before the money.** `python3 -m dress.package <p> <one style> scenes` first (about 6 minutes a style; it needs no pod). Then `python3 -m dress.pod start --minutes 60 --cards 1 --why "<p>"` (limits in `CLAUDE.md`, rule 6) and `python3 -m dress.package <p> <one style> pictures --width 1280 --samples 60`:
+   look at every picture, whole and enlarged. Lines with "!" in the log name things right before a lens or cut by the frame. Fix causes in the kit, not in one picture. Delete the test pictures, or use `--again`.
 
-**5. The package.** `python3 -m dress.package <p> [style | all]` does the rest: pictures (2560 x 1440), models, sheets, index page, zip. It goes on where it stopped. At the end `python3 -m dress.pod stop`; `status` must show no pod.
+**5. The package.** `scenes` for the first two or three styles (5 GB of disk each), then a pod with `--cards 2 --minutes 120`, then `python3 -m dress.package <p> [style | all]`. It does the rest: pictures (2560 x 1440), models, sheets, index page, zip. It goes on where it stopped. At the end `python3 -m dress.pod stop`; `status` must show no pod.
 
 **6. Fresh eyes.** Workflow `judges` on neutral copies: same building? which style? would an architect show it? Fix, render the pictures concerned again, a line in `dress/scores.md`.
 

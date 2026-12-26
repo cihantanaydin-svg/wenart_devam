@@ -285,7 +285,11 @@ def smaller(most=MOST, sky=SKY):
     import cv2, glob, tempfile
     from PIL import Image
     sys.path += glob.glob(bpy.utils.resource_path("LOCAL") + "/python/lib/python3*/site-packages"); import OpenImageIO as oiio          # Blender as a Python module keeps it beside itself
-    a = b = 0
+    import hashlib
+    a = b = 0; same = {}
+    for im in list(bpy.data.images):                            # the same picture twice: once is enough
+        if im.packed_file and (k := (hashlib.md5(bytes(im.packed_file.data)).hexdigest(), im.colorspace_settings.name, im.alpha_mode)) in same: im.user_remap(same[k]); bpy.data.images.remove(im)
+        elif im.packed_file: same[k] = im
     for im in bpy.data.images:
         if im.source != "FILE" or not im.packed_file: continue
         d = bytes(im.packed_file.data); a += len(d); name = re.sub(r"_(\d)k(\.\w+)?$", "", os.path.splitext(im.name)[0]); new = None
@@ -298,9 +302,9 @@ def smaller(most=MOST, sky=SKY):
             q = Image.open(io.BytesIO(d))
             if q.mode in ("I;16", "I", "F"): q = Image.fromarray((np.clip(np.asarray(q).astype(float) / (65535 if q.mode != "F" else 1), 0, 1) * 255).astype(np.uint8))
             clear = "A" in q.getbands() and q.getchannel("A").getextrema()[0] < 250 or "transparency" in q.info; data = im.colorspace_settings.name == "Non-Color"; q = q.convert("RGBA" if clear else "RGB")
-            t = np.asarray(q.resize((64, 64), Image.BILINEAR)).astype(int); grey = data and not clear and np.abs(t[..., 0] - t[..., 1]).max() < 6 and np.abs(t[..., 1] - t[..., 2]).max() < 6; n = most // 2 if grey else most
+            t = np.asarray(q.resize((64, 64), Image.BILINEAR)).astype(int); grey = data and not clear and np.abs(t[..., 0] - t[..., 1]).max() < 6 and np.abs(t[..., 1] - t[..., 2]).max() < 6; n = most // 2 if data else most
             if max(q.size) > n: q = q.resize([max(1, round(s * n / max(q.size))) for s in q.size], Image.LANCZOS)
-            f = io.BytesIO(); q.save(f, "PNG", optimize=True) if clear else (q.convert("L") if grey else q).save(f, "JPEG", quality=85 if data else 88, subsampling=0 if data else 2); new, ext = f.getvalue(), "png" if clear else "jpg"
+            f = io.BytesIO(); q.save(f, "PNG", optimize=True) if clear else (q.convert("L") if grey else q).save(f, "JPEG", quality=82 if data else 86, subsampling=0 if data else 2); new, ext = f.getvalue(), "png" if clear else "jpg"
         if new and len(new) < len(d): im.pack(data=new, data_len=len(new)); im.filepath_raw = f"//textures/{name}.{ext}"
         else: im.filepath_raw = f"//textures/{name}{os.path.splitext(im.filepath_raw)[1] or '.jpg'}"
         im.name = name; b += len(im.packed_file.data); im.buffers_free()          # Blender keeps every picture unpacked, 3 GB together
@@ -326,7 +330,11 @@ def leaner(step=2.0 ** -14):
     with alone():                                               # the trees of the picture have half a million faces each: half of the leaves, a little larger, do the same
         for m in [m for m in bpy.data.meshes if len(m.polygons) > 150000 and green(m) and not (m.materials[0] and m.materials[0].get("spec"))]:
             q = lighter(m, .55 * len(m.polygons), True); q.name, n = m.name, len(m.polygons); m.user_remap(q); say(f"{m.name}: {n} -> {len(q.polygons)} faces"); bpy.data.meshes.remove(m)
-    lock = {o.data for o in bpy.data.objects if o.get("part") is not None}; need = {m: asks(m) for m in bpy.data.materials}; KEEP = {"position", ".edge_verts", ".corner_vert", ".corner_edge", "material_index", "sharp_face", "sharp_edge", "custom_normal"}; dots = {o.data for o in bpy.data.objects if any(x.type == "NODES" for x in o.modifiers)}; slots = collections.defaultdict(set); [slots[o.data].update(q.material for q in o.material_slots) for o in bpy.data.objects if o.type == "MESH"]; same = {}; gone = 0
+    lock = {o.data for o in bpy.data.objects if o.get("part") is not None}; dots = {o.data for o in bpy.data.objects if any(x.type == "NODES" for x in o.modifiers)}; a = b = 0
+    for m in [m for m in bpy.data.meshes if len(m.polygons) > 40000 and m not in lock and m not in dots and not green(m)]:          # cars, beds, full shelves: a third of the faces do in every view
+        q = lighter(m, max(80000, .36 * 2 * len(m.polygons)))
+        if q is not m: a += len(m.polygons); b += len(q.polygons); q.name = m.name; m.user_remap(q); bpy.data.meshes.remove(m)
+    say(f"big things: {a / 1e6:.1f} -> {b / 1e6:.1f} million faces"); need = {m: asks(m) for m in bpy.data.materials}; KEEP = {"position", ".edge_verts", ".corner_vert", ".corner_edge", "material_index", "sharp_face", "sharp_edge", "custom_normal"}; slots = collections.defaultdict(set); [slots[o.data].update(q.material for q in o.material_slots) for o in bpy.data.objects if o.type == "MESH"]; same = {}; gone = 0
     for m in list(bpy.data.meshes):
         if m in lock: continue
         N, first = set(), False

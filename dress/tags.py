@@ -21,7 +21,7 @@ def cut_at(parts, z):
         b = p.solid.bounding_box()
         if b[2] < z < b[5]:
             q = [Polygon(c) for c in p.solid.slice(float(z)).to_polygons() if len(c) > 2]
-            out.append(unary_union([g.buffer(0) for g in q if g.exterior.is_ccw]) - unary_union([g.buffer(0) for g in q if not g.exterior.is_ccw]))
+            q = [(g.buffer(0), g.exterior.is_ccw) for g in q]; full, open_ = unary_union([g for g, k in q if k]), unary_union([g for g, k in q if not k]); out.append(unary_union([full - open_, *(g for g, k in q if k and any(g.within(h) for h, j in q if not j))]))          # a column that stands free in a room lies in the hole of the outer walls
     return unary_union(out)
 
 

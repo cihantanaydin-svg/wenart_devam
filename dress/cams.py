@@ -7,7 +7,7 @@ from __future__ import annotations
 import importlib, json, math, os, sys, time
 import numpy as np
 from builtins import all as every          # `all` is a function of this file
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from shapely.geometry import LineString, MultiPoint, Point, Polygon, box
 from shapely.ops import unary_union
 from shapely.prepared import prep
@@ -97,6 +97,12 @@ def furnished(S, site, items, keys, style="scandinavian"):
 LENS = (20, 22, 24, 26); SHIFT = (-.46, -.40, -.34, -.27, -.21, -.15, -.10, -.06, -.02); BACK = (0.0, .35, .7, 1.05, 1.4); RATIO = 9 / 16; WIDE = 36; COLS, ROWS = 40, 38          # grid of the widest lens; ROWS cover all shifts. The strongest ones only in rooms where one could not see the floor otherwise
 
 
+def split(t, z):
+    """a thing in two: what lies under this level and what over it"""
+    up = t.V[t.F][:, :, 2].min(1) > z
+    return (replace(t, z1=z, F=t.F[~up]), Thing("mirror", t.room, t.foot, z, t.z1, t.V, t.F[up])) if up.sum() > 1 and (~up).sum() > 1 else (t,)
+
+
 class Room:
     """one room and everything a camera in it can see"""
     def __init__(self, F, r, kind, things):
@@ -108,7 +114,7 @@ class Room:
             if p.kind == "stair" and kind in ("stairs", "hall", "living") or p.kind == "guard" and kind == "stairs":          # the stair is what a staircase is about
                 V, T = M; t = V[T]; c = t.mean(1); a = np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1); import shapely; k = (c[:, 2] > r.z0 - .1) & (c[:, 2] < r.z1 + .3) & shapely.contains_xy(r.area.buffer(.05), c[:, 0], c[:, 1]) & (a > 1e-6)
                 if k.sum() > 8: self.id[i] = Thing("stairs" if p.kind == "stair" else "guard", r.key, MultiPoint(t[k].reshape(-1, 3)[:, :2]).convex_hull, r.z0, r.z1, V, T[k])
-        for k, t in enumerate(things):
+        for k, t in enumerate(q for t in things for q in (split(t, r.z0 + 1.12) if kind == "bath" and t.room == r.key and t.name.startswith(("basin", "vanity")) else (t,))):          # the mirror hangs in one group with its basin, but it is a thing of its own in a picture
             if t.room != r.key and not (t.foot.intersects(near) and r.z0 - .1 < t.z1 < r.z1 + .3) or t.name.startswith(SKIP) and t.name not in ("rug",): continue
             i = S.add(t.name, "thing", t.V, t.F)
             if t.room == r.key and not t.name.startswith(SKIP): self.id[i] = t
@@ -122,6 +128,8 @@ class Room:
         return _edges(self.r.area.simplify(.03))
 
     def worth(self, t):
+        if self.kind == "bath" and t.name.startswith("mirror"): return 1.5          # the wall over a basin belongs to a bath
+        if self.kind in ("hall", "stairs") and t.name.startswith("picture"): return .30          # a hall is about the hall, not about a print
         w = next((w for k, w in WORTH if t.name.startswith(k)), None)
         if t.name.startswith(("curtains", "blind", "pendant", "wall lamp")): return .0
         if self.kind == "bath" and self.dry and t.name.startswith(("shower", "towel")): return 3.0 if t.name.startswith("shower") else .3          # a room with a shower alone is about the shower
@@ -141,7 +149,7 @@ class Room:
     def places(self):
         """along the walls 28 and 42 cm off them, in the corners, in the openings of the doors (their closed leaf is then behind the camera), and some in the depth of a big room"""
         r = self.r; step = .16 if self.big < 6 else .32; ok = prep(r.area.buffer(-.13 if self.big < 6 else -.20, join_style=2)); out = []
-        for off in (.28, .42) + ((.9,) if self.big > 14 else (.14,) if self.big < 6 else ()):          # in a bath the camera stands with its back to the wall
+        for off in (.28, .42) + ((.9, 1.5) if self.kind == "stairs" else (.9,) if self.big > 14 else (.14,) if self.big < 6 else ()):          # in a bath the camera stands with its back to the wall
             for g in polys(r.area.buffer(-off, join_style=2)):
                 for l in [g.exterior, *g.interiors]: out += [np.asarray(l.interpolate(s).coords[0]) for s in np.linspace(0, l.length, max(4, int(l.length / step)), endpoint=False)] + [np.asarray(c) for c in l.simplify(.05).coords[:-1]]
         out = [p for p in out if ok.contains(Point(p))]
@@ -172,7 +180,7 @@ class Room:
         """the marks of all pictures from one place -> [(mark, yaw, lens, shift, notes)]. back: the camera has stepped back through the wall behind it, so many metres; it sees from the place on, and the frame there must lie in free air"""
         r = self.r; o = np.array([*p, r.z0 + z]); D, u, v = self.grid(yaws, cols, rows); F_ = np.c_[np.cos(yaws), np.sin(yaws), 0 * yaws]; E = o - F_ * back; w, s = self.S.hit((E[:, None, None] + D * back).reshape(-1, 3), D.reshape(-1, 3)); s = s + back; e = o; w = w.reshape(D.shape[:3]); s = s.reshape(D.shape[:3]); Z = e[2] + np.where(np.isfinite(s), s, 0) * D[..., 2]; far = np.minimum(s * np.sqrt(1 + u[None, None, :] ** 2), 9)
         kind = self.kinds[w]; on = kind == "thing"; floor = (Z < r.z0 + .04) & np.isfinite(s); ceil = (Z > r.z1 - .05) & ~on; thing = on & ~floor; glass = np.isin(kind, ("glass", "none")); door = (kind == "door") & ~floor; near = (far < .85) & ~ceil; wall = ~(floor | ceil | thing | glass | door)
-        side_ = ((far < 1.7) & np.isin(w, [i for i, t in self.id.items() if t.name.startswith(("wardrobe", "tall units", "bookcase", "rack", "shelf"))]) | (far < 1.5) & (kind == "guard")) + .4 * ((far < 1.5) & door)          # the end of a tall cupboard, a stair rail or a door leaf right beside the camera
+        rail = (far < 1.9) & (kind == "guard") & (self.kind != "stairs"); side_ = ((far < 1.7) & np.isin(w, [i for i, t in self.id.items() if t.name.startswith(("wardrobe", "tall units", "bookcase", "rack", "shelf"))]) | (far < 1.5) & (kind == "guard")) + 15.0 * rail + .4 * ((far < 1.5) & door)          # the end of a tall cupboard, a stair rail or a door leaf right beside the camera
         I = np.stack([near & ~thing, near & thing, floor, ceil, glass, door, wall, far, side_, *((w == i) for i in self.main)]).astype(np.float32).cumsum(2).cumsum(3); I = np.pad(I, ((0, 0), (0, 0), (1, 0), (1, 0)))          # sums up to each row and column: the share of anything in any part of the grid at once
         f = np.stack([np.cos(yaws), np.sin(yaws)], -1); side = np.stack([f[:, 1], -f[:, 0]], -1); out = []; names = [self.S.what[i][0] for i in self.main]; W = self.W; top = max(W.sum(), .5) if len(W) else 1.0; size = math.sqrt(self.big)
         if back: H_, air = self.gate(p, z, yaws)
@@ -187,8 +195,9 @@ class Room:
                     if n.startswith("shower"): C[j] = np.maximum(C[j], .03 * G[j])          # its panes let the look through
                 if len(W): G = np.minimum(1, G * np.where(long, 1.25, 1.03)[:, None]); there = C > .0015; mark = (W[:, None] * there * (np.clip((G - .25) / .75, 0, 1) ** 2 if self.big >= 3.5 else G ** 1.5) * np.minimum(1, (C + .3 * need) / need)).sum(0) / top; mark -= (1.1 * C * (1 - G)).sum(0); wa = wa + .6 * (C * blank[:, None]).sum(0)          # seen whole; what the edge cuts takes marks away, the bigger it is the more
                 whole = np.array([(ok & (np.abs(a) < tan) & (b < hi)).all(0) for a, b, ok in win]).reshape(len(win), len(yaws)).any(0) if win else np.zeros(len(yaws))
-                bath = self.kind == "bath"; way = .7 * (self.kind in ("hall", "stairs")); low = .10 if self.big < 6 else .14; M = (4.2 if self.big < 3.5 else 2.6) * min(1, .3 + top / 3) * mark + (.8 + way) * np.minimum(1, deep / max(1.2, .75 * size)) + .45 * np.minimum(1, gl / .05) + .30 * whole - 5.0 * np.maximum(0, near_ - .02) * (.6 if self.big < 6 else 1) - 4.0 * np.maximum(0, before - .015) - 2.2 * np.maximum(0, tall - .04) - 1.3 * np.maximum(0, dr - .06) - (.4 if bath else 1.2) * np.maximum(0, wa - .42) - (3.6 if self.big < 6 else 2.2) * np.maximum(0, low - fl) - 2.0 * np.maximum(0, fl - .34) - (.8 if self.big < 6 else 2.6) * np.maximum(0, .06 - ce) - 1.8 * np.maximum(0, ce - .24)
+                bath = self.kind == "bath"; way = .7 * (self.kind in ("hall", "stairs")); steps = self.kind == "stairs"; low = .10 if self.big < 6 else .14; M = (4.2 if self.big < 3.5 else 2.6) * min(1, .3 + top / 3) * mark + (.8 + way) * np.minimum(1, deep / max(1.2, .75 * size)) + .45 * np.minimum(1, gl / .05) + .30 * whole - 5.0 * np.maximum(0, near_ - .02) * (.6 if self.big < 6 else 1) - 4.0 * np.maximum(0, before - .015) - 2.2 * np.maximum(0, tall - .04) - 1.3 * np.maximum(0, dr - .06) - (.4 if bath else 3.0 if steps else 1.2) * np.maximum(0, wa - .42) - (3.6 if self.big < 6 else 2.2) * np.maximum(0, low - fl) - 2.0 * np.maximum(0, fl - .34) - (.8 if self.big < 6 else 2.6) * np.maximum(0, .06 - ce) - 1.8 * np.maximum(0, ce - .24)
                 M += (.35 if self.big < 6 else .10) * (sq < .018) * np.clip(mark / .4, 0, 1) - (0 if bath else 1.1) * np.maximum(0, bare - .60) - .18 * ((sq >= .018) & (sq < .14)) + .08 * (lens - 20) / 4 - .4 * abs(shift + .08) - 1.4 * max(0, -shift - (.27 if self.big < 5 else .17))
+                if way: M = M - 3.0 * (C * (1 - G)).sum(0)          # a print cut by the edge of a small picture
                 if not bath and not way: M = M - 2.5 * np.maximum(0, (C * blank[:, None]).sum(0) + dr - .20)          # the end of a wardrobe and a door leaf are no room
                 for at, to in self.beds: M = M - .9 * np.clip((f @ to - .35) / .4, 0, 1) * ((at - e[:2]) @ f.T > 0)          # over the pillows from behind nobody takes a picture of a bed
                 if back: q = (H_ > e[2] + back * lo - .06) & (H_ < e[2] + back * hi + .06); M = np.where((air[:, q].min(1) > back * tan + .01) & (e[2] + back * lo > r.z0 + .02) & (e[2] + back * hi < r.z1 - .02), M - .10 - .12 * back, -9.0)
@@ -211,7 +220,7 @@ class Room:
         if len(P) > 70: g = np.random.default_rng(1); P = [P[i] for i in np.sort(g.permutation(len(P))[:70])]
         for p, z in P:
             z = min(z - .02, up) if z < 1.5 else up
-            K = BACK if self.big < 11 and self.kind not in ("hall", "stairs") else BACK[:1]
+            K = BACK if self.big < 11 or self.kind == "stairs" else BACK[:1]
             for k in K[1:] if self.stand.contains(Point(p)) else K: L += [(m[0], p, z, *m[1:]) for m in sorted(self.look(p, z, yaws, (20, 24), self.shifts, back=k), key=lambda q: -q[0])[:3]]
         L.sort(key=lambda q: -q[0]); top = []
         for q in L:
@@ -260,11 +269,12 @@ def sun_in(S, F, r, yaw, lens):
 field = lambda u, k: u[k] if isinstance(u, dict) else getattr(u, k)
 
 
-def rooms(S, site, items, uniq, made=None, tell=print, sheet=None):
-    """one camera per different room -> {name: view}, keys as in projects/real07/views.py. uniq: records with name and key (dress.whole.unique); made: what `furnished` gave, if it is there already; sheet: a list that gets a quick picture of each"""
+def rooms(S, site, items, uniq, made=None, tell=print, sheet=None, feet=None):
+    """one camera per different room -> {name: view}, keys as in projects/real07/views.py. uniq: records with name and key (dress.whole.unique); made: what `furnished` gave, if it is there already; feet: a dict that gets what stands in each room, for the plans; sheet: a list that gets a quick picture of each"""
     F, things = made or furnished(S, site, items, [field(u, "key") for u in uniq]); R = F.rooms; out = {}; f = site["frames"][S.MAIN]
     for u in uniq:
         t = time.time(); r = R[field(u, "key")]; q = Room(F, r, site["kinds"][r.key], things)
+        if feet is not None: feet[r.key] = [(t.name, t.foot.simplify(.02).wkt) for t in q.t if not t.name.startswith(SKIP + ("rug", "pendant", "wall lamp", "picture", "mirror", "curtains", "blind", "towel", "tablelamp")) and t.z0 < r.z0 + .6 and t.z1 > r.z0 + .2 and t.foot.area > .04]
         if q.open(): tell(f"  ! {field(u, 'name')} ({r.key}) has no ceiling: outside, no picture"); continue
         L = q.best()
         if not L: tell(f"  ! {field(u, 'name')}: no place for a camera"); continue
@@ -276,7 +286,7 @@ def rooms(S, site, items, uniq, made=None, tell=print, sheet=None):
 def room_view(S, F, q, b, e, to, z):
     m, p, up, yaw, lens, shift, note, *_ = b; back = round(note["back"], 3); r = q.r; light = sum(g.w * (g.z1 - g.z0) for g in q.windows); d = to[0] - e[0], to[1] - e[1]; more = q.others(p, up, yaw, lens, shift, back)
     v = dict(eye=(round(float(e[0]), 3), round(float(e[1]), 3), round(float(z), 3)), to=(round(float(e[0] + 3 * d[0]), 3), round(float(e[1] + 3 * d[1]), 3), round(float(z), 3)), lens=lens, shift=shift, hour=sun_in(S, F, r, yaw, lens) if light else 12.0, ev=4.4 if light > 1 else 6.0, white=4900 if light > 1 else 4500, lamps=True, room=",".join([r.key, *more]), looks=compass(d, S.NORTH), mark=round(float(m), 2))
-    if light > .06 * q.big: v["dim"] = .45                       # daylight leads, the lamps only warm it
+    if light > .06 * q.big: v["dim"] = 1.3 if q.kind == "shop" else .45          # daylight leads, the lamps only warm it; a shop is deep, its lamps burn by day
     elif light > .02 * q.big: v["dim"] = .8
     if light < .06 * q.big: v["more"] = 2
     if back: v["clip"] = back          # a small room: the camera stands behind the wall and sees only what lies beyond this distance
@@ -462,11 +472,11 @@ def all(p, again=False, tell=print):
     hand = importlib.import_module(f"projects.{p}.views").VIEWS; hand = hand.hand if isinstance(hand, Views) else hand; f = file(p); old = json.load(open(f)) if os.path.exists(f) else None; V = old["views"] if old else {}; S = None
     if again or not old:
         from . import floors, whole
-        room_free(); S = importlib.import_module(f"projects.{p}.scene"); site = S.site(); U = whole.unique(site, S); part = again if old and again in ("outside", "rooms") else "rooms" if old and isinstance(again, (list, tuple)) else None; U = [u for u in U if field(u, "name") in again] if isinstance(again, (list, tuple)) else U; quick = []; land = old["land"] if old else {}; O = {n: v for n, v in V.items() if not v.get("room") and "eye" in v}; R = {n: v for n, v in V.items() if v.get("room")}
+        room_free(); S = importlib.import_module(f"projects.{p}.scene"); site = S.site(); U = whole.unique(site, S); part = again if old and again in ("outside", "rooms") else "rooms" if old and isinstance(again, (list, tuple)) else None; U = [u for u in U if field(u, "name") in again] if isinstance(again, (list, tuple)) else U; quick = []; land = old["land"] if old else {}; feet = old.get("feet", {}) if old and part else {}; O = {n: v for n, v in V.items() if not v.get("room") and "eye" in v}; R = {n: v for n, v in V.items() if v.get("room")}
         if part != "rooms":
             import bpy; bpy.ops.wm.read_factory_settings(use_empty=True); g = S.garden(); O = outside(S, site, g, hand, tell, quick); contact(quick, f[:-5] + "_outside.jpg", 3); wkt = lambda k: g[k].wkt if g.get(k) is not None and hasattr(g[k], "wkt") else ""; land = dict(plot=wkt("plot"), streets=wkt("streets") or wkt("road"), houses=[list(map(float, q)) for q in g.get("houses", [])])
-        if part != "outside": quick = []; Q = rooms(S, site, whole.items(S, site), U, tell=tell, sheet=quick); contact(quick, f[:-5] + ("_some" if isinstance(again, (list, tuple)) else "_rooms") + ".jpg"); R = {n: Q.get(n, R.get(n)) for n in [field(u, "name") for u in whole.unique(site, S)] if n in Q or n in R} if isinstance(again, (list, tuple)) else Q
-        V = {**O, **{q.view: dict(floor=q.name, same=list(q.same), looks="down") for q in floors.unique(site, S)}, **R}; tmp = f"{f}.{os.getpid()}"; json.dump(dict(views=V, land=land, layout=layout(f) if part != "outside" else old.get("layout", "")), open(tmp, "w"), indent=1); os.replace(tmp, f)
+        if part != "outside": quick = []; Q = rooms(S, site, whole.items(S, site), U, tell=tell, sheet=quick, feet=feet); contact(quick, f[:-5] + ("_some" if isinstance(again, (list, tuple)) else "_rooms") + ".jpg"); R = {n: Q.get(n, R.get(n)) for n in [field(u, "name") for u in whole.unique(site, S)] if n in Q or n in R} if isinstance(again, (list, tuple)) else Q
+        V = {**O, **{q.view: dict(floor=q.name, same=list(q.same), looks="down") for q in floors.unique(site, S)}, **R}; tmp = f"{f}.{os.getpid()}"; json.dump(dict(views=V, land=land, feet=feet, layout=layout(f) if part != "outside" else old.get("layout", "")), open(tmp, "w"), indent=1); os.replace(tmp, f)
     elif old.get("layout", "") != layout(f): tell("  ! the furniture was laid out anew after the cameras were found: python3 -m dress.cams", p, "rooms")
     for n, v in V.items():
         if n in hand: v = dict(v, **hand[n]); v["looks"] = compass(np.subtract(v["to"][:2], v["eye"][:2]), importlib.import_module(f"projects.{p}.scene").NORTH)
@@ -598,23 +608,31 @@ def title(n):
 
 def where(p, names, folder, tell=print):
     """the direction plans. names: {view: name of its file, which begins with its number}; one plan for each of them, and all_cameras_<floor>.png, all_cameras_outside.png with all together. Files of the drawing are not needed: the plans come from the finished building"""
+    from shapely import wkt
     from . import floors, tags, whole
-    os.makedirs(folder, exist_ok=True); V = all(p); land = json.load(open(file(p)))["land"]; S = importlib.import_module(f"projects.{p}.scene"); site = S.site(); H = whole.house(site, S); items = whole.items(S, site); f = site["frames"][S.MAIN]; parts = site["world"].home(f, S.MAIN); nr = {n: int(k.split("_")[0]) for n, k in names.items()}; T = {n: title(k.split("_", 1)[1].split("_looking")[0]) for n, k in names.items()}; far = lambda v: "looking " + v["looks"].replace("_", "-"); done = []
+    os.makedirs(folder, exist_ok=True); V = all(p); kept = json.load(open(file(p))); land = kept["land"]; feet = kept.get("feet", {}); S = importlib.import_module(f"projects.{p}.scene"); site = S.site(); H = whole.house(site, S); items = whole.items(S, site); f = site["frames"][S.MAIN]; parts = site["world"].home(f, S.MAIN); nr = {n: int(k.split("_")[0]) for n, k in names.items()}; T = {n: title(k.split("_", 1)[1].split("_looking")[0]) for n, k in names.items()}; far = lambda v: "looking " + v["looks"].replace("_", "-"); done = []
     try: turn = math.radians(floors.turned(site, S.MAIN, floors.unique(site, S)))
     except Exception: turn = 0.0
     out = f.geom; low = lambda v, r: v["eye"][2] - f.dz - r.z0
     for q in whole.floors(site, S):
         L = [r for r in H.rooms.values() if r.storey == q.storey]; mine = [n for n in names if V[n].get("room") and H.rooms[V[n]["room"].split(",")[0]].storey in q.storeys]; view = next((n for n in names if V[n].get("floor") in q.storeys), None); z = q.z0 + 1.15; cut = lambda *k: tags.cut_at([w for w in parts if w.kind in k], z); wall, glass, frame, door = cut("wall", "column", "beam"), cut("glass"), cut("frame"), cut("door"); wall |= unary_union([wall, tags.cut_at([w for w in parts if w.kind in ("wall", "column")], q.z0 + .35) - unary_union([r.area for r in L]).buffer(-.03)]) if q.z1 - q.z0 < 2.3 or sum(1 for r in L if r.area.exterior.difference(wall.buffer(.2)).difference(glass.buffer(.2)).difference(door.buffer(.2)).length > 1.5) else wall;          # under a roof the outer walls are low
         step = treads(parts, q.z0, q.z1); body = unary_union([wall, glass, frame, door, *(r.area for r in L), *(Point(f.into([V[n]["eye"][:2]])[0]).buffer(.45) for n in mine)]); I = [i for i in items if i.room in {r.key for r in L}]
+        pit = unary_union([h for r in L if H.K[r.key] not in ("shaft", "lift") for h in [H.solid(r)[1]] if h.area > .3]); down = [k for a in treads(parts, q.z0 - 1.55, q.z0 - .01) if (k := a & pit).area > .02] if not pit.is_empty else []; rail = tags.cut_at([w for w in parts if w.kind == "guard"], q.z0 + .55) & unary_union([r.area for r in L]).buffer(.3)
+        high = [unary_union([LineString([g.a - g.n * max(g.deep, .06), g.b - g.n * max(g.deep, .06)]).buffer(.035, cap_style=2) for r in L for g in H.gap[r.key] if g.glass == k and g.z0 > z and g.z0 < q.z0 + 2.4]) for k in (False, True)]          # what begins over the cut of the plan: small high windows, a door over some steps
+        put = unary_union([whole.turned(i.x, i.y, i.w, i.d, i.face) for i in I if i.kind != "free"]); more = [a for r in L for _, w in feet.get(r.key, ()) for a in [wkt.loads(w)] if a.intersection(put).area < .2 * a.area]          # what the kit adds to the plan: the tables of a shop, a console, a plant
         def paper(title, line, light=None):
             b = np.array(MultiPoint(Sheet((0, 0, 1, 1), turn, 0, "", "").f.into(np.vstack([np.asarray(out(g).exterior.coords) for g in polys(body)]))).bounds); s = Sheet(b, turn, S.NORTH, title, line)
             for r in L: s.poly(out(r.area), (255, 246, 240) if light and r.key in light else (250, 250, 249), (205, 205, 205), 1)
+            s.poly(out(pit), (222, 222, 221), (150, 150, 150), 1)
+            for a in down: s.poly(out(a), (232, 232, 231), (190, 190, 190), .5)
             for a in step: s.poly(out(a), (243, 243, 242), (205, 205, 205), .5)
             for i in I:
                 if i.kind == "free": continue
                 g = whole.turned(i.x, i.y, i.w, i.d, i.face); s.poly(out(g), (232, 229, 223), (186, 180, 170), 1)
                 if i.kind.startswith(("sofa", "bed", "armchair")): k = .24 if i.kind.startswith("bed") else .30; s.poly(out(whole.turned(i.x, i.y, i.w, k * i.d, i.face, 0, i.d * (1 - k) / 2)), (221, 217, 209), (186, 180, 170), 1)
-            s.poly(out(door), (196, 170, 138)); s.poly(out(frame), (150, 150, 152)); s.poly(out(glass), (128, 178, 214)); s.poly(out(wall), DARK); return s
+            for a in more: s.poly(out(a), (238, 236, 231), (200, 194, 184), 1)
+            s.poly(out(rail), (96, 96, 100))
+            s.poly(out(door), (196, 170, 138)); s.poly(out(frame), (150, 150, 152)); s.poly(out(glass), (128, 178, 214)); s.poly(out(wall), DARK); s.poly(out(high[1]), (128, 178, 214)); s.poly(out(high[0]), (196, 170, 138)); return s
         def labels(s):
             F = [s.g(out(whole.turned(i.x, i.y, i.w, i.d, i.face))) for i in I if i.kind != "free"] + (s.cones if len(s.cones) > 1 else [])
             for r in sorted(L, key=lambda r: -r.area.area):
