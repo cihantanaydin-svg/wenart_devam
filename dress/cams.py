@@ -129,6 +129,7 @@ class Room:
 
     def worth(self, t):
         if self.kind == "bath" and t.name.startswith("mirror"): return 1.5          # the wall over a basin belongs to a bath
+        if self.kind == "bath" and t.name.startswith("wc") and not any(q.name.startswith(("tub", "shower")) for q in self.id.values()): return 2.0          # a room with a WC and a basin is about both
         if self.kind in ("hall", "stairs") and t.name.startswith("picture"): return .30          # a hall is about the hall, not about a print
         w = next((w for k, w in WORTH if t.name.startswith(k)), None)
         if t.name.startswith(("curtains", "blind", "pendant", "wall lamp")): return .0
@@ -198,6 +199,9 @@ class Room:
                 bath = self.kind == "bath"; way = .7 * (self.kind in ("hall", "stairs")); steps = self.kind == "stairs"; low = .10 if self.big < 6 else .14; M = (4.2 if self.big < 3.5 else 2.6) * min(1, .3 + top / 3) * mark + (.8 + way) * np.minimum(1, deep / max(1.2, .75 * size)) + .45 * np.minimum(1, gl / .05) + .30 * whole - 5.0 * np.maximum(0, near_ - .02) * (.6 if self.big < 6 else 1) - 4.0 * np.maximum(0, before - .015) - 2.2 * np.maximum(0, tall - .04) - 1.3 * np.maximum(0, dr - .06) - (.4 if bath else 3.0 if steps else 1.2) * np.maximum(0, wa - .42) - (3.6 if self.big < 6 else 2.2) * np.maximum(0, low - fl) - 2.0 * np.maximum(0, fl - .34) - (.8 if self.big < 6 else 2.6) * np.maximum(0, .06 - ce) - 1.8 * np.maximum(0, ce - .24)
                 M += (.35 if self.big < 6 else .10) * (sq < .018) * np.clip(mark / .4, 0, 1) - (0 if bath else 1.1) * np.maximum(0, bare - .60) - .18 * ((sq >= .018) & (sq < .14)) + .08 * (lens - 20) / 4 - .4 * abs(shift + .08) - 1.4 * max(0, -shift - (.27 if self.big < 5 else .17))
                 if way: M = M - 3.0 * (C * (1 - G)).sum(0)          # a print cut by the edge of a small picture
+                if bath and len(W):                             # what the room is named after must be in its picture: the tub, or the WC where there is neither tub nor shower
+                    for j, n in enumerate(names):
+                        if k := .9 if n.startswith("tub") or n.startswith("wc") and W[j] > 1.5 else .35 if n.startswith(("basin", "vanity")) else 0: M = M - k * (1 - np.minimum(1, G[j] * there[j] / .45))
                 if not bath and not way: M = M - 2.5 * np.maximum(0, (C * blank[:, None]).sum(0) + dr - .20)          # the end of a wardrobe and a door leaf are no room
                 for at, to in self.beds: M = M - .9 * np.clip((f @ to - .35) / .4, 0, 1) * ((at - e[:2]) @ f.T > 0)          # over the pillows from behind nobody takes a picture of a bed
                 if back: q = (H_ > e[2] + back * lo - .06) & (H_ < e[2] + back * hi + .06); M = np.where((air[:, q].min(1) > back * tan + .01) & (e[2] + back * lo > r.z0 + .02) & (e[2] + back * hi < r.z1 - .02), M - .10 - .12 * back, -9.0)
