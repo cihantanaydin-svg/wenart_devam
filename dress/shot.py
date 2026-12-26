@@ -18,6 +18,17 @@ print("@ on", [d.name for d in gpu] or "CPU", flush=True); V = json.loads(bpy.da
 SUN_IN = float(os.environ.get("SUN_IN", .40))          # in a room the sun comes through thin haze: a floor in full sun is fifty times as bright as the wall beside it, no exposure holds both
 
 
+def shoot():
+    """one picture; when the card has no room left for its denoiser (two jobs on it) the processor takes the noise out"""
+    c = bpy.context.scene.cycles
+    for last in (False, True):
+        try: bpy.ops.render.render(write_still=True); return
+        except RuntimeError as e:
+            if last: raise
+            if "denoiser" not in str(e).lower() and "argument" not in str(e).lower(): raise          # a card that broke off gives black pictures afterwards
+            print("@ once more, the noise is taken out by the processor:", str(e).strip()[:80], flush=True); c.denoising_use_gpu = False
+
+
 def clay(on, inside=False):
     """the same camera on the bare building: everything that is not a part of the clay is hidden, one grey on all"""
     vl = bpy.context.view_layer; m = bpy.data.materials.get("clay") or bpy.data.materials.new("clay")
@@ -28,7 +39,7 @@ def clay(on, inside=False):
         elif not on and "was" in o: o.hide_render = bool(o["was"]); del o["was"]
 
 
-def meter(sc, q, out):
+def meter(sc, q, out, seen=None):
     """the light meter of the photographer: a small picture first, in which every pixel tells its material; on a painted or rendered wall of known colour the light is known. Exposure so that a white wall in the common light of the room comes out
     nearly white; white balance so that most of the colour of the light goes and a little warmth stays; the view through the windows is held down as with two exposures. Outside the sunlit walls count"""
     import glob, math, numpy as np
@@ -41,19 +52,20 @@ def meter(sc, q, out):
         if any(f'"kind": "{w}"' in (m.get("spec") or "") for w in ("glass", "glow", "mirror", "metal", "clear", "frosted", "water", "paper", "veil", "unseen")): none.add(k + 1)
     def snap(held, samples):
         """a small linear picture with its passes; held: how far the windows are held down"""
-        r.resolution_x, r.resolution_y, sc.cycles.samples, sc.cycles.adaptive_threshold = 480, round(480 * q["ratio"]), samples, .002; im.media_type = "MULTI_LAYER_IMAGE"; im.file_format = "OPEN_EXR_MULTILAYER"; im.color_depth = "32"; r.filepath = f"{out}/meter.exr"; vl.use_pass_material_index = vl.cycles.denoising_store_passes = True
+        r.resolution_x, r.resolution_y, sc.cycles.samples, sc.cycles.adaptive_threshold = 480, round(480 * q["ratio"]), samples, .002; im.media_type = "MULTI_LAYER_IMAGE"; im.file_format = "OPEN_EXR_MULTILAYER"; im.color_depth = "32"; r.filepath = f"{out}/meter.exr"
         for m in bpy.data.materials:
             if m.node_tree and "view" in m.node_tree.nodes: m.node_tree.nodes["view"].outputs[0].default_value = held
-        bpy.ops.render.render(write_still=True); f = oiio.ImageInput.open(r.filepath); C, i = {}, 0
+        shoot(); f = oiio.ImageInput.open(r.filepath); C, i = {}, 0
         while f.seek_subimage(i, 0): e = f.spec(); b = f.read_image(i, 0, 0, e.nchannels, oiio.FLOAT); C.update({f"{e.get_string_attribute('name')}.{n}": b[..., k] for k, n in enumerate(e.channelnames)}); i += 1          # every pass may be a part of its own
-        f.close(); os.remove(r.filepath); vl.use_pass_material_index = vl.cycles.denoising_store_passes = False; im.media_type = "IMAGE"; im.file_format = "PNG"; im.color_depth = "8"; r.resolution_x, r.resolution_y, sc.cycles.samples, r.filepath, sc.cycles.adaptive_threshold = keep; return C
+        f.close(); os.remove(r.filepath); im.media_type = "IMAGE"; im.file_format = "PNG"; im.color_depth = "8"; r.resolution_x, r.resolution_y, sc.cycles.samples, r.filepath, sc.cycles.adaptive_threshold = keep; return C
     C = snap(1.0, 48)
     at = lambda w, end=(): next(v for n, v in C.items() if any(x in n for x in w) and (not end or n.endswith(end))); px = np.stack([at(("Combined",), "." + c) for c in "RGB"], -1); idx = at(("IndexMA", "Material Index", "MaterialIndex"))
     C0 = px; alb = np.stack([at(("Denoising Albedo",), "." + c) for c in "RGB"], -1); f = np.isin(np.round(idx), list(spec)) & (np.abs(idx - np.round(idx)) < .01) & (alb.min(-1) > .03); E = [np.c_[px[f] / alb[f], alb[f].mean(-1)]]          # light = what the wall shows / the colour of the wall
     if sum(map(len, E)) < 400: print("@ meter: no wall to measure", flush=True); return None
     E = np.vstack(E); l = E[:, :3] @ [.2126, .7152, .0722]; inside = q.get("inside"); cut = np.percentile(l, (15, 85) if inside else (55, 95)); f = (l >= cut[0]) & (l <= cut[1]); c = np.median(E[f, :3], 0); lum = float(np.median(l[f])); dark = float(np.median(E[:, 3])); want = (.66 if inside else 1.53) / .8 * (min(1, dark / .8) ** .62 if inside else 1); ev = math.log2(want / lum); ev = min(ev, 1.6 + .3 * (ev - 1.6)) if not inside else ev; ev += q.get("bright", 0)          # a court in the shade stays a little darker than one in the sun
     nd = q.get("nd", 1.0); n_ = 0; free = np.ones(idx.shape, bool)
-    if inside and not q.get("held"):                           # a second look with the windows at half: what became darker is the view through them, and by how much tells how many faces of glass are in the way
+    if seen: nd, n_, free = seen                               # a second look: the windows are known
+    elif inside and not q.get("held"):                           # a second look with the windows at half: what became darker is the view through them, and by how much tells how many faces of glass are in the way
         C = snap(.5, 32); lum_ = lambda a: a @ [.2126, .7152, .0722]; a, b = lum_(px), lum_(np.stack([at(("Combined",), "." + c) for c in "RGB"], -1)); m = b < .6 * a; n_ = int(m.sum()); free = ~m
         if n_ > 300: faces = float(np.median(np.log2(a[m] / np.maximum(b[m], 1e-6)))); eff = float(np.clip(.42 / (np.percentile(a[m], 45) * 2 ** ev), .004, 1)); nd = eff ** (1 / max(faces, 2))          # one pane has two faces; a sheer before it hides that
     veil = 1.0
@@ -65,10 +77,11 @@ def meter(sc, q, out):
     k = .45 if not inside else .97 if c[0] < c[2] else .70 if n_ > 1500 else .94          # a little of a warm light stays; beside no window, where only lamps shine, less of it, or white tiles look yellow
     white = (c / c.max()) ** k
     if inside: white[1] *= (c[1] / math.sqrt(c[0] * c[2])) ** (1 - k); white = white * np.array([.975, 1, 1.045])          # the green of the lawn that shines in goes completely too
-    print(f"@ meter {q['world']}: light {lum:.3f}, colour {np.round(c / c.max(), 2).tolist()}, exposure {ev:.2f} (written {q['ev']}), window {nd:.2f}, {len(E)} wall pixels, {n_} through glass" + (f", sun held at {veil:.2f}" if veil < 1 else ""), flush=True); return ev, white.tolist(), nd, n_, veil
+    print(f"@ meter {q['world']}: light {lum:.3f}, colour {np.round(c / c.max(), 2).tolist()}, exposure {ev:.2f} (written {q['ev']}), window {nd:.2f}, {len(E)} wall pixels, {n_} through glass" + (f", sun held at {veil:.2f}" if veil < 1 else ""), flush=True); return ev, white.tolist(), nd, n_, veil, free
 
 
 gel = []
+bpy.context.view_layer.use_pass_material_index = bpy.context.view_layer.cycles.denoising_store_passes = True          # the layers the meter reads stay on: switching them builds the whole scene again
 for name in views:
     for t_, a_, b_ in gel: t_.links.new(a_, b_)
     gel.clear()
@@ -95,7 +108,7 @@ for name in views:
         if g and g[4] < .85:                                     # a thin cloud before the sun, then a second look at the light
             for o in bpy.data.objects:
                 if o.type == "LIGHT" and "full" in o: o.data.energy *= g[4]
-            g = meter(sc, q, out)
+            g = meter(sc, q, out, (g[2], g[3], g[5]))
         if g:
             if g[3] > 3000: sc.cycles.samples = int(sc.cycles.samples * 1.8)          # leaves behind a pane are the last thing to come out of the noise
             if q.get("inside"):                                  # a lamp beside a wall in green garden light turns the wall pink: its colour is set so that after the white balance it is a soft warm white
@@ -113,4 +126,4 @@ for name in views:
         for o in bpy.data.objects:
             if o.type == "LIGHT": o.hide_render = True
     sc.cycles.adaptive_threshold = .012 * 2 ** (-max(vs.exposure, 0) / 2) if how != "clay" else .012          # the noise limit knows nothing of the exposure: a room brightened by six stops would stop far too early, and the denoiser paints patterns into it
-    sc.render.filepath = f"{out}/{name}.png"; t = time.time(); bpy.ops.render.render(write_still=True); print(f"@ {name}: {time.time() - t:.0f} s, {width} px, {sc.cycles.samples} samples", flush=True)
+    sc.render.filepath = f"{out}/{name}.png"; t = time.time(); shoot(); print(f"@ {name}: {time.time() - t:.0f} s, {width} px, {sc.cycles.samples} samples", flush=True)

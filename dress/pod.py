@@ -214,7 +214,7 @@ def lend(blend, out, width, samples, views):
         try: door("state", tries=2, timeout=15).read()
         except Exception: return False
         if sh(f"ls {f} && ls /opt | grep -q blender && which blender", quiet=True, every=1)[0]: sh("ls -t /tmp/*.blend | tail -n +17 | xargs -r rm", quiet=True, every=1); put(blend, f)
-    n = here().get("cards", 1); locks = [open(f"{d_}/pod.card{k}", "w") for k in range(n * int(os.environ.get("DRESS_SLOTS", 2)))]; card = None          # two jobs on a card: each of them waits for its processor half of the time. A scene of over 12 GB on the card wants it alone (DRESS_SLOTS=1)
+    n = here().get("cards", 1); locks = [open(f"{d_}/pod.card{k}", "w") for k in range(n * int(os.environ.get("DRESS_SLOTS", 1)))]; card = None          # DRESS_SLOTS=2: two jobs on a card, only for scenes under 8 GB; ours take 9 to 17
     try:
         if width <= 1300: card = secrets.randbelow(n)          # a small test does not wait behind eight big pictures: the card has memory for two scenes
         while card is None:
@@ -224,6 +224,8 @@ def lend(blend, out, width, samples, views):
             else: time.sleep(1)
         if sh(f"touch -c {f}; ls {f}", quiet=True, every=1)[0]: put(blend, f)          # it waited so long that newer scenes pushed it out
         d = "/tmp/out" + secrets.token_hex(3); put(os.path.join(HERE, "shot.py"), f"{d}/shot.py"); sh(f"CUDA_VISIBLE_DEVICES={card % n} blender -b --factory-startup --python {d}/shot.py -- {f} {d} {width} {samples} " + " ".join(views) + f" 2>&1 | tee {d}/log | grep --line-buffered -E '^@|Error|error|Stop|File'", every=2)
+        left = [v for v in views if sh(f"ls {d}/{v}.png", quiet=True, every=1)[0]]
+        if left: print("  broken off, once more:", " ".join(left), flush=True); sh(f"CUDA_VISIBLE_DEVICES={card % n} blender -b --factory-startup --python {d}/shot.py -- {f} {d} {width} {samples} " + " ".join(left) + f" 2>&1 | tee -a {d}/log | grep --line-buffered -E '^@|Error|error|Stop|File'", every=2)
         for v in views: get(f"{d}/{v}.png", f"{out}/{v}.png")
     finally: [l.close() for l in locks]
     return True
