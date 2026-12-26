@@ -88,7 +88,7 @@ for name in views:
         if m.get("glow") is not None:
             for n in m.node_tree.nodes:
                 if n.type == "EMISSION": n.inputs["Strength"].default_value = m["glow"] * min(q.get("dim", 1.0), 1.0) if q["lamps"] and not (m.get("out") and q.get("meter", True)) else 0.0
-    sc.render.image_settings.file_format = "PNG"; sc.render.resolution_x = width; sc.render.resolution_y = round(width * q["ratio"]); sc.render.resolution_percentage = 100; sc.cycles.samples = int(samples * q.get("more", 1)); sc.cycles.device = "GPU" if gpu else "CPU"; sc.cycles.denoising_use_gpu = bool(gpu); sc.cycles.use_denoising = True; vs = sc.view_settings; vs.exposure = q["ev"]; vs.look = q["look"]; vs.use_white_balance = bool(q["white"])
+    sc.render.use_persistent_data = True; sc.render.image_settings.file_format = "PNG"; sc.render.resolution_x = width; sc.render.resolution_y = round(width * q["ratio"]); sc.render.resolution_percentage = 100; sc.cycles.samples = int(samples * q.get("more", 1)); sc.cycles.device = "GPU" if gpu else "CPU"; sc.cycles.denoising_use_gpu = bool(gpu); sc.cycles.use_denoising = True; vs = sc.view_settings; vs.exposure = q["ev"]; vs.look = q["look"]; vs.use_white_balance = bool(q["white"])
     if q["white"]: vs.white_balance_temperature = q["white"]
     if how != "clay" and q.get("meter", True):
         vs.use_white_balance = False; g = meter(sc, q, out)

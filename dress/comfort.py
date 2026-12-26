@@ -547,7 +547,7 @@ def shower_side(F, r, i, g):
 def hand_towel(F, r, places, near=None):
     """a bath too small for a heated rail has a short bar with one towel, or at least a hook. near: a basin: a hook with the hand towel on the wall within reach of it"""
     for w, how in ((.42, "bar"), (.26, "holder"))[near is not None:]:
-        at = lambda q: q[0][0] + (q[0][1] - q[0][0]) / np.linalg.norm(q[0][1] - q[0][0]) * q[1]; P = places(w, .10, .85, 1.45); P = P if near is None else sorted((q for q in P if .45 < math.dist(at(q), near) < 1.5), key=lambda q: math.dist(at(q), near))
+        at = lambda q: q[0][0] + (q[0][1] - q[0][0]) / np.linalg.norm(q[0][1] - q[0][0]) * q[1]; P = places(w, .10, .85, 1.45); P = P if near is None else sorted((q for q in P if .40 < math.dist(at(q), near) < .85), key=lambda q: math.dist(at(q), near))
         if not P: continue
         e, t = P[len(P) // 2 if near is None else 0]; g = Group("towel rail"); m = F.S["tap"]
         if how == "bar": g.tube([(-.19, 0, 1.30), (-.19, -.06, 1.30), (.19, -.06, 1.30), (.19, 0, 1.30)], .0075, m, soft=1); W.towel(g, (0, -.06, 1.30), s=F.S, w=.32, drop=.40, back=.30, seed=3)
