@@ -451,11 +451,24 @@ class Furnish:
         for q in self.gap[r.key]:
             if not q.glass or q.z1 - q.z0 < .5: continue
             g = Group("handle"); low = q.z0 < r.z0 + .3; z = 1.05 if low else (q.z1 - q.z0) * .42; b = self.stile(q, (r.z0 if low else q.z0) + z)
-            if b is None: continue                              # a fixed pane has no handle
+            if b is None or low and not self.leads(q, r): continue                              # a fixed pane has no handle
             x, d = b
             if low: g.block((x - .012, d - .034, z - .13), (x + .012, d - .022, z + .13), m, .004); [g.tube([(x, d - .028, z + k), (x, d, z + k)], .006, m) for k in (-.09, .09)]
             else: g.block((x - .014, d - .010, z - .035), (x + .014, d, z + .035), m, .003); g.tube([(x, d - .005, z), (x, d - .038, z), (x, d - .042, z - .012), (x, d - .042, z - .115)], .0072, m, n=14, soft=1)
             self.wall(g, q, 0, q.z0 if not low else r.z0)
+
+    def leads(self, q, r):
+        """does a glass wall down to the floor open? On an upper storey only where a floor or a railing stands outside"""
+        from .tags import cut_at
+        from clay.solid import polys
+        if r.z0 < 1.5 or not any(o.z0 < r.z0 - 2 for o in self.rooms.values()): return True
+        c = self.__dict__.setdefault("_leads", {}); see = Polygon([q.a - q.n * .10, q.b - q.n * .10, q.b - q.n * .95, q.a - q.n * .95]); K = [("slab", -.05), ("slab", -.12), ("slab", -.20), ("slab", -.35), ("guard", .55), ("guard", .85)]
+        for what, z in K:
+            k = what, round(r.z0 + z, 2)
+            if k not in c: c[k] = [p for p in polys(cut_at([p for p in self.parts if (p.kind == "guard") == (what == "guard") and (what == "guard" or p.kind not in ("glass", "frame", "door"))], k[1])) if what == "guard" or p.area > .3]
+            field = see if what == "guard" else Polygon([q.a - q.n * .55, q.b - q.n * .55, q.b - q.n * .75, q.a - q.n * .75])
+            if sum(p.intersection(field).area for p in c[k]) > (.0008 if what == "guard" else .4 * field.area): return True
+        return False
 
     def stile(self, q, z):
         """the upright bar of the clay on which the handle of a window or a glass door sits, at height z: (place along the opening, depth of its face), or None. The bar between two leaves nearest to the middle; without one the side of the frame"""
