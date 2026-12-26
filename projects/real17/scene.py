@@ -1,4 +1,5 @@
 """real17 for the renders: rooms and layout from the plans, ground and streets from the finished clay. The flat at the street corner on the second floor is furnished"""
+import re
 import numpy as np
 from shapely.geometry import LineString, box
 from shapely.ops import unary_union
@@ -22,11 +23,15 @@ def text(k): return [(tuple(SH[k].pts(e)[0]), e.text) for e in SH[k].ents(kind="
 
 
 def site():
-    S = [T.Storey(n, a, b, text(k), high=h) for n, a, b, k, *h in (("basement", -2.8, -.1, "basement"), ("ground", .2, 3.2, "ground"), ("first", 3.5, 6.2, "typical"), ("second", 6.5, 9.2, "typical"), ("third", 9.5, 12.2, "third"), ("attic", 12.5, 14.65, "attic", 12.8))]          # under the roof only the low walls close a flat
+    S = [T.Storey(n, a, b, text(k), high=h) for n, a, b, k, *h in (("basement", -2.8, -.1, "basement"), ("ground", .2, 3.2, "ground"), ("first", 3.5, 6.2, "typical"), ("second", 6.5, 9.2, "typical"), ("third", 9.5, 12.2, "third"), ("attic", 12.5, 14.65, "attic", 12.8))]          # under the roof the low walls and the closed doors part the rooms
     own = {FLAT + "oda": "bed", FLAT + "s_odasi": "office", FLAT + "s_odasi2": "bed", "ground/dukkan": "shop", "ground/dukkan2": "shop", **{f"{s}/room": "hall" for s in ("ground", "first", "second", "third")}}
     s = D.assemble(M, FR, S, RULES, kinds=own); # doors in thin walls leave no recess in the clay
-    doors = {k: [f for f in O.cells(SH[p])["holes"] if O.Hole(f, SH[p]).kind != "window"] for k, p in (("first", "typical"), ("second", "typical"), ("third", "third"))}                       # doors in thin walls leave no recess in the clay: their openings come from the plan
-    s["rooms"][MAIN] = [r for r in s["rooms"][MAIN] if r.storey != "attic" or any("SALON" in t for t in r.texts)]           # terraces and gutters are no rooms
+    doors = {k: [f for f in O.cells(SH[p])["holes"] if O.Hole(f, SH[p]).kind != "window"] for k, p in (("first", "typical"), ("second", "typical"), ("third", "third"), ("attic", "attic"))}                       # doors in thin walls leave no recess in the clay: their openings come from the plan
+    top = T.cut_at([p for p in s["world"].parts if p.full == "building/6 attic/guard at the stair"], 13.0).buffer(.1)
+    s["rooms"][MAIN] = [r for r in s["rooms"][MAIN] if r.storey != "attic" or any(re.search("SALON|ODA|ANTRE|BANYO", t) for t in r.texts) or r.area.intersects(top)]           # terraces, gutters and the lift tower are no rooms, the head of the stair is one
+    for r in s["rooms"][MAIN]:
+        if r.storey == "attic": r.z1 = 15.72          # up to the ridge
+        if r.storey == "attic" and not r.texts: r.key = "attic/room"; s["kinds"][r.key], s["cover"][r.key] = "hall", "ceramic"
     for r in s["rooms"][MAIN]:
         if r.storey == "attic": inner = max(polys(r.area.buffer(-.12, join_style=2)), key=lambda q: q.area).buffer(.125, join_style=2); r.reach = r.reach - (r.area - inner); r.area = r.area & inner           # beside the terrace door only the roof box closes the wall
         r.reach = unary_union([r.reach, *(f.buffer(.004, join_style=2) for f in doors.get(r.storey, []) if f.distance(r.area) < .02)])
@@ -39,6 +44,7 @@ def at(x, y, z): return x, y, z
 
 
 PLANS = {}
+DRAWN = {k: (SH[p], "TEFRİŞ") for k, p in (("first", "typical"), ("second", "typical"), ("third", "third"), ("attic", "attic"))}          # where the plans draw furniture: dress/whole.py looks there first
 GROUND = Slope(M.OUT, G.LIMIT, FAR, carry=6, even=True); level, on, carpet, drape = GROUND.level, GROUND.on, GROUND.carpet, GROUND.drape          # height of the ground; a place on it by eye height; surfaces and plants that follow it
 
 

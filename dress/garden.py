@@ -871,6 +871,9 @@ def around(g, views, every=None):
     axes = g.get("lamps", g.get("ways")); axes and life(axes, eyes, at, plot, g.get("gates"), parked=g.get("cars", ()))
     for o in collection("land").objects:                        # a house behind the camera is not in the picture: its shadow would lie there as a dark field with sharp corners that nobody can explain
         if o.name.startswith("neighbour") and eyes and not any(seen_from(v, (o.matrix_world @ mathutils.Vector(q))[:2])[1] < .05 for v in eyes for q in o.bound_box): o.visible_shadow = False
+        elif o.name.startswith("neighbour") and len(out) > 1:   # cameras all round the house: a neighbour one of them sees stands behind another one, and is left out there
+            who = [v["name"] for v in out if any(seen_from(v, (o.matrix_world @ mathutils.Vector(q))[:2])[1] < .05 for q in o.bound_box)]
+            if len(who) < len(out): o["only"] = ",".join(who + [v["name"] for v in views if v.get("room") is not None]) or "none"
     from . import slope
     if slope.Slope.last: slope.covered(slope.D.kept(slope.Slope.last + "/model.pkl"))
     pool_sun()

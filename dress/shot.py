@@ -29,12 +29,16 @@ def shoot():
             print("@ once more, the noise is taken out by the processor:", str(e).strip()[:80], flush=True); c.denoising_use_gpu = False
 
 
+FAR = "streets", "street", "land beside", "land behind", "far land"
+
+
 def clay(on, inside=False):
     """the same camera on the bare building: everything that is not a part of the clay is hidden, one grey on all"""
     vl = bpy.context.view_layer; m = bpy.data.materials.get("clay") or bpy.data.materials.new("clay")
     if on: m.use_nodes = True; b = m.node_tree.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value = (.62, .60, .57, 1); b.inputs["Roughness"].default_value = .9
     vl.material_override = m if on else None
     for o in bpy.data.objects:
+        if on and not inside and o.type == "MESH" and o.name.startswith(FAR): continue          # the ground goes on where the clay ends, grey as everything
         if on and o.type in ("MESH", "EMPTY") and (o.get("part") is None or inside and "glass" in o.get("full", "")): o["was"] = int(o.hide_render); o.hide_render = True
         elif not on and "was" in o: o.hide_render = bool(o["was"]); del o["was"]
 
@@ -61,6 +65,9 @@ def meter(sc, q, out, seen=None):
     C = snap(1.0, 48)
     at = lambda w, end=(): next(v for n, v in C.items() if any(x in n for x in w) and (not end or n.endswith(end))); px = np.stack([at(("Combined",), "." + c) for c in "RGB"], -1); idx = at(("IndexMA", "Material Index", "MaterialIndex"))
     C0 = px; alb = np.stack([at(("Denoising Albedo",), "." + c) for c in "RGB"], -1); f = np.isin(np.round(idx), list(spec)) & (np.abs(idx - np.round(idx)) < .01) & (alb.min(-1) > .03); E = [np.c_[px[f] / alb[f], alb[f].mean(-1)]]          # light = what the wall shows / the colour of the wall
+    if q.get("above"):                                          # a floor from straight above: the ground beside it has the same colour and the same sky in every style, so it tells the light, and it comes out the same everywhere; a dark floor is lifted a little, as a photographer would
+        lay = np.isin(np.round(idx), [k + 1 for k, m in enumerate(bpy.data.materials) if m.get("paper")]); L_ = px @ [.2126, .7152, .0722]; lay &= L_ > .8 * np.median(L_[lay]); c = np.median(px[lay] / alb[lay], 0); room = ~lay & (np.round(idx) > 0); ev = math.log2(q["above"] / np.median(L_[lay])); lift = float(np.clip(.40 * math.log2(.30 / (np.median(L_[room]) * 2 ** ev)), 0, .45)); white = ((c / c.max()) ** .9).tolist()
+        print(f"@ meter {q['world']}: from above, ground {np.median(L_[lay]):.3f}, floor {np.median(L_[room]):.3f}, exposure {ev:.2f} + {lift:.2f}", flush=True); return ev + lift + q.get("bright", 0), white, 1.0, 0, 1.0, None
     if sum(map(len, E)) < 400: print("@ meter: no wall to measure", flush=True); return None
     E = np.vstack(E); l = E[:, :3] @ [.2126, .7152, .0722]; inside = q.get("inside"); cut = np.percentile(l, (15, 85) if inside else (55, 95)); f = (l >= cut[0]) & (l <= cut[1]); c = np.median(E[f, :3], 0); lum = float(np.median(l[f])); dark = float(np.median(E[:, 3])); want = (.66 if inside else 1.53) / .8 * (min(1, dark / .8) ** .62 if inside else 1); ev = math.log2(want / lum); ev = min(ev, 1.6 + .3 * (ev - 1.6)) if not inside else ev; ev += q.get("bright", 0)          # a court in the shade stays a little darker than one in the sun
     nd = q.get("nd", 1.0); n_ = 0; free = np.ones(idx.shape, bool)
@@ -95,6 +102,7 @@ for name in views:
             if "kelvin" not in o.data: o.data["kelvin"] = o.data.temperature
             o.data.use_temperature = True; o.data.color = (1, 1, 1)
             o.data.temperature = o.data["kelvin"] + (0 if not q.get("meter", True) else 1100 if q.get("inside") else 2600)          # seen from outside in the sun a lit room is not orange but pale
+        if o.type == "LIGHT" and "real" in o: *o.data.color, o.data.angle = o["real"]; del o["real"]          # after a clay picture
         if o.type == "LIGHT" and "full" in o: o.data.energy = o["full"] * q.get("sun", SUN_IN if q.get("inside") else 1.0)
     for m in bpy.data.materials:
         if m.node_tree and "view" in m.node_tree.nodes: m.node_tree.nodes["view"].outputs[0].default_value = q.get("nd", 1.0)
@@ -111,8 +119,8 @@ for name in views:
             g = meter(sc, q, out, (g[2], g[3], g[5]))
         if g:
             if g[3] > 3000: sc.cycles.samples = int(sc.cycles.samples * 1.8)          # leaves behind a pane are the last thing to come out of the noise
-            if q.get("inside"):                                  # a lamp beside a wall in green garden light turns the wall pink: its colour is set so that after the white balance it is a soft warm white
-                t = [a * b for a, b in zip(g[1], (1.0, .93, .74))]; t = [v / (.2126 * t[0] + .7152 * t[1] + .0722 * t[2]) for v in t]
+            if q.get("inside"):                                  # a lamp beside a wall in green garden light turns the wall pink: its colour is set so that after the white balance it is a soft warm white; where no daylight stands beside it, almost white, or the whole room turns beige
+                t = [a * b for a, b in zip(g[1], (1.0, .93, .74) if g[3] > 300 else (1.0, .965, .89))]; t = [v / (.2126 * t[0] + .7152 * t[1] + .0722 * t[2]) for v in t]
                 for o in bpy.data.objects:
                     if o.type == "LIGHT" and "lamp" in o and not o.get("out"): o.data.use_temperature = False; o.data.color = t
                 for m in bpy.data.materials:                     # and the glass and the fabric that glow
@@ -122,8 +130,10 @@ for name in views:
             for m in bpy.data.materials:
                 if m.node_tree and "view" in m.node_tree.nodes: m.node_tree.nodes["view"].outputs[0].default_value = g[2]
     if how == "clay":
-        clay(True, q.get("inside", False)); W = bpy.data.worlds.get("clay sky") or bpy.data.worlds.new("clay sky"); W.use_nodes = True; W.node_tree.nodes["Background"].inputs[0].default_value = (.9, .94, 1, 1); W.node_tree.nodes["Background"].inputs[1].default_value = 1.1; sc.world = W; vs.exposure = 1.6 if q.get("inside") else 0; vs.use_white_balance = False; sc.cycles.samples = min(samples, 160)
+        clay(True, q.get("inside", False)); W = bpy.data.worlds.get("clay sky") or bpy.data.worlds.new("clay sky"); W.use_nodes = True; W.node_tree.nodes["Background"].inputs[0].default_value = (.9, .94, 1, 1); W.node_tree.nodes["Background"].inputs[1].default_value = 1.1 if q.get("inside") else .42; sc.world = W; vs.exposure = 1.6 if q.get("inside") else .1; vs.look = q["look"] if q.get("inside") else "AgX - High Contrast"; vs.use_white_balance = False; sc.cycles.samples = min(samples, 160)
         for o in bpy.data.objects:
-            if o.type == "LIGHT": o.hide_render = True
+            if o.type == "LIGHT" and o.get("full") and not q.get("inside") and not o.hide_render: o["real"] = [*o.data.color, o.data.angle]; o.data.color = (1, .97, .93); o.data.energy = 3.4; o.data.angle = .05          # outside the sun of the picture stays, softer: it draws the shape
+            elif o.type == "LIGHT": o["was"] = int(o.hide_render); o.hide_render = True          # clay(False) gives it back
     sc.cycles.adaptive_threshold = .012 * 2 ** (-max(vs.exposure, 0) / 2) if how != "clay" else .012          # the noise limit knows nothing of the exposure: a room brightened by six stops would stop far too early, and the denoiser paints patterns into it
+    lit = [o.data for o in bpy.data.objects if o.type == "LIGHT" and "lamp" in o and not o.data.use_temperature]; sc.render.use_stamp_note = True; sc.render.stamp_note_text = json.dumps(dict(ev=vs.exposure, white=[vs.white_balance_temperature, vs.white_balance_tint] if vs.use_white_balance else None, lamp=list(lit[0].color) if lit else None, sun=next((o.data.energy / o["full"] for o in bpy.data.objects if o.type == "LIGHT" and o.get("full")), 1.0), window=next((m.node_tree.nodes["view"].outputs[0].default_value for m in bpy.data.materials if m.node_tree and "view" in m.node_tree.nodes), 1.0)))          # what the meter found travels inside the picture: the finished file (dress/export.py) takes the same light
     sc.render.filepath = f"{out}/{name}.png"; t = time.time(); shoot(); print(f"@ {name}: {time.time() - t:.0f} s, {width} px, {sc.cycles.samples} samples", flush=True)

@@ -1,6 +1,7 @@
 """One scene per project and style, with all its cameras.
     python3 -m dress.render <project> <style> <view> [width] [samples]      a small picture here
-    python3 -m dress.render <project> <style> pack                          the scene for the GPU, one file, after the lock test"""
+    python3 -m dress.render <project> <style> pack                          the scene for the GPU, one file, after the lock test
+    python3 -m dress.render <project> <style> pack cams <file>              the same with all cameras that dress/cams.py found; one of its names or more instead of "cams" gives these"""
 from __future__ import annotations
 import importlib, math, os, sys, time
 import numpy as np
@@ -29,18 +30,19 @@ def settings(sc, samples=128, gpu=False):
     else: c.device = "CPU"
 
 
-def scene(project, sty, need=6.0):
-    """the building in one style. A scene takes 4 to 7 GB: it waits until the others on this machine leave so much (DRESS_ROOM: another number)"""
-    from . import build
+def scene(project, sty, need=6.0, names=None):
+    """the building in one style. A scene takes 4 to 7 GB: it waits until the others on this machine leave so much (DRESS_ROOM: another number). names: when these are views of dress/cams.py, its cameras are taken instead of those of views.py"""
+    from . import build, cams, whole
+    own = names and cams.knows(project, names) and cams.cameras(project)
     while int(next(x for x in open("/proc/meminfo") if x.startswith("MemAvailable")).split()[1]) / 1e6 < min(need, float(os.environ.get("DRESS_ROOM", need))): time.sleep(5)
-    bpy.ops.wm.read_factory_settings(use_empty=True); S = importlib.import_module(f"projects.{project}.scene"); V = importlib.import_module(f"projects.{project}.views").VIEWS; st = style(sty); site = S.site(); t = time.time(); build.Lock(site, st).add(); print(f"  building {time.time() - t:.0f} s", flush=True)
+    bpy.ops.wm.read_factory_settings(use_empty=True); S = importlib.import_module(f"projects.{project}.scene"); V = own or importlib.import_module(f"projects.{project}.views").VIEWS; st = style(sty); site = S.site(); own and whole.uses(site, S); t = time.time(); build.Lock(site, st).add(); print(f"  building {time.time() - t:.0f} s", flush=True)
     return S, V, st, site
 
 
 def views(S, V, names, st, site, sty):
     """cameras, skies, garden and rooms for the wanted views, in one scene"""
     import json
-    from . import light, furnish
+    from . import cams, furnish, light, whole
     sc = bpy.context.scene; note = {}; suns = {}; W = set()
     for n in names:
         v = V[n]; az, el = light.sun_at(S.LAT, v.get("day", 172), v["hour"]); k = f"{v.get('day', 172)}_{v['hour']}"
@@ -51,7 +53,7 @@ def views(S, V, names, st, site, sty):
             o["only"] = ",".join(who)
             if o.type == "LIGHT": o["full"] = o.data.energy
     from . import garden as G
-    G.around(S.garden(), [dict(V[n], name=n) for n in names], list(V.values())); rooms = sorted({r for n in names for r in (V[n].get("room") or "all").split(",")}); F = furnish.Furnish(site, S.MAIN, S.layout(site), st); F.run(None if "all" in rooms and not hasattr(S, "FURNISHED") else [r for r in rooms if r != "all"] + (list(S.FURNISHED) if "all" in rooms else []))
+    G.around(S.garden(), [dict(V[n], name=n) for n in names], list(V.values())); rooms = sorted({r for n in names for r in (V[n].get("room") or "all").split(",")}); F = furnish.Furnish(site, S.MAIN, whole.items(S, site) if isinstance(V, cams.Views) else S.layout(site), st); isinstance(V, cams.Views) and cams.keep_free(F, V); F.run(None if "all" in rooms and not hasattr(S, "FURNISHED") else [r for r in rooms if r != "all"] + (list(S.FURNISHED) if "all" in rooms else []))
     if "all" in rooms:                                          # who looks from outside sees every window of every house
         if hasattr(S, "FURNISHED"): F.curtains_only(set(rooms) | set(S.FURNISHED), [n for n in names if not V[n].get("room")] or ["none"])
         for g in site["frames"]:
@@ -60,7 +62,7 @@ def views(S, V, names, st, site, sty):
     if st["decor"].get("evening") and any(V[n]["hour"] > 19.2 for n in names): F.evening(st["decor"]["evening"])
     from . import check
     late = ",".join(n for n in names if not V[n].get("room") and not 5 < V[n]["hour"] < 19.2) or "none"; [o.__setitem__("only", late) for o in bpy.data.objects if o.get("evening")]
-    check.clashes(F)
+    check.clashes(F); isinstance(V, cams.Views) and cams.before(F, V, names)
     for o in bpy.data.objects:
         if o.type == "LIGHT" and "lamp" in o: o["watt"] = o.data.energy
     for m in bpy.data.materials:
@@ -72,7 +74,7 @@ def views(S, V, names, st, site, sty):
 def pack(project, sty, names=None, out=None):
     """the whole scene in one file for the GPU, after the lock test"""
     from . import check
-    t = time.time(); S, V, st, site = scene(project, sty); names = names or list(V); sc = bpy.context.scene; settings(sc); views(S, V, names, st, site, sty); L = [("scene", time.time())]; bpy.data.orphans_purge(do_recursive=True); L.append(("purge", time.time()))
+    t = time.time(); S, V, st, site = scene(project, sty, names=names); names = list(V) if not names or names == ["cams"] else names; sc = bpy.context.scene; settings(sc); views(S, V, names, st, site, sty); L = [("scene", time.time())]; bpy.data.orphans_purge(do_recursive=True); L.append(("purge", time.time()))
     if check.locked(site["world"]): raise SystemExit("the building in this scene is not the clay: no picture")
     out = out or f"{site['out']}/render/{sty}.blend"; os.makedirs(os.path.dirname(out), exist_ok=True); L.append(("lock", time.time())); bpy.ops.file.pack_all(); L.append(("pictures", time.time())); bpy.context.preferences.filepaths.save_version = 0; bpy.ops.wm.save_as_mainfile(filepath=out, compress=True); L.append(("saved", time.time())); print("  time: " + ", ".join(f"{k} {b - a:.0f} s" for (k, b), a in zip(L, [t] + [q[1] for q in L])), flush=True); print(f"  packed {', '.join(names)}: {os.path.getsize(out) / 1e6:.0f} MB in {time.time() - t:.0f} s  {out}", flush=True); return out
 

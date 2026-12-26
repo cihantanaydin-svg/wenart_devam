@@ -252,13 +252,15 @@ def rug_under(F, r, f):
 
 def lamp(F, i, r, top, n=2, name="pendant_table"):
     """the lamps over a table: a shade not wider than about half the table (at most 55 cm), its lower edge 75 cm over the top, two of them only where they hang well apart. -> places along the table"""
-    name = name if name in F.P else "pendant"; p = F.P[name]; high = r.z1 - r.z0; long, deep = max(i.w, i.d), min(i.w, i.d); room = high - top - .75; n = min(n, 1 if long < 1.6 else 2 if long < 2.6 else 3); most = min(.58 * deep, .55) if n == 1 else min(.45 * deep, .46); X = [(k - (n - 1) / 2) * (long * .46 if n < 3 else long * .30) for k in range(n)]
+    name = name if name in F.P else "pendant"; p = F.P[name]; high = F.top(r, i.x, i.y) - r.z0
+    if high < 1.9: return []                                    # under a low roof
+    long, deep = max(i.w, i.d), min(i.w, i.d); room = high - top - .75; n = min(n, 1 if long < 1.6 else 2 if long < 2.6 else 3); most = min(.58 * deep, .55) if n == 1 else min(.45 * deep, .46); X = [(k - (n - 1) / 2) * (long * .46 if n < 3 else long * .30) for k in range(n)]
     for x in X:
         g = Group("pendant_table"); X_ = x if i.w >= i.d else 0, 0 if i.w >= i.d else x
         if "id" in p: T.hung(g, dict(p, free=False, drop=max(.3, min(room, high - 1.2)), w=most * 1.12 if p["id"].startswith(("Chandelier", "bk:chand")) else most, most=.6), high, F.S, on=F.lamps, kelvin=p.get("kelvin", 2900))
         elif p.get("shade") == "bar": T.pendant(g, room, F.S, "bar", min(p.get("size", 1.5), .75 * long), on=F.lamps, mat=p.get("mat", "shade"), kelvin=p.get("kelvin", 2900))
         else: T.pendant(g, 9, F.S, p.get("shade", "dome"), min(p.get("size", .45), most), on=F.lamps, mat=p.get("mat", "shade"), kelvin=p.get("kelvin", 2900), most=room)
-        F.put(g, *F.off(i, *X_), r.z1, i.face)
+        F.put(g, *F.off(i, *X_), F.top(r, *F.off(i, *X_)), i.face)
     return X
 
 
@@ -470,7 +472,7 @@ def drapes(F, g, W_, h, seed, sheer, rail, left, right, glass, part=0.0, joint=(
 
 def life(F, rooms, places=(None,), seed=0, kind=None):
     """windows as the street sees them, in every flat others: a light cloth of few points behind each one, closed, half open or drawn to both sides, a blind at another height, now and then the thick curtain closed or nothing at all, a standing lamp in some rooms. One mesh for each material of a house. rooms: which; places: None = here, or matrices (world to world) for floors that are copies of this one; kind: what a room is, where the project calls it a store"""
-    s = F.S; kind = kind or (lambda k: F.s["kinds"][k]); thin, thick, m = dict(s.get("sheer", s["curtain"]), colour="#f4f1ea", open=.08, glow=.30), s["curtain"], s["metal"]; W_ = [(r, q) for k in rooms for r in [F.rooms[k]] if kind(k) not in ("garage", "store", "hall", "shop", None) for q in F.gap[k] if q.glass and q.z1 - q.z0 > .5 and q.w > .35 and q.w < 5]; made = []
+    s = F.S; kind = kind or (lambda k: F.s["kinds"][k]); thin, thick, m = dict(s.get("sheer", s["curtain"]), colour="#f4f1ea", open=.08, glow=.30), s["curtain"], s["metal"]; W_ = [(r, q) for k in rooms for r in [F.rooms[k]] if kind(k) not in ("garage", "store", "hall", "stairs", "technical", "lift", "shop", None) for q in F.gap[k] if q.glass and q.z1 - q.z0 > .5 and q.w > .35 and q.w < 5]; made = []
     for n, M in enumerate(places):
         g = Group("window cloth")
         with g.one():
@@ -547,7 +549,7 @@ def shower_side(F, r, i, g):
 def hand_towel(F, r, places, near=None):
     """a bath too small for a heated rail has a short bar with one towel, or at least a hook. near: a basin: a hook with the hand towel on the wall within reach of it"""
     for w, how in ((.42, "bar"), (.26, "holder"))[near is not None:]:
-        at = lambda q: q[0][0] + (q[0][1] - q[0][0]) / np.linalg.norm(q[0][1] - q[0][0]) * q[1]; P = places(w, .10, .85, 1.45); P = P if near is None else sorted((q for q in P if .40 < math.dist(at(q), near) < .85), key=lambda q: math.dist(at(q), near))
+        at = lambda q: q[0][0] + (q[0][1] - q[0][0]) / np.linalg.norm(q[0][1] - q[0][0]) * q[1]; P = places(w, .10, .85, 1.45); lamp = next((i.w / 2 + .36 for i in F.items if near and (i.x, i.y) == tuple(near) and i.w < .7), .40); P = P if near is None else sorted((q for q in P if lamp < math.dist(at(q), near) < .85), key=lambda q: math.dist(at(q), near))
         if not P: continue
         e, t = P[len(P) // 2 if near is None else 0]; g = Group("towel rail"); m = F.S["tap"]
         if how == "bar": g.tube([(-.19, 0, 1.30), (-.19, -.06, 1.30), (.19, -.06, 1.30), (.19, 0, 1.30)], .0075, m, soft=1); W.towel(g, (0, -.06, 1.30), s=F.S, w=.32, drop=.40, back=.30, seed=3)

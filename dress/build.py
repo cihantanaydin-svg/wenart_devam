@@ -155,19 +155,42 @@ class Lock:
             if fit or p.kind in ("glass", "water", "ground"):
                 V, F = mesh(p.solid); T = V[F]; own = pieces(V, F); uv, rnd = bars(T, own) if p.kind != "ground" else (T[:, :, :2] * 1.0, None); sp, sd = self.sides(T, own, R, f) if fit else (["out"] * len(T), ["wall"] * len(T))
             else:
-                q = done[i]; T, sp, sd = q.V, q.space, q.side; rnd = None; along = self.s.get("along", {}); tile = {k: self.tiled(p, *k) for k in set(zip(sp, sd))}; uv = np.array([maps(t, a, b, key, f, along.get(a, "x"), tile[a, b]) for t, a, b in zip(T, sp, sd)])
+                q = done[i]; T, sp, sd = q.V, q.space, q.side; rnd = None
+                if p.kind == "roof" and not self.flat: sp = self.under(T, sp, sd, R, f)
+                along = self.s.get("along", {}); tile = {k: self.tiled(p, *k) for k in set(zip(sp, sd))}; uv = np.array([maps(t, a, b, key, f, along.get(a, "x"), tile[a, b]) for t, a, b in zip(T, sp, sd)])
             fix = fittings(T, own) if p.kind == "door" and not self.flat else None; slots, mats, idx = {}, [], []; zone = self.s.get("zone")          # a project may part the ground round a house: street side, garden side
             top = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])[:, 2] > 0 if p.kind == "water" else None
             under = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])[:, 2] < 0
             for j, (a, b) in enumerate(zip(sp, sd)):
                 if b == "slope" and a == "out" and under[j]: b = "ceiling"          # the underside of a sloping roof has no tiles
-                k = (a, b) if self.flat else "out/unseen" if top is not None and not top[j] else "out/fitting" if fix is not None and fix[j] else role(p, a, b, self.s.get("rules", ()), self.s["kinds"], self.s.get("cover", {}), None if zone is None else zone(T[j].mean(0), p.group))
+                k = (a, b) if self.flat else f"{self.s['kinds'].get(a, 'room')}/ceiling" if p.kind == "roof" and a != "out" else "out/unseen" if top is not None and not top[j] else "out/fitting" if fix is not None and fix[j] else role(p, a, b, self.s.get("rules", ()), self.s["kinds"], self.s.get("cover", {}), None if zone is None else zone(T[j].mean(0), p.group))
                 if k not in slots: slots[k] = len(mats); mats.append(stuff.make(self.colour(a, b) if self.flat else finish(self.style, k))); mats[-1]["light"] = max(mats[-1].get("light", 0), int(k in ("out/wall", "out/trim") or not k.startswith("out/") and k.rsplit("/", 1)[1] in ("wall", "ceiling", "reveal")))          # surfaces the light meter reads
                 idx.append(slots[k])
             nrm = soft_normals(T) if p.kind in ("roof", "wall", "guard", "garden", "door", "pipe") and not self.flat else None
             o = mesh_object(p.full, T, uv, idx, mats, rnd, nrm, collection("building")); o["part"] = i; o["full"] = p.full; o["kind"] = p.kind; made.append(o)
         if not self.flat: self.lined(made)
         return made
+
+    def under(self, T, sp, sd, R, f):
+        """a room under the roof has a plastered ceiling: the underside of the roof and the inner cheeks of a dormer. What lies over the roof is outside, whatever room stands below: over it is the sky.
+        An upright face that looks into a room over a low wall lies a little behind the outline of the room: it belongs to it too"""
+        from shapely.geometry import Point
+        from shapely.ops import nearest_points
+        if not hasattr(self, "_roof"):
+            from mathutils.bvhtree import BVHTree
+            V, F, k = [], [], 0
+            for p in self.s["world"].parts:
+                if p.kind == "roof": v, t = mesh(p.solid); V.append(v); F.append(t + k); k += len(v)
+            self._roof = BVHTree.FromPolygons(np.vstack(V).tolist(), np.vstack(F).tolist(), all_triangles=True)
+        n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); n = n / np.maximum(np.linalg.norm(n, axis=1), 1e-15)[:, None]; P = T.mean(1) + n * .02
+        hit = lambda q, z: any(self._roof.ray_cast((q[0] + dx, q[1] + dy, q[2]), (0, 0, z), 9)[0] is not None for dx, dy in ((0, 0), (.017, .009), (-.011, .019)))          # one ray may slip through the seam of a ridge
+        out = []; L = P if f is None else np.c_[f.into(P[:, :2]), P[:, 2] - f.dz]; m = n if f is None else np.c_[f.into(P[:, :2] + n[:, :2]) - L[:, :2], n[:, 2]]
+        for a, b, q, l, k in zip(sp, sd, P, L, m):
+            if a == "out" and b == "wall" and abs(k[2]) < .1 and hit(q, 1) and not hit(q, -1):
+                c = Point(l[:2]); r = next((r for r in R if r.z0 < l[2] < r.z1 and r.area.distance(c) < .26 and (np.array(nearest_points(r.area, c)[0].coords[0]) - l[:2]) @ k[:2] > 0), None); a = r.key if r else a
+            elif a != "out" and not hit(q, 1): a = "out"
+            out.append(a)
+        return out
 
     def lined(self, made, off=.0003):
         """a lining for every basin with water. The sides and the underside of the water lie exactly on its walls and its floor, and of two faces in one plane a ray finds the one or the other: black bands in the pool, on one machine and not on the next.

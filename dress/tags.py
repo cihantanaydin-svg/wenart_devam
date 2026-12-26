@@ -49,9 +49,9 @@ class Storey:
 def spaces(parts, storeys, least=.6):
     """the rooms of a building in its own frame. A room is what the walls close at the height of the door heads: there every door has its lintel and every window its glass"""
     out = []; body = {}
-    for s in storeys:
+    for s in storeys:                                           # a storey too low for a cut over its door heads (under a roof): there the closed leaves part the rooms
         h = s.z1 - s.z0; hs = [s.z0 + q for q in (1.1, 2.16, 2.3) if q < h - .02] + list(s.high); P = [p for p in parts if p.kind in BODY]
-        shut = unary_union([cut_at(P + ([p for p in parts if p.kind == "door"] if z > s.z0 + 2.2 else []), z).buffer(.004, join_style=2) for z in hs]); hull = unary_union([Polygon(g.exterior) for g in polys(shut)])
+        shut = unary_union([cut_at(P + ([p for p in parts if p.kind == "door"] if z > s.z0 + 2.2 or h < 2.3 else []), z).buffer(.004, join_style=2) for z in hs]); hull = unary_union([Polygon(g.exterior) for g in polys(shut)])
         free = [g.buffer(.004, join_style=2) for g in polys(hull - shut) if g.area > least]; full = unary_union(free + [shut]); body[s.name] = full
         # the openings between room and outside: what is free at some height inside the body but belongs to no room; the glass splits it into an inner and an outer half
         halves = []
@@ -191,7 +191,9 @@ def _one(i):
 
 
 # ------------------------------------------------------------------ what the plan texts say
-KIND = [("living", "YA[SŞ]AM|SALON|OTURMA|L[IİV]+NG"), ("dining", "YEMEK"), ("kitchen", "MUTFAK|MTF"), ("bath", r"BANYO|DU[SŞ]|\bWC\b|W\.C|TUVALET|LAVABO|LAV\."), ("bed", r"YATAK|\bY\.\s?ODA|[CÇ]OCUK|EBEVEYN|M[IİS]+SAF[IİS]+R"), ("dressing", "G[Iİ]Y[Iİ]N|SOYUNMA"), ("hall", r"\bHOL\b|HOL[UÜ]|ANTRE|KOR[Iİ]DOR|G[Iİ]R[Iİ][SŞ]|GALER[Iİ]|SAHANLIK"), ("laundry", "[UÜ]T[UÜ]|[CÇ]AMA[SŞ]IR"), ("garage", "GARAJ|OTOPARK"), ("office", "OF[Iİ]S|B[UÜ]RO|[CÇ]ALI[SŞ]MA"), ("shop", "D[UÜ]KKAN|MA[GĞ]AZA"), ("balcony", "BALKON|TERAS"), ("store", "DEPO|KAT KAL|K[Iİ]LER|SI[GĞ]INAK|TES[Iİ]SAT|KAZAN")]
+KIND = [("lift", "ASANS"), ("studio", r"\bC\.?\s?A\.?\s?ODA|[CÇ]ATI\s?(ARASI|KATI|ODA)"), ("play", r"\bOYUN|AKT[Iİ]V[Iİ]TE|HOB[Iİ]\b|SPOR"), ("living", "YA[SŞ]AM|SALON|OTURMA|L[IİV]+NG|S[Iİ]NEMA"), ("dining", "YEMEK"), ("kitchen", "MUTFAK|MTF"), ("bath", r"BANYO|DU[SŞ]|\bWC\b|W\.C|TUVALET|LAVABO|LAV\.|HAMAM"), ("bed", r"YATAK|\bYAT\.|\bY\.\s?ODA|[CÇ]OCUK|EBEVEYN|M[IİS]+SAF[IİS]+R|KAPICI|H[Iİ]ZMET[CÇL]"), ("dressing", "G[Iİ]Y[Iİ]N|SOYUNMA"),
+        ("technical", r"H[Iİ]DROL[Iİ]K|MAK[Iİ]?NE?\b|MAK\.|JENERAT|TRAFO|ELEKTR[Iİ]K|SAYA[CÇ]|HAVUZ D|SU DEPO"), ("stairs", r"MERD[Iİ]VEN|SAHANLIK|KA[CÇ]I[SŞ]|KAT HOL"), ("hall", r"\bHOL\b|HOL[UÜ]|ANTRE|KOR[Iİ]DOR|G[Iİ]R[Iİ][SŞ]|GALER[Iİ]|R[UÜ]ZGAR|VEST[Iİ]Y|FUAYE|LOB[Iİ]"), ("laundry", "[UÜ]T[UÜ]|[CÇ]AMA[SŞ]IR"), ("garage", "GARAJ|OTOPARK"), ("meeting", "TOPLANTI|SEM[Iİ]NER"), ("office", "OF[Iİ]S|B[UÜ]RO|[CÇ]ALI[SŞ]MA|M[UÜ]D[UÜ]R|SEKRETER|K[UÜ]T[UÜ]PHANE|YAZIHANE"), ("shop", "D[UÜ]KKAN|MA[GĞ]AZA|MARKET|KAFE|LOKANTA"), ("balcony", "BALKON|TERAS|VERANDA"),
+        ("store", "DEPO|KAT KAL|K[Iİ]LER|SI[GĞ]INAK|TES[Iİ]SAT|KAZAN|AR[SŞ][Iİ]V|ARD[Iİ]YE|ODUNLUK|K[OÖ]M[UÜ]R")]
 COVER = [("parquet", "PARKE|LAM[Iİ]NAT|AH[SŞ]AP"), ("ceramic", r"SERAM[Iİ]K|KARO|FAYANS|MOZA[Iİ]K|MERMER|GRAN[Iİ]T|TRAVERTEN"), ("concrete", r"[SŞ]AP|BETON|EPOKS[Iİ]")]
 
 
@@ -200,4 +202,4 @@ def kind_of(texts, default="room"):
 
 
 def cover_of(texts, kind):
-    t = " ".join(texts).upper(); return next((k for k, p in COVER if re.search(p, t)), "parquet" if kind in ("living", "dining", "bed", "dressing", "office", "room") else "concrete" if kind in ("garage", "store") else "ceramic")
+    t = " ".join(texts).upper(); return next((k for k, p in COVER if re.search(p, t)), "parquet" if kind in ("living", "dining", "bed", "dressing", "office", "room", "studio", "play", "meeting") else "concrete" if kind in ("garage", "store", "technical", "lift") else "ceramic")

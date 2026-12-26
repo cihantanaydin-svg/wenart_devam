@@ -114,7 +114,7 @@ def start(minutes=60, gpu=None, volume=False, idle=12, why="pictures", again=2, 
         if volume: body["mounts"] = {"network": [{"volumeId": VOLUME, "path": "/workspace"}]}
         try: p = api("POST", "/v2/pods", body)
         except RuntimeError as e: print("  ", g, str(e)[:200]); continue
-        t = dt.datetime.now(dt.timezone.utc); json.dump(dict(id=p["id"], door=tok, gpu=(f"{cards} x " if cards > 1 else "") + g, cards=cards, price=price, start=time.time(), why=why), open(KEEP, "w")); os.chmod(KEEP, 0o600); write([t.strftime("%Y-%m-%d %H:%M"), p["id"], (f"{cards} x " if cards > 1 else "") + g.replace("NVIDIA ", ""), minutes, f"{worst:.2f}", why + " (running, worst case)"]); print("pod", p["id"], g, price, "USD/h", flush=True)
+        t = dt.datetime.now(dt.timezone.utc); json.dump(dict(id=p["id"], door=tok, gpu=(f"{cards} x " if cards > 1 else "") + g, cards=cards, price=price, start=time.time(), most=minutes + 2, why=why), open(KEEP, "w")); os.chmod(KEEP, 0o600); write([t.strftime("%Y-%m-%d %H:%M"), p["id"], (f"{cards} x " if cards > 1 else "") + g.replace("NVIDIA ", ""), minutes, f"{worst:.2f}", why + " (running, worst case)"]); print("pod", p["id"], g, price, "USD/h", flush=True)
         if wait(): return
         stop()
         if again: return start(minutes, gpu, volume, idle, why, again - 1, cards)
@@ -189,7 +189,7 @@ def stop():
         except RuntimeError as e:
             if "404" in str(e): s = "TERMINATED"; break
         time.sleep(5)
-    m = (time.time() - h["start"]) / 60; write([dt.datetime.fromtimestamp(h["start"], dt.timezone.utc).strftime("%Y-%m-%d %H:%M"), h["id"], h["gpu"].replace("NVIDIA ", ""), round(m), f"{m / 60 * h['price']:.2f}", h["why"]])
+    m = min((time.time() - h["start"]) / 60, h.get("most", MAX_MIN) if s in ("EXITED", "TERMINATED") else 1e9); write([dt.datetime.fromtimestamp(h["start"], dt.timezone.utc).strftime("%Y-%m-%d %H:%M"), h["id"], h["gpu"].replace("NVIDIA ", ""), round(m), f"{m / 60 * h['price']:.2f}", h["why"]])
     try: api("DELETE", f"/v2/pods/{h['id']}")          # our own stopped pod; its disk would cost money. The volume is not touched
     except RuntimeError as e: print("  remove:", str(e)[:120])
     os.remove(KEEP); print(f"pod {h['id']} {s}, {m:.0f} min, {m / 60 * h['price']:.2f} USD; live pods now: {len(live())}")
