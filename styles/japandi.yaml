@@ -37,6 +37,7 @@ finishes:
   out/metal:      {kind: metal, colour: "#2b2826", gloss: .45}
   out/paint:      {kind: lacquer, colour: "#f2f2f0", gloss: .2}
   in/door:        {kind: wood, wood: silver_oak_veneer_01, dye: "#7f684d", depth: 1.1, gloss: .35}
+  in/entrance:    {kind: wood, wood: silver_oak_veneer_01, dye: "#54432f", depth: 1.1, gloss: .35}          # the entrance door of a flat
   # ---- inside: a hand made clay plaster with the marks of the trowel, one tone darker than white
   "*/wall":       {kind: photo, tex: clay_plaster, dye: "#d0cabe", depth: .6, relief: .7, gloss: .06}
   "*/ceiling":    {kind: paint, colour: "#e7e2d9", gloss: .04}
@@ -128,7 +129,7 @@ decor:
   curtains: {side: .30, over: .14, sheer: true, stack: .22, rail: trim}
   runner:   {how: flat, colour: "#a99c86", ink: "#4a443b", mark: ends, wide: .80, long: 2.7}
   books:    ["#cbbda4", "#6b6355", "#a39780", "#e0d7c8", "#2e2a26"]
-  pictures: {size: [1.10, .76], kinds: [horizon, brush], frame: dark}
+  pictures: {size: [1.10, .76], kinds: [horizon, brush, stones, branch, stripes], frame: dark}
   stems:    branch
   vase:     jug
   loose:    3

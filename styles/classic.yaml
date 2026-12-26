@@ -37,6 +37,7 @@ finishes:
   out/metal:      {kind: metal, colour: "#5b5a57", gloss: .5}
   out/paint:      {kind: lacquer, colour: "#f2f2f0", gloss: .2}
   in/door:        {kind: lacquer, colour: "#f3eee3", gloss: .5}
+  in/entrance:    {kind: wood, wood: oak_veneer_01, dye: "#5f4029", depth: 1.0, gloss: .5}          # the entrance door of a flat
   # ---- inside: the mouldings are a tone lighter than the wall they stand on
   "*/wall":       {kind: paint, colour: "#e6dfd0", gloss: .16}
   "dining/wall":  {kind: paint, colour: "#98a18e", gloss: .16}
@@ -138,7 +139,7 @@ decor:
   curtains: {side: .32, over: .18, sheer: true, stack: .28}
   runner:   {how: tuft, art: B071J4VYW4, wide: .90, long: 2.7}
   books:    ["#5a2f22", "#2f4437", "#7a3329", "#b89a63", "#3a2a20"]
-  pictures: {size: [.66, .54], kinds: ["met:11311", "met:437549", "met:11312", "met:435922", "met:11234", "met:435962"], frame: metal}
+  pictures: {size: [.66, .54], kinds: ["met:11311", "met:437549", "met:11312", "met:435922", "met:11234", "met:435962", "met:10482", "met:436528", "met:10497", "met:435809", "met:10481", "met:437526", "met:10159", "met:10154", "met:437655", "met:435991", botany], frame: metal}          # each painting hangs once in a building, after them come plates of plants
   stems:    leaf
   vase:     round
   loose:    0

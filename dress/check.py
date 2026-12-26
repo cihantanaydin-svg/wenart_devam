@@ -84,6 +84,25 @@ def standing(g, frame):
     P = np.vstack(P); return MultiPoint(frame.into(P[:, :2])).convex_hull, float(P[:, 2].min()) - frame.dz, float(P[:, 2].max()) - frame.dz
 
 
+def outside(F, say=print):
+    """what belongs to a room and comes out of the building: cloth at any window (also the light one in all other flats) and every thing that stands or hangs in a room, on its outer side of the walls or under the open sky -> [(name, why, place)]"""
+    import bpy, shapely
+    from shapely.ops import unary_union
+    R = [r for r in F.rooms.values() if F.s["kinds"][r.key] not in ("balcony", "terrace")]; shell = {k: unary_union([r.reach.buffer(.03) for r in R if (r.z0, r.z1) == k]) for k in {(r.z0, r.z1) for r in R}}; every = unary_union(list(shell.values())); bad = []; n = 0
+    for o in [o for g in F.made for o in g.obs] + [o for o in bpy.data.objects if o.name.startswith("window cloth")]:
+        if o.type != "MESH" or not len(o.data.vertices): continue
+        N = len(o.data.vertices); soft = o.name.startswith(SOFT + ("window cloth",)); v = np.empty(N * 3); o.data.vertices.foreach_get("co", v); M = np.array(o.matrix_world); v = v.reshape(-1, 3)[::max(1, N // (2000 if o.name.startswith("window cloth") else 160 if soft else 16))] @ M[:3, :3].T + M[:3, 3]; v = np.c_[F.f.into(v[:, :2]), v[:, 2] - F.f.dz]; c = shapely.Point(v[:, :2].mean(0)); z = v[:, 2].mean()
+        if o.name.startswith("window cloth"): v = v[shapely.distance(every, shapely.points(v[:, :2])) < 2]          # the cloth of the other houses is theirs
+        elif not soft and not any(r.z0 - .2 < z < r.z1 + .1 and r.area.contains(c) for r in R): continue
+        inside = np.zeros(len(v), bool); n += 1
+        for (a, b), q in shell.items(): k = (v[:, 2] > a - .4) & (v[:, 2] < b + .4); inside[k] |= shapely.contains_xy(q, v[k, 0], v[k, 1])
+        for i in np.nonzero(~inside)[0]:                        # a bay before the wall: the glass still lies beyond it
+            q = shapely.shortest_line(shapely.Point(v[i, :2]), every).coords; d = np.array(q[0]) - q[-1]; l = float(np.hypot(*d)); h = F.ray(v[i], (*d / l, 0), .5) if l > 1e-4 else None; inside[i] = bool(h) and h[2] in ("glass", "frame", "door", "wall", "column")
+        roof = np.array([F.ray(p, (0, 0, 1), 60) is not None for p in v], bool); w = ~inside | ~roof
+        for p in {tuple(np.round(q).tolist()): q for q in v[w]}.values() if w.sum() > 1 else (): bad.append((o.name.split(".")[0], "comes out of the building", tuple(np.round(p, 2).tolist())))
+    say(f"outside: {n} pieces of the rooms, {len(bad)} places where one comes out of the building"); [say("  !", *b) for b in bad[:20]]; return bad
+
+
 def clashes(F, say=print):
     """what cuts into a wall, into another thing, floats, or stands in the way of a door (a counter is cut out round a pier: its outline here is the full one). F: dress.furnish.Furnish after run()"""
     import bpy
@@ -114,4 +133,4 @@ def clashes(F, say=print):
             if k > .008: bad.append((r.key, f"{n} + {m}", f"{k * 1e4:.0f} cm2 in one another", tuple(np.round(a.intersection(b).centroid.coords[0], 2).tolist())))
     say(f"furniture: {len(L)} things, {len(bad)} clashes"); [say("  !", *b) for b in bad]
     from .comfort import check as useful
-    useful(F, [q for q in use if q[1].geom_type == "Polygon" and getattr(q[4], "root", None)], say); return bad
+    useful(F, [q for q in use if q[1].geom_type == "Polygon" and getattr(q[4], "root", None)], say); outside(F, say); return bad

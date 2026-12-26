@@ -15,16 +15,13 @@ def dee(w, l, n=48, back=.35):
 
 
 def wc(g, s, plate="chrome", sides=(1, -1)):
-    """wall-hung bowl with a slim soft-close seat, flush plate, paper roll with its loose end, brush"""
+    """wall-hung bowl with a slim soft-close seat, flush plate, a brush at its last free side; the paper has its own place (dress/comfort.py paper)"""
     w, l = .36, .53; o = dee(w, l); c = lambda k, dy=0.0: np.c_[o[:, 0] * k, o[:, 1] * (k * .5 + .5) + dy]
     R = [ring(c(.42), .115), ring(c(.52), .12), ring(c(.70), .16), ring(c(.86), .22), ring(c(.96), .29), ring(c(1.0), .345), ring(c(1.0), .388), ring(c(.99), .393)]; g.loft(R, CER)
     for z0, z1, k in ((.3955, .409, .995), (.411, .430, 1.0)): q = dee(w * k, l * k * .985); g.loft([ring(q, z0, .985), ring(q, z0 + .003), ring(q, z1 - .006), ring(q, z1 - .002, .985), ring(q, z1, .955)], dict(kind="ceramic", gloss=.86))
     [g.lathe([(.0005, -.021), (.0095, -.020), (.0095, .020), (.0005, .021)], CER, at=(x, -.012, .4185), n=20).__setattr__("rotation_euler", (0, math.pi / 2, 0)) for x in (-.09, .09)]          # two short hinges that lie behind the lid
     g.block((-.123, -.010, .96), (.123, 0, 1.124), s[plate], .003); [g.block((x - .052, -.0135, .985), (x + .052, -.009, 1.10), s[plate], .002) for x in (-.057, .057)]
-    if sides:                                                  # paper on the first free side
-        x = .36 * sides[0]; e_ = sides[0]; g.tube([(x, 0, .72), (x, -.05, .72)], .008, s["tap"]); g.tube([(x, -.05, .72), (x - .14 * e_, -.05, .72)], .006, s["tap"]); g.lathe([(.022, -.012), (.022, .0)], s["tap"], at=(x, -.001, .72)).rotation_euler = (math.pi / 2, 0, 0)
-        pap = dict(kind="cloth", tex="hessian_230", dye="#fbfaf7", sheen=.1, relief=.25); r = g.lathe([(.020, -.05), (.054, -.05), (.055, -.048), (.055, .048), (.054, .05), (.020, .05)], pap, n=48); r.rotation_euler = (0, math.pi / 2, 0); x -= .15 * (e_ < 0) - .30 * (e_ < 0); r.location = (x - .075, -.05, .72 - .036); t = np.linspace(0, 1, 14); X = np.array([[(x - .125 + .10 * u, -.05 - .055 - .003 * math.sin(3 * v), .684 - .10 * v + .002 * math.sin(9 * u) * v) for u in np.linspace(0, 1, 8)] for v in t]); g.sheet(X, np.dstack([X[..., 0], X[..., 2]]), pap)
-    if len(sides) > 1: q = -.33 * sides[0]; g.lathe([(.045, 0), (.046, .004), (.046, .20), (.044, .205), (.018, .207)], s["tap"], at=(q, -.09, 0)); g.tube([(q, -.09, .2), (q, -.09, .38)], .006, s["tap"])
+    if sides: q = .33 * sides[-1]; g.lathe([(.045, 0), (.046, .004), (.046, .20), (.044, .205), (.018, .207)], s["tap"], at=(q, -.09, 0)); g.tube([(q, -.09, .2), (q, -.09, .38)], .006, s["tap"])
 
 
 def basin(g, at, w=.44, d=.36, h=.115, mat=None, p=3.2, wall=.007):
@@ -195,12 +192,12 @@ def fronts(g, x0, x1, z0, z1, y, s, n=1, how="slab", mat="front", pull="bar", ro
             elif pull == "knob": x = b - .032 if i % 2 == 0 else a + .032; g.lathe([(.006, 0), (.006, .012), (.013, .016), (.014, .022), (.0005, .027)], s["metal"], at=(x if row == 1 else (a + b) / 2, y - .02, (d - .06 if z0 < .5 else c + .06) if row == 1 else (c + d) / 2), n=24).rotation_euler = (math.pi / 2, 0, 0)
 
 
-def sconce(g, s, how="tube", kelvin=2800, on=True, watt=None):
-    """a wall lamp: a short tube that lights up and down, or a glass globe on an arm. Back at y = 0, its middle at z = 0"""
+def sconce(g, s, how="tube", kelvin=2800, on=True, watt=None, clear=1.0):
+    """a wall lamp: a short tube that lights up and down, or a glass globe on an arm. Back at y = 0, its middle at z = 0. clear: how much brighter the glass is than the light it throws on the wall right behind it (beside a mirror one sees the shade, not a white hole in the tiles)"""
     from .things import LUX, opal
     import bpy
     m = s.get("sconce", s["metal"]); watt = watt or (9 if how == "globe" else 5)          # a globe is mostly the only light at a mirror
-    if how == "globe": g.lathe([(.045, 0), (.045, .012), (.02, .016)], m, n=36).rotation_euler = (math.pi / 2, 0, 0); g.tube([(0, -.01, 0), (0, -.09, 0), (0, -.095, .02)], .008, m, soft=1); r = .06; g.lathe([(max(r * math.sin(a), .001), .02 + r - r * math.cos(a)) for a in np.linspace(.3, math.pi - .001, 30)], opal(watt, 4 * math.pi * r * r, kelvin), at=(0, -.095, 0)).visible_shadow = False; L = ((0, -.095, .08),)
+    if how == "globe": g.lathe([(.045, 0), (.045, .012), (.02, .016)], m, n=36).rotation_euler = (math.pi / 2, 0, 0); g.tube([(0, -.01, 0), (0, -.09, 0), (0, -.095, .02)], .008, m, soft=1); r = .06; g.lathe([(max(r * math.sin(a), .001), .02 + r - r * math.cos(a)) for a in np.linspace(.3, math.pi - .001, 30)], opal(watt * clear, 4 * math.pi * r * r, kelvin), at=(0, -.095, 0)).visible_shadow = False; L = ((0, -.095, .08),)
     elif how == "shade":                                       # an arm with a small fabric shade
         g.lathe([(.045, 0), (.045, .006), (.034, .012), (.012, .018)], m, n=36).rotation_euler = (math.pi / 2, 0, 0); g.tube([(0, -.015, 0), (0, -.06, -.035), (0, -.115, -.02), (0, -.12, .03)], .006, m, soft=3); g.lathe([(.014, 0), (.016, .004), (.010, .008), (.010, .05)], m, at=(0, -.12, .03), n=24); g.lathe([(.075, .045), (.048, .175)], s.get("lampshade", s.get("paper", s["linen"])), at=(0, -.12, 0), n=48).visible_shadow = False; g.lathe([(.0005, .075), (.012, .085), (.017, .105), (.010, .13), (.0005, .135)], dict(kind="glow", kelvin=kelvin, strength=1.5), at=(0, -.12, 0), n=20); L = ((0, -.12, .11),); how = "globe"
     elif how == "lantern":                                     # metal frame, clear panes, a candle bulb: for outside walls
@@ -208,7 +205,7 @@ def sconce(g, s, how="tube", kelvin=2800, on=True, watt=None):
         for q in range(4): a0, a1 = math.pi / 4 + q * math.pi / 2, math.pi / 4 + (q + 1) * math.pi / 2; k0, k1 = a * 1.414, b * 1.414; g.add([(k0 * math.cos(a0), c + k0 * math.sin(a0), -.088), (k0 * math.cos(a1), c + k0 * math.sin(a1), -.088), (k1 * math.cos(a1), c + k1 * math.sin(a1), -.09 + h), (k1 * math.cos(a0), c + k1 * math.sin(a0), -.09 + h)], [(0, 1, 2, 3)], dict(kind="glass", still=True), smooth=0)
         g.lathe([(.011, -.088), (.011, -.02), (.0005, -.02)], dict(kind="lacquer", colour="#efe6d2", gloss=.4), at=(0, c, 0), n=20); g.lathe([(.006, -.02), (.014, .0), (.010, .025), (.0005, .045)], dict(kind="glow", kelvin=kelvin, strength=2.0), at=(0, c, 0), n=18); L = ((0, c, .01),); how = "globe"
     elif how == "cage":                                        # a bulkhead lamp: glass behind bars
-        o_ = [g.lathe([(.055, 0), (.058, .012), (.050, .020), (.046, .022)], m, n=40)]; r = .042; o_.append(g.lathe([(r, .02), (r, .085), (r * .9, .108), (r * .55, .124), (.0005, .128)], opal(watt, .035, kelvin), n=36)); o_[1].visible_shadow = False
+        o_ = [g.lathe([(.055, 0), (.058, .012), (.050, .020), (.046, .022)], m, n=40)]; r = .042; o_.append(g.lathe([(r, .02), (r, .085), (r * .9, .108), (r * .55, .124), (.0005, .128)], opal(watt * clear, .035, kelvin), n=36)); o_[1].visible_shadow = False
         for q in np.linspace(0, math.pi, 4, endpoint=False): o_.append(g.tube([(math.cos(q) * .05, math.sin(q) * .05, .015), (math.cos(q) * .05, math.sin(q) * .05, .10), (math.cos(q) * .034, math.sin(q) * .034, .130), (-math.cos(q) * .034, -math.sin(q) * .034, .130), (-math.cos(q) * .05, -math.sin(q) * .05, .10), (-math.cos(q) * .05, -math.sin(q) * .05, .015)], .0028, m, n=8, soft=2))
         o_.append(g.lathe([(.050, .058), (.053, .058), (.053, .063), (.050, .063)], m, n=40))
         for o in o_: o.rotation_euler = (math.pi / 2, 0, 0)

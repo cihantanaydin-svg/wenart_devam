@@ -105,6 +105,11 @@ def _maps(n, tex, u, v, turn=False, res="2k", scale=1.0):
     m = A.haven(tex, res); su, sv = (s * scale for s in m["size"]); q = n.xy(n.div(v, sv), n.div(u, su)) if turn else n.xy(n.div(u, su), n.div(v, sv)); out = {k: n.image(m[k], q, data=k != "color") for k in ("color", "rough", "normal", "height", "metal") if k in m}; return out
 
 
+def _long(n, tex, u, v, **k):
+    """the same for a board that may be longer than the photo: after one length the wood glides over into another place of the photo (further along, and more than a third of its height beside it), so no knot and no arch comes twice on one panel. The first length is the plain photo"""
+    su, sv = (s * k.get("scale", 1.0) for s in A.haven(tex, k.get("res", "2k"))["size"]); x = n.div(u, 1.3 * su); i = n.floor(x); f = n.step(n.sub(x, i), 1 / 1.3, 1.0); a, b = (_maps(n, tex, n.add(u, n.mul(j, .618 * su)), n.add(v, n.mul(j, .382 * sv)), **k) for j in (i, n.add(i, 1.0))); return {q: n.mix(f, a[q], b[q]) for q in a}
+
+
 def photo_of(src):
     """the picture behind a socket, through mixes and tints"""
     seen = [src]
@@ -246,7 +251,7 @@ def photo(n, k):
 def wood(n, k):
     """wood of furniture and doors: grain along x of the map; oiled or lacquered"""
     u, v = n.uv(); o = n.node("ShaderNodeObjectInfo", "Random"); q = n.node("ShaderNodeUVMap", at=dict(uv_map="piece")); s = n.split(q)
-    M = _maps(n, k["wood"], n.add(u, n.mul(s[0], 3.7)), n.add(v, n.mul(s[1], 2.9)), turn=k.get("turn", k["wood"] in UPRIGHT), res=k.get("res", "2k"), scale=k.get("scale", 1.0)); c = n.tone(_tint(n, M["color"], k), k.get("sat", 1.0), n.add(.95 * k.get("val", 1.0), n.mul(s[0], .1)))
+    M = _long(n, k["wood"], n.add(u, n.mul(s[0], 3.7)), n.add(v, n.mul(s[1], 2.9)), turn=k.get("turn", k["wood"] in UPRIGHT), res=k.get("res", "2k"), scale=k.get("scale", 1.0)); c = n.tone(_tint(n, M["color"], k), k.get("sat", 1.0), n.add(.95 * k.get("val", 1.0), n.mul(s[0], .1)))
     nm = _normal(n, M, dict(relief=k.get("relief", .25))); e = n.bevel(k.get("edge", .0015))
     n.end(Base_Color=c, Roughness=_gloss(n, M.get("rough"), dict(k, gloss=k.get("gloss", .45))), Specular_IOR_Level=.45, Coat_Weight=k.get("coat", 0.0), Coat_Roughness=.15, Normal=n.bump(M["height"], .4, .0004, e) if "height" in M else e)
 

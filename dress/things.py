@@ -279,32 +279,96 @@ def painting(g, w, h, s, art, seed=0, frame="metal"):
 
 
 def _art(kind, w, h, seed, tones):
-    """prints of our own: quiet shapes, brush lines, a horizon, a study of leaves. Drawn here, so nobody else holds rights"""
+    """prints of our own: quiet shapes, brush lines, a horizon, a study of leaves. Drawn here, so nobody else holds rights. The seed changes the composition, the number and form of its parts and the order of the colours, not only their places: two prints of one kind in a building are two prints"""
     from PIL import Image, ImageDraw, ImageFilter
-    path = f"{A.STORE}/art/{'line2' if kind == 'line' else kind.replace(':', '_')}_{0 if ':' in kind else seed}_{round(w * 100)}x{round(h * 100)}_{abs(sum(ord(c) * (i + 1) for i, c in enumerate(''.join(tones)))) % 99991}.png"
+    path = f"{A.STORE}/art/{kind.replace(':', '_')}{'' if ':' in kind else '_v5'}_{0 if ':' in kind else seed}_{round(w * 100)}x{round(h * 100)}_{abs(sum(ord(c) * (i + 1) for i, c in enumerate(''.join(tones)))) % 99991}.png"
     if os.path.exists(path): return path
-    r = np.random.default_rng(seed + 11); W = 900; H = int(W * h / w); k = 2; im = Image.new("RGB", (W * k, H * k), "#f3efe6"); d = ImageDraw.Draw(im); w_, h_ = W * k, H * k; blob = lambda cx, cy, rx, ry, p=3: [(cx + rx * math.copysign(abs(math.cos(t)) ** (2 / p), math.cos(t)) * (1 + .05 * math.sin(3 * t + seed)), cy + ry * math.copysign(abs(math.sin(t)) ** (2 / p), math.sin(t)) * (1 + .05 * math.cos(2 * t + seed))) for t in np.linspace(0, 6.283, 240)]
+    r = np.random.default_rng([seed, sum(map(ord, kind))]); W = 900; H = int(W * h / w); k = 2; im = Image.new("RGB", (W * k, H * k), "#f3efe6"); d = ImageDraw.Draw(im); w_, h_ = W * k, H * k; m_ = min(w_, h_); ink = tones[-1]; T_ = [str(t) for t in r.permutation(tones[:-1] if len(tones) > 3 else tones)]; T_ += T_; how = seed // 2 if kind in ("shapes", "horizon") else seed
+    def blob(cx, cy, rx, ry, p=3): a, b = r.uniform(0, 6.28, 2); return [(cx + rx * math.copysign(abs(math.cos(t)) ** (2 / p), math.cos(t)) * (1 + .05 * math.sin(3 * t + a)), cy + ry * math.copysign(abs(math.sin(t)) ** (2 / p), math.sin(t)) * (1 + .05 * math.cos(2 * t + b))) for t in np.linspace(0, 6.283, 240)]
+    def pen(P, e, fill):          # drawn with a round pen: a wide line of short pieces gets cracks in its curves
+        P = np.asarray(P, float); E = np.broadcast_to(np.asarray(e, float), (len(P),)); L = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]; q = np.linspace(0, L[-1], max(2, int(L[-1] / max(E.min() * .5, 1.2)))); [d.ellipse((a - c, b - c, a + c, b + c), fill=fill) for a, b, c in zip(*(np.interp(q, L, k_) for k_ in (P[:, 0], P[:, 1], E)))]
+    def leaf(c, a, L, wide, fill, vein=None):          # one leaf: foot, direction, length, half width / length
+        u, n = np.array([math.cos(a), math.sin(a)]), np.array([-math.sin(a), math.cos(a)]); t = np.linspace(0, 1, 40); b = wide * L * np.sin(math.pi * t ** .8) ** .9; P = np.array(c) + np.outer(t * L, u) + np.outer(.10 * L * np.sin(math.pi * t), n); d.polygon([tuple(q) for q in np.vstack([P + b[:, None] * n, (P - b[:, None] * n)[::-1]])], fill=fill); vein and pen(P[2:-3], m_ * .0012, vein)
     if kind == "shapes":
-        for i in range(4): d.polygon(blob(w_ * r.uniform(.3, .7), h_ * (.2 + .2 * i + r.uniform(-.04, .04)), w_ * r.uniform(.14, .30), h_ * r.uniform(.07, .16), r.uniform(1.8, 3.2)), fill=tones[i % len(tones)])
+        if how % 5 == 0:                                        # a pile
+            n = int(r.integers(3, 6)); y = np.linspace(.20, .80, n); [d.polygon(blob(w_ * (.5 + r.uniform(-.13, .13)), h_ * y[i], m_ * r.uniform(.13, .27), h_ * .36 / n * r.uniform(.8, 1.3), r.uniform(1.8, 3.4)), fill=T_[i]) for i in range(n)]
+        elif how % 5 == 1: a = r.choice([-1, 1]); d.polygon(blob(w_ * (.5 + .12 * a), h_ * .64, m_ * .30, h_ * .22, 2.4), fill=T_[0]); d.polygon(blob(w_ * (.5 - .14 * a), h_ * .52, m_ * .20, h_ * .26, 2.8), fill=T_[1]); q = m_ * r.uniform(.08, .12); x, y = w_ * (.5 + .17 * a), h_ * .24; d.ellipse((x - q, y - q, x + q, y + q), fill=T_[2])          # two large ones and a sun
+        elif how % 5 == 2:                                      # rows of small ones, each cut another way
+            nx, ny = (3, 4) if h_ > w_ else (4, 3); [d.polygon(blob(w_ * (.17 + .66 * (i + .5) / nx), h_ * (.14 + .72 * (j + .5) / ny), w_ * .27 / nx * r.uniform(.8, 1.1), h_ * .29 / ny * r.uniform(.8, 1.1), r.choice([1.9, 2.4, 4.0])), fill=T_[int(r.integers(4))]) for i in range(nx) for j in range(ny) if r.random() < .88]
+        elif how % 5 == 3:                                      # one large form with a line through it
+            d.polygon(blob(w_ * .5, h_ * .50, m_ * .32, h_ * .30, 2.2), fill=T_[0]); d.polygon(blob(w_ * r.uniform(.36, .64), h_ * .66, m_ * .17, h_ * .10, 2.6), fill=T_[1]); t = np.linspace(0, 1, 90); pen(np.c_[w_ * (.16 + .68 * t), h_ * (.5 + .16 * np.sin(5.2 * t + r.uniform(0, 6)))], m_ * .004, ink)
+        else:                                                   # half circles that turn
+            q = m_ * .20; [d.pieslice((x - q, y - q, x + q, y + q), a, a + 180, fill=T_[i]) for i, (x, y, a) in enumerate((w_ * .5 + e * q * .5, h_ * .5 + (i - 1.5) * q, float(r.choice([0, 90, 180, 270]))) for i, e in enumerate(r.choice([-1, 1], 4)))]
     elif kind == "line":
-        for i in range(3):
-            t = np.linspace(0, 1, 400); a = r.uniform(0, 6.28, 4); x = w_ * (.5 + .30 * np.sin(2.2 * math.pi * t + a[0]) * np.cos(math.pi * t * r.uniform(.6, 1.6) + a[1])); y = h_ * (.12 + .76 * t) + h_ * .05 * np.sin(7 * t + a[2]); x, y = (np.interp(np.linspace(0, 1, 4000), t, q) for q in (x, y)); e = w_ * (.003 if i else .025); [d.ellipse((a_ - e, b_ - e, a_ + e, b_ + e), fill=tones[-1] if i else tones[0]) for a_, b_ in zip(x, y)]          # drawn with a round pen: a wide line of short pieces gets cracks in its curves
+        t = np.linspace(0, 1, 400); a = r.uniform(0, 6.28, 6)
+        if seed % 3 == 0: [pen(np.c_[w_ * (.5 + .30 * np.sin(2.2 * math.pi * t + a[i]) * np.cos(math.pi * t * r.uniform(.6, 1.6) + a[i + 1])), h_ * (.12 + .76 * t) + h_ * .05 * np.sin(7 * t + a[i + 2])], m_ * (.003 if i else .025), ink if i else T_[0]) for i in range(3)]
+        elif seed % 3 == 1: n = int(r.integers(2, 5)); q = 2 * math.pi * t; [pen(np.c_[w_ * .5 + m_ * .33 * (1 - .22 * i) * np.sin(q * n + a[0] + .25 * i), h_ * .5 + h_ * .34 * (1 - .10 * i) * np.sin(q * (n - 1) + .3 * i)], m_ * (.012 if i == 0 else .003), T_[0] if i == 0 else ink) for i in range(2)]          # one endless loop
+        else: x = w_ * r.uniform(.42, .58); [pen([(x + m_ * (.05 + .046 * i) * math.cos(v) * (1 + .10 * math.sin(2 * v + a[0])), h_ * .56 + h_ * (.06 + .055 * i) * math.sin(v)) for v in np.linspace(math.pi * .9 + a[1] * .1, math.pi * 2.1 + a[2] * .1, 120)], m_ * (.0035 if i % 3 else .013), T_[i % 3] if i % 3 == 0 else ink) for i in range(7)]          # rings of a tree, open below
     elif kind == "horizon":
-        a = np.linspace(0, 1, h_)[:, None]; n = np.cumsum(r.normal(0, 1, (6, w_)), axis=1); c = np.zeros((h_, w_, 3)); base = [np.array(stuff_rgb(t)) for t in tones]; c[:] = base[-1] * .15 + np.array([240, 235, 225]) * .85
-        for i, y in enumerate((.42, .55, .66, .80)): e = y + .05 * n[i] / max(np.abs(n[i]).max(), 1); m = np.clip((a - e[None]) * h_ / 60, 0, 1)[..., None]; c = c * (1 - m * .8) + base[i % len(base)] * m * .8
+        a = np.linspace(0, 1, h_)[:, None]; N_ = int(r.integers(3, 6)); n = np.cumsum(r.normal(0, 1, (N_, w_)), axis=1); n -= np.linspace(0, 1, w_) * n[:, -1:]; base = [np.array(stuff_rgb(t)) for t in T_]; c = np.zeros((h_, w_, 3)); c[:] = base[3] * .22 + np.array([240, 235, 225]) * .78; x, y, q = w_ * r.uniform(.25, .75), h_ * r.uniform(.20, .34), m_ * r.uniform(.05, .10); first = r.uniform(.34, .58)
+        if how % 2 == 0: X, Y = np.meshgrid(np.arange(w_) - x, np.arange(h_) - y); e = np.clip((q - np.hypot(X, Y)) / 3, 0, 1)[..., None]; c = c * (1 - e * .75) + base[int(r.integers(2))] * e * .75
+        for i in range(N_): e = first + (.92 - first) * i / N_ + r.uniform(.03, .13) * n[i] / max(np.abs(n[i]).max(), 1); m = np.clip((a - e[None]) * h_ / (8 if how % 3 else 60), 0, 1)[..., None]; c = c * (1 - m * .8) + base[i % 4] * (1 - .10 * i) * m * .8
         im = Image.fromarray(np.clip(c, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(3))
-    elif kind == "leaf":
-        for sgn in (-1, 1):
-            for i in range(9): t = i / 8; cx, cy = w_ * .5, h_ * (.88 - .7 * t); L = w_ * .30 * math.sin(math.pi * (.15 + .8 * (1 - t))); e = (cx + sgn * L, cy - L * .55); m = ((cx + e[0]) / 2, (cy + e[1]) / 2 + L * .02); n_ = np.array([-(e[1] - cy), e[0] - cx]); n_ = n_ / np.linalg.norm(n_) * L * .13; d.polygon([(cx, cy), (m[0] + n_[0], m[1] + n_[1]), e, (m[0] - n_[0], m[1] - n_[1])], fill=tones[(i + (sgn > 0)) % 2])
-        d.line([(w_ * .5, h_ * .95), (w_ * .5, h_ * .14)], fill=tones[-1], width=int(w_ * .006))
-    elif kind == "brush":                                      # one or two strokes of ink, dry at their ends
-        a = np.asarray(im).astype(float)
-        for i in range(2):
-            t = np.linspace(0, 1, 900); q = r.uniform(-1, 1, 6); x = w_ * (.5 + (.26 - .10 * i) * np.sin(math.pi * (t * (1.3 + .4 * i) + .5 * q[0])) + .05 * q[1]); y = h_ * (.24 + .30 * i + (.42 - .20 * i) * t + .06 * np.sin(4 * t + q[2])); wide = w_ * (.085 - .035 * i) * (.55 + .45 * np.sin(math.pi * t ** .8)); T_ = np.gradient(np.c_[x, y], axis=0); T_ /= np.linalg.norm(T_, axis=1)[:, None]; hair = np.convolve(r.uniform(0, 1, 260), np.ones(3) / 3, "same")
-            for j in range(260): o = (j / 259 - .5) * 2; ink = (hair[j] * 1.5 > np.clip((t - .35) * 1.5, 0, 1)); px, py = x - T_[:, 1] * wide * o + T_[:, 0] * hair[j] * w_ * .02, y + T_[:, 0] * wide * o; f = ink & (px > 2) & (px < w_ - 3) & (py > 2) & (py < h_ - 3); X_, Y_ = px[f].astype(int), py[f].astype(int); [a.__setitem__((Y_ + e, X_ + c), a[Y_ + e, X_ + c] * .25 + np.array(stuff_rgb(tones[-1])) * .75) for e in (0, 1, 2) for c in (0, 1, 2)]
-        im = Image.fromarray(a.astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.2)); d = ImageDraw.Draw(im); d.rectangle((w_ * .78, h_ * .86, w_ * .82, h_ * .86 + w_ * .04), fill="#a5442f")
+    elif kind == "leaf":                                       # a pressed twig: leaves in pairs, on one side in turn, or three large ones
+        bow, n, wide = r.uniform(-.13, .13), int(r.integers(5, 11)), r.uniform(.10, .26); t = np.linspace(0, 1, 60); S_ = np.c_[w_ * (.5 + bow * np.sin(math.pi * t) + .25 * bow * t), h_ * (.92 - .76 * t)]; at = lambda q: np.array([np.interp(q, t, S_[:, 0]), np.interp(q, t, S_[:, 1])])
+        if seed % 3 == 2: [leaf(at(q), -math.pi / 2 + e, min(h_, 1.1 * w_) * L, r.uniform(.17, .24), T_[i], ink) for i, (q, e, L) in enumerate(((.12, -.75 * r.uniform(.7, 1.3), .30 + .2 * r.random()), (.22, .70 * r.uniform(.6, 1.3), .30 + .22 * r.random()), (.38, r.uniform(-.3, .3), .34 + .2 * r.random())))]
+        else: [leaf(at(.14 + .80 * i / n), -math.pi / 2 + e * r.uniform(.75, 1.15), m_ * .36 * math.sin(math.pi * (.16 + .78 * (1 - i / n))), wide, T_[(i + (e > 0)) % 2]) for i in range(n) for e in ((-1, 1) if seed % 3 == 0 else ((-1) ** i,))]; leaf(at(.93), -math.pi / 2 + bow, m_ * .13, wide, T_[0])
+        pen(S_[: 60 if seed % 3 != 2 else 26], m_ * .0032, ink)
+    elif kind == "branch":                                     # ink: one bough that comes in from the side, small round leaves or berries
+        e = r.choice([-1, 1]); t = np.linspace(0, 1, 90); X = w_ * (.5 + e * (.40 - .72 * t)); Y = h_ * (.80 - .52 * t ** 1.4 + .035 * np.sin(6 * t + r.uniform(0, 6))); pen(np.c_[X, Y], np.linspace(m_ * .008, m_ * .0018, 90), ink)
+        for i in range(int(r.integers(7, 12))):
+            q = r.uniform(.12, .97); j = int(q * 89); a = -math.pi / 2 - e * .7 + r.uniform(-.9, .9); L = m_ * r.uniform(.14, .32) * (1.1 - .5 * q); P = np.c_[X[j] + L * t * math.cos(a), Y[j] + L * t * math.sin(a) + .18 * L * t ** 2]; pen(P[::4], m_ * .0016, ink); [leaf(P[int(z * 89)], a + s * r.uniform(.5, 1.0), m_ * r.uniform(.075, .115), .30, T_[int(r.integers(3))]) if seed % 2 else d.ellipse([*(P[int(z * 89)] - m_ * .017), *(P[int(z * 89)] + m_ * .017)], fill=T_[int(r.integers(2))]) for z, s in ((.45, -1), (.62, 1), (.80, -1), (.99, 1))]
+    elif kind == "arches":                                     # bows within bows; one door, two side by side, or one upside down over the other
+        def bow(x, y, q, n, up=1):
+            for i in range(n):
+                a = q * (1 - i / n); c = T_[i % 4] if i % 2 == 0 else "#f3efe6"; d.pieslice((x - a, y - a, x + a, y + a), *((180, 360) if up > 0 else (0, 180)), fill=c); d.rectangle((x - a, min(y, y + up * q * .9), x + a, max(y, y + up * q * .9)), fill=c)
+        n = int(r.integers(3, 5)) * 2 - 1
+        if seed % 3 == 0: bow(w_ * .5, h_ * .50, m_ * .33, n)
+        elif seed % 3 == 1: bow(w_ * .33, h_ * .58, m_ * .19, n); bow(w_ * .69, h_ * r.uniform(.36, .46), m_ * .15, n - 2)
+        else: bow(w_ * .5, h_ * .34, m_ * .21, n); bow(w_ * .5, h_ * .74, m_ * .21, n - 2, -1)
+    elif kind == "stones":                                     # flat stones in balance, or a few on a beach
+        if seed % 2 == 0:
+            y = h_ * .86; n = int(r.integers(4, 7)); X = m_ * np.sort(r.uniform(.07, .27, n))[::-1]
+            for i, a in enumerate(X): b = a * r.uniform(.30, .52); d.polygon(blob(w_ * .5 + a * r.uniform(-.25, .25), y - b, a, b, 2.3), fill=T_[i % 4] if i else ink); y -= 1.95 * b
+        else: [d.polygon(blob(w_ * x, h_ * y, m_ * a, m_ * a * r.uniform(.6, .9), 2.3), fill=T_[i % 4]) for i, (x, y, a) in enumerate(((.34, .68, .17), (.63, .74, .11), (.55, .50, .13), (.72, .55, .06), (.40, .42, .07), (.60, .30, .05)))]
+    elif kind == "stripes":                                    # woven bands, each of another width, with rough edges
+        y = h_ * .10
+        while y < h_ * .88:
+            b = h_ * r.uniform(.015, .13); c = T_[int(r.integers(4))] if r.random() < .75 else ink; e = np.cumsum(r.normal(0, 1.2, (2, 60)), axis=1); x = np.linspace(w_ * .12, w_ * .88, 60); b = min(b, h_ * .90 - y); d.polygon([*zip(x, y + e[0]), *zip(x[::-1], y + b + e[1])], fill=c); y += b + h_ * r.uniform(.008, .05)
+    elif kind == "brush":                                      # one or two strokes of ink, dry at their ends; an open ring; three short ones side by side
+        a = np.asarray(im).astype(float); t = np.linspace(0, 1, 900); S_ = []; q = r.uniform(-1, 1, 6)
+        if seed % 3 == 0: S_ = [(w_ * (.5 + (.26 - .10 * i) * np.sin(math.pi * (t * (1.3 + .4 * i) + .5 * q[0])) + .05 * q[1]), h_ * (.24 + .30 * i + (.42 - .20 * i) * t + .06 * np.sin(4 * t + q[2])), w_ * (.085 - .035 * i)) for i in range(2)]
+        elif seed % 3 == 1: v = q[0] * 3 + t * 5.7; S_ = [(w_ * .5 + m_ * (.29 + .02 * np.sin(2 * v)) * np.cos(v), h_ * .5 + m_ * .29 * np.sin(v), m_ * .055)]
+        else: S_ = [(w_ * (.30 + .20 * i) + w_ * .03 * np.sin(3 * t + q[i]), h_ * (.5 + (t - .5) * r.uniform(.30, .62)) + h_ * .05 * q[i + 3], w_ * r.uniform(.03, .055)) for i in range(3)]
+        for x, y, wide in S_:
+            wide = wide * (.55 + .45 * np.sin(math.pi * t ** .8)); G_ = np.gradient(np.c_[x, y], axis=0); G_ /= np.maximum(np.linalg.norm(G_, axis=1), 1e-9)[:, None]; hair = np.convolve(r.uniform(0, 1, 260), np.ones(3) / 3, "same")
+            for j in range(260): o = (j / 259 - .5) * 2; on = (hair[j] * 1.5 > np.clip((t - .35) * 1.5, 0, 1)); px, py = x - G_[:, 1] * wide * o + G_[:, 0] * hair[j] * w_ * .02, y + G_[:, 0] * wide * o; f = on & (px > 2) & (px < w_ - 3) & (py > 2) & (py < h_ - 3); X_, Y_ = px[f].astype(int), py[f].astype(int); [a.__setitem__((Y_ + e, X_ + c), a[Y_ + e, X_ + c] * .25 + np.array(stuff_rgb(ink)) * .75) for e in (0, 1, 2) for c in (0, 1, 2)]
+        im = Image.fromarray(a.astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.2)); d = ImageDraw.Draw(im); x = w_ * (.78 if seed % 2 else .18); d.rectangle((x, h_ * .86, x + w_ * .04, h_ * .86 + w_ * .04), fill="#a5442f")
     elif kind == "block":                                      # large quiet fields that touch each other
-        x, y = w_ * r.uniform(.35, .62), h_ * r.uniform(.38, .6); d.rectangle((0, 0, w_, h_), fill=tones[0]); d.rectangle((x, 0, w_, y), fill=tones[1 % len(tones)]); d.rectangle((0, y, x * .72, h_), fill=tones[2 % len(tones)]); d.ellipse((x - w_ * .2, y - w_ * .2, x + w_ * .2, y + w_ * .2), fill=tones[3 % len(tones)]); im = im.filter(ImageFilter.GaussianBlur(1.5))
+        x, y = w_ * r.uniform(.30, .68), h_ * r.uniform(.32, .66); q = m_ * r.uniform(.14, .24); d.rectangle((0, 0, w_, h_), fill=T_[0]); d.rectangle((x, 0, w_, y), fill=T_[1])
+        if seed % 3 == 0: d.rectangle((0, y, x * .72, h_), fill=T_[2]); d.ellipse((x - q, y - q, x + q, y + q), fill=T_[3])
+        elif seed % 3 == 1: d.rectangle((0, y, w_, h_), fill=T_[2]); d.pieslice((x - q * 1.3, y - q * 1.3, x + q * 1.3, y + q * 1.3), 180, 360, fill=ink)
+        else: d.rectangle((0, h_ * .78, x, h_), fill=ink); d.rectangle((x - q, y - q * .4, x + q * .5, y + q * 1.5), fill=T_[3]); d.line((0, y, w_, y), fill=ink, width=int(m_ * .006))
+        im = im.filter(ImageFilter.GaussianBlur(1.5))
+    elif kind == "botany":                                     # a plate of an old book of plants: stem, leaves and flowers with fine hatching, sepia on aged paper
+        d.rectangle((0, 0, w_, h_), fill="#ece1c6"); sep = "#4b3a25"; fine = m_ * .0011; t = np.linspace(0, 1, 50); d.rectangle((w_ * .045, h_ * .045, w_ * .955, h_ * .955), outline=sep, width=max(2, int(fine * 1.6))); G_ = ("#7c8a5d", "#8f9a6c", "#6f7d56"); F_ = (("#b0604a", "#c98a72"), ("#8a6f96", "#a995b0"), ("#c09a45", "#d6ba74"), ("#7189a0", "#a3b4c2"))[int(r.integers(4))]; n = int(r.integers(3, 6)); nl = int(r.integers(2, 5)); wide = r.uniform(.12, .30); foot = np.array([w_ * .5, h_ * .84])
+        for s_ in range(n):
+            a = -math.pi / 2 + (s_ - (n - 1) / 2) * r.uniform(.20, .34) * (1.6 if w_ > h_ else 1); L = h_ * r.uniform(.48, .64); P = foot + np.c_[np.cos(a) * L * t, np.sin(a) * L * t] + np.outer(np.sin(math.pi * t) * L * .06 * (-1) ** s_, [1, 0]); pen(P, m_ * .0024, "#5d6a42")
+            for i in range(nl):
+                for e in (-1, 1):
+                    q = P[int((.18 + .55 * i / nl) * 49)]; b = a + e * r.uniform(.6, 1.0); l = m_ * r.uniform(.10, .15) * (1.15 - .12 * i); leaf(q, b, l, wide, G_[(i + s_) % 3], sep); u, v = np.array([math.cos(b), math.sin(b)]), np.array([-math.sin(b), math.cos(b)]); [pen([q + u * l * z, q + u * l * (z + .13) + v * k_ * l * wide * .75 * math.sin(math.pi * z ** .8)], fine * .8, sep) for z in np.linspace(.15, .8, 7) for k_ in (-1, 1)]
+            c = P[-1]; q = m_ * r.uniform(.045, .065); m = int(r.integers(5, 9)); [leaf(c, a + 2 * math.pi * i / m, q * 1.35, .30, F_[i % 2], sep) for i in range(m)]; d.ellipse([*(c - q * .30), *(c + q * .30)], fill="#c8a24e", outline=sep)
+        pen(np.c_[w_ * (.38 + .24 * t), np.full(50, h_ * .905)], fine, sep); pen(np.c_[w_ * (.43 + .14 * t), np.full(50, h_ * .920)], fine * .8, sep)
+    elif kind == "plan":                                       # a sheet of a drawing office: a wheel, a shaft or a truss with its axes and dimension lines
+        dark = seed % 2 == 1; d.rectangle((0, 0, w_, h_), fill="#2b3238" if dark else "#e4ddcf"); c = "#cfd3d2" if dark else "#2c2a28"; thin, fat = m_ * .0011, m_ * .0028; ring_ = lambda x, y, q, e: d.ellipse((x - q, y - q, x + q, y + q), outline=c, width=max(2, int(2 * e))); seg = lambda *P, e=thin: pen(P, e, c); x, y = w_ * .5, h_ * r.uniform(.38, .46); q = m_ * r.uniform(.24, .32)
+        if seed % 3 != 2:
+            n = int(r.integers(5, 13)); [ring_(x, y, q * k_, fat if i % 2 == 0 else thin) for i, k_ in enumerate((1, .90, .34, .26, .12))]
+            for i in range(n): a = 2 * math.pi * i / n; u = np.array([math.cos(a), math.sin(a)]); v = np.array([-u[1], u[0]]); o = np.array([x, y]); [seg(o + u * q * .34 + v * e * q * .05, o + u * q * .90 + v * e * q * .03, e=fat * .7) for e in (-1, 1)]
+            if seed % 3 == 0: n = 48; [seg((x + q * 1.0 * math.cos(a), y + q * math.sin(a)), (x + q * 1.07 * math.cos(a + .02), y + q * 1.07 * math.sin(a + .02)), (x + q * 1.07 * math.cos(a + .055), y + q * 1.07 * math.sin(a + .055)), (x + q * math.cos(a + .075), y + q * math.sin(a + .075)), e=fat * .7) for a in np.arange(n) * 2 * math.pi / n]
+            [seg((x + q * 1.25 * (e * s), y + q * 1.25 * (1 - e) * s), (x + q * 1.25 * (e * (s + .04)), y + q * 1.25 * (1 - e) * (s + .04))) for e in (0, 1) for s in np.arange(-1, 1, .07)]
+        else:
+            n = int(r.integers(5, 9)); X = np.linspace(w_ * .14, w_ * .86, n + 1); hi = lambda z: y - q * .9 * math.sin(math.pi * (z - X[0]) / (X[-1] - X[0])); [seg((a, hi(a)), (b, hi(b)), e=fat) for a, b in zip(X, X[1:])]; seg((X[0], y), (X[-1], y), e=fat); [seg((a, y), (a, hi(a)), e=fat * .6) for a in X[1:-1]]; [seg((a, y), (b, hi(b)), e=thin * 1.4) for a, b in zip(X, X[1:])]
+        yy = h_ * .76; seg((x - q, yy), (x + q, yy)); [seg((x + e * q, yy - m_ * .02), (x + e * q, yy + m_ * .02)) for e in (-1, 1)]; d.rectangle((w_ * .60, h_ * .86, w_ * .94, h_ * .945), outline=c, width=2); [seg((w_ * .60, h_ * z), (w_ * .94, h_ * z)) for z in (.885, .915)]; d.rectangle((w_ * .04, h_ * .03, w_ * .96, h_ * .97), outline=c, width=2)
     elif kind.startswith("met:"):                              # a painting of the open museum collection, cut to the frame round its middle
         Image.MAX_IMAGE_PIXELS = None; q = Image.open(A.met(kind[4:])).convert("RGB"); a, b = q.size; q = q.crop((round(a * .03), round(b * .03), round(a * .97), round(b * .97))); a, b = q.size; c = min(a / w, b / h); W = 1400; H = round(W * h / w); im = q.crop((round((a - c * w) / 2), round((b - c * h) / 2), round((a + c * w) / 2), round((b + c * h) / 2)))
     elif ":" in kind:                                          # photo:<sky of the library>:<degrees>:<bw | colour | oil>: a real view, as a photograph or painted

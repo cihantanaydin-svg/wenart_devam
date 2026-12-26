@@ -8,6 +8,7 @@ from . import stuff, tags
 
 # what a part is on the outside, by its kind; a project names exceptions in scene.py (ROLES)
 OUT = dict(wall="wall", slab="eaves", stair="steps", roof="roof", frame="frame", door="door", glass="glass", guard="rail", paving="paving", ground="ground", water="water", timber="timber", garden="garden", equipment="metal", pipe="pipe", paint="paint", furniture="metal")
+FLAT = {"hall", "living", "office", "kitchen", "dining", "room"}          # what lies behind the entrance door of a flat
 FITTINGS = ("frame", "door", "guard", "timber", "equipment", "pipe", "furniture")       # made of bars and leaves: grain along each piece
 
 
@@ -15,9 +16,10 @@ def role(part, space, side, rules, kinds, cover={}, zone=None):
     """the finish a face asks for: "out/wall", "bath/floor" .."""
     for pat, at, r in rules:
         if fnmatch.fnmatch(part.full, pat) and at in (None, side, zone, space.split("/")[0], f"{'out' if space == 'out' else 'in'}/{side}"): return r
+    if side in ("cheek", "tiled"): return "out/fascia" if side == "cheek" else "out/roof"          # a piece of wall flush with the cheek or the tiles of a dormer (Lock.aloft)
     if part.kind == "roof": return "out/fascia" if side == "wall" else "out/eaves" if side == "ceiling" else "out/roof"       # tiles lie on the roof, never round its edge
     if part.kind == "door" and any(q in part.full.lower() for q in ("balcony", "terrace", "sliding", "glass door")): return "out/frame"          # a glazed door is of one family with the windows beside it
-    if part.kind == "door" and space.startswith("in"): return "in/door"
+    if part.kind == "door" and space.startswith("in"): return "in/entrance" if space == "in/entrance" else "in/door"
     if part.kind == "glass" and any(q in part.full.lower() for q in ("railing", "guard", "screen")): return "out/guard glass"
     if part.kind in FITTINGS + ("glass", "water", "paving", "ground", "roof", "paint", "garden"): return "out/" + OUT[part.kind]
     if space == "out" and part.kind == "slab": return {"ceiling": "out/eaves", "floor": "out/terrace"}.get(side, "out/wall")          # the edge of a slab lies in the face of the wall
@@ -29,6 +31,7 @@ def finish(style, r, texts=()):
     """the style's entry for a tag: the room's own, else the one for all rooms"""
     if r == "out/unseen": return dict(kind="unseen")            # sides and underside of water lie on the pool shell: only its top is a surface
     F = style["finishes"]; a, b = r.split("/", 1); S = style.get("stuff", {})
+    if r == "in/entrance" and r not in F: r = "in/door"         # the door of a flat may have a colour of its own
     if r == "out/guard glass": return dict(finish(style, "out/glass"), still=True)          # the view through a window is held down once, not again by the railing behind it
     if r == "out/pipe" and r not in F:                          # rain pipes are painted like the wall they run on
         w = finish(style, "out/wall"); return dict(kind="lacquer", colour=w.get("colour") or w.get("to") or w.get("dye") or "#d8d4cb", gloss=.35)
@@ -157,12 +160,13 @@ class Lock:
             else:
                 q = done[i]; T, sp, sd = q.V, q.space, q.side; rnd = None
                 if p.kind == "roof" and not self.flat: sp = self.under(T, sp, sd, R, f)
+                if not self.flat: T, sp, sd = self.aloft(p, T, sp, sd)
                 along = self.s.get("along", {}); tile = {k: self.tiled(p, *k) for k in set(zip(sp, sd))}; uv = np.array([maps(t, a, b, key, f, along.get(a, "x"), tile[a, b]) for t, a, b in zip(T, sp, sd)])
             fix = fittings(T, own) if p.kind == "door" and not self.flat else None; slots, mats, idx = {}, [], []; zone = self.s.get("zone")          # a project may part the ground round a house: street side, garden side
             top = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])[:, 2] > 0 if p.kind == "water" else None
             under = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])[:, 2] < 0
             for j, (a, b) in enumerate(zip(sp, sd)):
-                if b == "slope" and a == "out" and under[j]: b = "ceiling"          # the underside of a sloping roof has no tiles
+                if b == "slope" and a == "out" and under[j] or p.kind == "stair" and b in ("sill", "ledge", "floor", "parquet", "ceramic", "concrete") and under[j]: b = "ceiling"          # the underside of a sloping roof has no tiles, the underside of a flight no treads: also where it steps
                 k = (a, b) if self.flat else f"{self.s['kinds'].get(a, 'room')}/ceiling" if p.kind == "roof" and a != "out" else "out/unseen" if top is not None and not top[j] else "out/fitting" if fix is not None and fix[j] else role(p, a, b, self.s.get("rules", ()), self.s["kinds"], self.s.get("cover", {}), None if zone is None else zone(T[j].mean(0), p.group))
                 if k not in slots: slots[k] = len(mats); mats.append(stuff.make(self.colour(a, b) if self.flat else finish(self.style, k))); mats[-1]["light"] = max(mats[-1].get("light", 0), int(k in ("out/wall", "out/trim") or not k.startswith("out/") and k.rsplit("/", 1)[1] in ("wall", "ceiling", "reveal")))          # surfaces the light meter reads
                 idx.append(slots[k])
@@ -191,6 +195,45 @@ class Lock:
             elif a != "out" and not hit(q, 1): a = "out"
             out.append(a)
         return out
+
+    def aloft(self, p, T, sp, sd):
+        """over the eaves a wall is as often outside as inside, whatever room lies below it: a face that sees the open sky is outside (sides of a box over a terrace door, a lift tower, a chimney that comes through the roof).
+        A face that begins in a room and ends over the roof is cut in two, within the thickness of the roof. And a small piece of wall that lies flush in the cheek or in the tiles of a dormer takes their finish: the white of the facade would be a sliver there"""
+        low = [q.solid.bounding_box()[2] for q in self.s["world"].parts if q.kind == "roof" and q.group == p.group]
+        if p.kind not in ("roof", "wall", "slab", "column", "beam") or not low or p.solid.bounding_box()[5] < min(low): return T, sp, sd
+        from mathutils.bvhtree import BVHTree
+        from shapely.geometry import Point, Polygon
+        from shapely.ops import unary_union
+        from clay.solid import polys
+        def tree(test):
+            V, F, k = [], [], 0
+            for q in self.s["world"].parts:
+                if test(q): v, t = mesh(q.solid); V.append(v); F.append(t + k); k += len(v)
+            return BVHTree.FromPolygons(np.vstack(V).tolist(), np.vstack(F).tolist(), all_triangles=True)
+        if not hasattr(self, "_all"): self._all, self._tiles = tree(lambda q: q.kind not in ("ground", "water", "plant", "paint", "garden")), tree(lambda q: q.kind == "roof"); self._sky = [np.array([np.cos(a) * np.cos(e), np.sin(a) * np.cos(e), np.sin(e)]) for e, m in ((.25, 7), (.7, 6), (1.2, 4)) for a in np.arange(m) * 2 * np.pi / m + e]
+        sp, sd = np.array(sp, object), np.array(sd, object); todo = np.nonzero((T[:, :, 2].max(1) > min(low)) & (sp != "out"))[0]; new = []; stay = np.ones(len(T), bool); stay[todo] = False; todo = [(T[j], sp[j], sd[j]) for j in todo]
+        while todo:
+            t, a, b = todo.pop(); m = np.cross(t[1] - t[0], t[2] - t[0]); l = np.linalg.norm(m); D = [d for d in self._sky if d @ m > .15 * l] if l > 1e-12 else []
+            if not D: new.append((t, a, b)); continue
+            m = m / l; c = t.mean(0); S = [c, *(.9 * t + .1 * c), *(.45 * (t + t[[1, 2, 0]]) + .1 * c)]; free = [np.mean([self._all.ray_cast((q + m * .01).tolist(), d.tolist(), 80)[0] is None for d in D]) > .3 for q in S]          # what lies buried in another part does not count
+            if any(free) and not all(k or (h := self._all.ray_cast((q + m * .0005).tolist(), m.tolist(), .5))[0] is not None and np.array(h[1]) @ m > 0 for k, q in zip(free, S)):
+                e = [np.linalg.norm(t[k] - t[(k + 1) % 3]) for k in range(3)]; k = int(np.argmax(e))
+                if e[k] > .12: x, y, z = t[k], t[(k + 1) % 3], t[(k + 2) % 3]; h = (x + y) / 2; todo += [(np.array([x, h, z]), a, b), (np.array([h, y, z]), a, b)]; continue
+                free = free[:1]
+            new.append((t, "out", "wall" if abs(m[2]) < .1 else "slope" if p.kind == "roof" else b) if any(free) else (t, a, b))
+        if new: T = np.concatenate([T[stay], np.array([k[0] for k in new])]); sp, sd = (np.concatenate([v[stay], np.array([k[i] for k in new], object)]) for v, i in ((sp, 1), (sd, 2)))
+        n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); n = n / np.maximum(np.linalg.norm(n, axis=1), 1e-15)[:, None]; C = T.mean(1); up = C[:, 2] > min(low)
+        J = [j for j in np.nonzero(up & (sp == "out"))[0] if np.linalg.norm(n[j]) > .5 and abs(n[j][2]) < .97 and n[j][2] > -.1 and self._tiles.find_nearest(C[j].tolist(), .6)[0] is not None] if p.kind != "roof" else []; G = {}
+        for j in J: G.setdefault((*np.round(n[j], 2), round(float(n[j] @ C[j]), 3)), []).append(j)
+        for I in G.values():
+            m = n[I[0]]; a = np.cross(m, [0, 0, 1.0]); a /= np.linalg.norm(a); b = np.cross(m, a); o = m * float(np.mean(C[I] @ m)); at = [Polygon(np.c_[T[j] @ a, T[j] @ b]) for j in I]
+            for q in polys(unary_union([t.buffer(2e-4) for t in at])):
+                if q.area > 3 or q.buffer(-.004).is_empty: continue
+                on = lambda r: np.mean([h[0] is not None and np.array(h[1]) @ m > .99 for k in np.arange(0, r.length, .04) for x in [r.interpolate(k)] for h in [self._tiles.ray_cast((o + a * x.x + b * x.y + m * .01).tolist(), (-m).tolist(), .0125)]]); r = max(polys(q.buffer(-.003)), key=lambda k: k.area)
+                if on(q.buffer(.012).exterior) >= (.25 if q.area < .15 else .4) or on(r.exterior) >= .3:          # all round it, or in the same plane as it
+                    for j, t in zip(I, at):
+                        if q.contains(Point(t.centroid)): sd[j] = "cheek" if abs(m[2]) < .1 else "tiled"
+        return T, sp.tolist(), sd.tolist()
 
     def lined(self, made, off=.0003):
         """a lining for every basin with water. The sides and the underside of the water lie exactly on its walls and its floor, and of two faces in one plane a ray finds the one or the other: black bands in the pool, on one machine and not on the next.
@@ -233,9 +276,11 @@ class Lock:
         from shapely.geometry import Point, MultiPolygon
         from shapely.ops import unary_union
         c = T.mean(1); c = c if f is None else np.c_[f.into(c[:, :2]), c[:, 2] - f.dz]; sp = np.full(len(T), "out", object); sd = np.full(len(T), "wall", object); core = {}
+        flats = sum(self.s["kinds"].get(r.key) == "kitchen" for r in R) > 1          # several flats at one stair: their entrance doors are no room doors
         for r in R: core.setdefault((r.z0, r.z1), []).append(r.area)
         core = {k: unary_union([g.buffer(.16) for g in v]).buffer(-.30) for k, v in core.items()}          # everything farther than this from the outer face lies inside the house
         for k in np.unique(own):
             i = own == k; m = c[i].mean(0)
-            if any(z0 - .1 < m[2] < z1 + .1 and g.contains(Point(m[:2])) for (z0, z1), g in core.items()): sp[i] = "in/"
+            if any(z0 - .1 < m[2] < z1 + .1 and g.contains(Point(m[:2])) for (z0, z1), g in core.items()):
+                by = {self.s["kinds"].get(r.key) for r in R if r.z0 - .1 < m[2] < r.z1 + .1 and r.area.distance(Point(m[:2])) < .30}; sp[i] = "in/entrance" if flats and "stairs" in by and by & FLAT else "in/"
         return sp.tolist(), sd.tolist()

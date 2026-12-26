@@ -132,7 +132,7 @@ decor:
   curtains: {side: .30, over: .16, sheer: false, stack: .24}
   runner:   {how: flat, colour: "#6a665f", ink: "#2f2e2c", mark: ends, wide: .80, long: 2.7}
   books:    ["#2b2c2d", "#9a5a30", "#c7beb2", "#5e5b56", "#7a2f2a"]
-  pictures: {size: [.90, 1.2], kinds: ["photo:canary_wharf:150:bw", "photo:docklands_01:110:bw", "photo:derelict_overpass:325:bw"], frame: metal}
+  pictures: {size: [.90, 1.2], kinds: ["photo:canary_wharf:150:bw", "photo:docklands_01:110:bw", "photo:derelict_overpass:325:bw", plan, "photo:docklands_01:210:bw", "photo:canary_wharf:210:bw", "photo:potsdamer_platz:60:bw", "photo:docklands_01:60:bw", "photo:derelict_overpass:60:bw", "photo:potsdamer_platz:150:bw", "photo:canary_wharf:270:bw"], frame: metal}          # each photo hangs once in a building, after them come drawings of machines
   stems:    branch
   vase:     bottle
   loose:    6

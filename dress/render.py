@@ -58,7 +58,7 @@ def views(S, V, names, st, site, sty):
         if hasattr(S, "FURNISHED"): F.curtains_only(set(rooms) | set(S.FURNISHED), [n for n in names if not V[n].get("room")] or ["none"])
         for g in site["frames"]:
             if g != S.MAIN: furnish.Furnish(site, g, [], st, seed=2).curtains_only()
-    if hasattr(S, "outside"): S.outside(F)
+    if hasattr(S, "outside") and not getattr(F, "aired", False): S.outside(F)          # a whole building has it already (dress/whole.py open_air)
     if st["decor"].get("evening") and any(V[n]["hour"] > 19.2 for n in names): F.evening(st["decor"]["evening"])
     from . import check
     late = ",".join(n for n in names if not V[n].get("room") and not 5 < V[n]["hour"] < 19.2) or "none"; [o.__setitem__("only", late) for o in bpy.data.objects if o.get("evening")]

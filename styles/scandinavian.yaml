@@ -37,6 +37,7 @@ finishes:
   out/metal:      {kind: metal, colour: "#4a4d4f", gloss: .5}
   out/paint:      {kind: lacquer, colour: "#f2f2f0", gloss: .2}
   in/door:        {kind: lacquer, colour: "#efece4", gloss: .45}
+  in/entrance:    {kind: lacquer, colour: "#8a9389", gloss: .4}          # the entrance door of a flat
   # ---- inside
   "*/wall":       {kind: paint, colour: "#f1eee7"}
   "*/ceiling":    {kind: paint, colour: "#f8f7f3", gloss: .05}
@@ -114,7 +115,7 @@ decor:
   fruit:    lemon
   cushions: [{mat: linen, size: [.50, .50]}, {mat: wool, size: [.45, .45]}, {mat: accent, size: [.50, .34]}, {mat: knit, size: [.48, .48]}]
   curtains: {side: .30, over: .16, sheer: true, stack: .24}
-  runner:   {how: flat, colour: "#d9cfbb", ink: "#857f73", mark: kelim, wide: .80, long: 2.7}
+  runner:   {how: flat, colour: "#c6b99f", ink: "#6f6a5f", mark: rails, wide: .80, long: 2.7}
   books:    ["#d8cfc0", "#7d8b83", "#b9a58c", "#efe9dd", "#7f8785"]
   art:      shapes
   stems:    leaf
