@@ -37,7 +37,7 @@ finishes:
   out/metal:      {kind: metal, colour: "#202122", gloss: .45}
   out/paint:      {kind: lacquer, colour: "#f2f2f0", gloss: .2}
   in/door:        {kind: lacquer, colour: "#2a2b2c", gloss: .35}
-  # ---- inside: brick where one sits, plaster where one eats, raw concrete over both
+  # ---- inside: brick where one sits, plaster where one eats, raw concrete over both. The sheets write plaster on these walls: the brick is a thin tile glued on it, decided by the user
   "*/wall":       {kind: photo, tex: plastered_wall_03, to: "#b9b5ad", much: .30, sat: .45, val: 1.36, gloss: .07, relief: .8}
   "living/wall":  {kind: photo, tex: medieval_red_brick, tint: "#f0dfc6", to: "#d2c4b2", much: .14, sat: .66, val: 1.80, gloss: .08, relief: 1.1, deep: .010}
   "living/reveal": "living/wall"
