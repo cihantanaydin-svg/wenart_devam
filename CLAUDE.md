@@ -33,6 +33,8 @@ models come from BlenderKit (`dress.assets find "<words>" sheet.jpg`), Amazon Be
 - A small windowless room: its white balance goes to the lamps almost completely, or white tiles look orange. A glass railing counts as glass only once, or it turns into a dark mirror behind the window.
 - Glass down to the floor is not always a door: a pull only where a floor or a railing stands outside (`Furnish.leads`). A clay door with its own knob gets no second handle.
 - Old paintings come from the open collection of The Metropolitan Museum of Art (`met:<number>` in a style file, CC0): filtered photos in a gold frame look false.
+- Library models change their height with their width: what stands on them asks the model for its top (`comfort.desk_height`), never the drawn item. A lamp that is made smaller takes its bulbs with it (`wide`).
+- A floor in full sun is fifty times as bright as the wall beside it: the meter holds the sun of that view back (`veil` in `dress/shot.py`), never the exposure.
 - A change in `dress/` while the finals run can stop a row. A repaired kit is tried on one whole scene (`dress.render <p> <style> pack`) first, not only on the new function.
 - Terms of use are read before a data set is used: the Unsplash data set may only train models, single photos are free.
 
