@@ -1,5 +1,5 @@
 """All cameras of a building by itself, and for every picture the plan with the place and the direction it was taken from.
-    python3 -m dress.cams <project> [again | outside | rooms]     finds the cameras (kept in <work>/cams.json, the same for every style): all of them anew, or a part
+    python3 -m dress.cams <project> [again | outside | rooms [name,name]]     finds the cameras (kept in <work>/cams.json, the same for every style): all of them anew, or a part
     python3 -m dress.cams <project> where <folder>     draws the direction plans
 A photographer walks round a room, holds the camera into every corner and keeps the best place. That is what happens here: many places and directions, each looked at with rays against the building and the real furniture (one style is set up for
 that), each with a mark: the main pieces whole in the picture, much of the room, a window, nothing big before the lens, no door leaf or bare wall that fills it."""
@@ -94,13 +94,13 @@ def furnished(S, site, items, keys, style="scandinavian"):
 
 
 # ------------------------------------------------------------------ rooms
-LENS = (20, 22, 24, 26); SHIFT = (-.46, -.40, -.34, -.27, -.21, -.15, -.10, -.06, -.02); RATIO = 9 / 16; WIDE = 36; COLS, ROWS = 40, 38          # grid of the widest lens; ROWS cover all shifts. The strongest ones only in rooms where one could not see the floor otherwise
+LENS = (20, 22, 24, 26); SHIFT = (-.46, -.40, -.34, -.27, -.21, -.15, -.10, -.06, -.02); BACK = (0.0, .35, .7, 1.05, 1.4); RATIO = 9 / 16; WIDE = 36; COLS, ROWS = 40, 38          # grid of the widest lens; ROWS cover all shifts. The strongest ones only in rooms where one could not see the floor otherwise
 
 
 class Room:
     """one room and everything a camera in it can see"""
     def __init__(self, F, r, kind, things):
-        self.F, self.r, self.kind = F, r, kind; near = r.area.buffer(4.5); self.id = {}; x0, y0, x1, y1 = near.bounds; S = self.S = Scene(); self.t = [t for t in things if t.room == r.key]
+        self.F, self.r, self.kind = F, r, kind; self.beds = [(np.array([i.x, i.y]), np.array([math.sin(math.radians(i.face)), -math.cos(math.radians(i.face))])) for i in getattr(F, "items", ()) if i.room == r.key and i.kind.startswith("bed")]; near = r.area.buffer(4.5); self.id = {}; x0, y0, x1, y1 = near.bounds; S = self.S = Scene(); self.t = [t for t in things if t.room == r.key]
         for p in F.parts:
             b = p.solid.bounding_box()
             if p.kind in ("water", "ground", "paint", "garden", "plant") or b[0] > x1 or b[3] < x0 or b[1] > y1 or b[4] < y0 or b[2] > r.z1 + 4 or b[5] < r.z0 - .5: continue
@@ -150,7 +150,7 @@ class Room:
             for k in {round(max(deep - .07, -.12), 3), -.12}: out += [q.mid - q.n * k + u * t for t in (0, -.22 * q.w, .22 * q.w)]
         G = {}
         for p in out: G.setdefault((round(p[0] / .11), round(p[1] / .11)), p)
-        return [p for p in G.values() if not self.stand.contains(Point(p)) and self.free(p)]
+        out = [(p, z) for p in G.values() if not self.stand.contains(Point(p)) and (z := next((z for z in (1.5, 1.2, .95) if self.free(p, z)), None))]; low = np.mean([z < 1.5 for _, z in out]) if out else 0; return [(p, z) for p, z in out if z == 1.5 or low > .3]          # under a roof the camera goes down with the ceiling
 
     def free(self, p, z=1.5, near=.055):
         """is there air round the lens, and a ceiling over it"""
@@ -163,14 +163,19 @@ class Room:
         t = WIDE / 2 / LENS[0]; u = (np.arange(cols) + .5) / cols * 2 * t - t; h = WIDE * RATIO / LENS[0]; v = h * (.5 + max(SHIFT)) - (np.arange(rows) + .5) / rows * h * (1 + max(SHIFT) - min(SHIFT)); f = np.stack([np.cos(yaws), np.sin(yaws)], -1); s = np.stack([f[:, 1], -f[:, 0]], -1)
         D = np.zeros((len(yaws), rows, cols, 3)); D[..., :2] = f[:, None, None] + s[:, None, None] * u[None, None, :, None]; D[..., 2] = v[None, :, None]; return D, u, v
 
-    def look(self, p, z, yaws, lenses=LENS, shifts=SHIFT, cols=COLS, rows=ROWS):
-        """the marks of all pictures from one place -> [(mark, yaw, lens, shift, notes)]"""
-        r = self.r; e = np.array([*p, r.z0 + z]); D, u, v = self.grid(yaws, cols, rows); w, s = self.S.hit(e, D.reshape(-1, 3)); w = w.reshape(D.shape[:3]); s = s.reshape(D.shape[:3]); Z = e[2] + np.where(np.isfinite(s), s, 0) * D[..., 2]; far = np.minimum(s * np.sqrt(1 + u[None, None, :] ** 2), 9)
+    def gate(self, p, z, yaws, tall=48):
+        """how wide the air is to both sides of a place, at each height, square to the look: what a camera that has stepped back must see through -> heights, [yaw, height]"""
+        r = self.r; e = (*p, r.z0 + z); up, down = (float(self.S.hit(e, np.array([[0, 0, k]]))[1][0]) for k in (1.0, -1.0)); h = np.linspace(r.z0 + .01, r.z1 - .01, tall); O = np.c_[np.tile(p, (tall, 1)), h]; s = np.stack([np.sin(yaws), -np.cos(yaws), 0 * yaws], -1); o = np.tile(O, (2 * len(yaws), 1)); d = np.repeat(np.vstack([s, -s]), tall, 0); return h, np.where((h > e[2] - down) & (h < e[2] + up), self.S.hit(o, d)[1].reshape(2, len(yaws), tall).min(0), 0)
+
+    def look(self, p, z, yaws, lenses=LENS, shifts=SHIFT, cols=COLS, rows=ROWS, back=0.0):
+        """the marks of all pictures from one place -> [(mark, yaw, lens, shift, notes)]. back: the camera has stepped back through the wall behind it, so many metres; it sees from the place on, and the frame there must lie in free air"""
+        r = self.r; o = np.array([*p, r.z0 + z]); D, u, v = self.grid(yaws, cols, rows); F_ = np.c_[np.cos(yaws), np.sin(yaws), 0 * yaws]; E = o - F_ * back; w, s = self.S.hit((E[:, None, None] + D * back).reshape(-1, 3), D.reshape(-1, 3)); s = s + back; e = o; w = w.reshape(D.shape[:3]); s = s.reshape(D.shape[:3]); Z = e[2] + np.where(np.isfinite(s), s, 0) * D[..., 2]; far = np.minimum(s * np.sqrt(1 + u[None, None, :] ** 2), 9)
         kind = self.kinds[w]; on = kind == "thing"; floor = (Z < r.z0 + .04) & np.isfinite(s); ceil = (Z > r.z1 - .05) & ~on; thing = on & ~floor; glass = np.isin(kind, ("glass", "none")); door = (kind == "door") & ~floor; near = (far < .85) & ~ceil; wall = ~(floor | ceil | thing | glass | door)
         side_ = ((far < 1.7) & np.isin(w, [i for i, t in self.id.items() if t.name.startswith(("wardrobe", "tall units", "bookcase", "rack", "shelf"))]) | (far < 1.5) & (kind == "guard")) + .4 * ((far < 1.5) & door)          # the end of a tall cupboard, a stair rail or a door leaf right beside the camera
         I = np.stack([near & ~thing, near & thing, floor, ceil, glass, door, wall, far, side_, *((w == i) for i in self.main)]).astype(np.float32).cumsum(2).cumsum(3); I = np.pad(I, ((0, 0), (0, 0), (1, 0), (1, 0)))          # sums up to each row and column: the share of anything in any part of the grid at once
         f = np.stack([np.cos(yaws), np.sin(yaws)], -1); side = np.stack([f[:, 1], -f[:, 0]], -1); out = []; names = [self.S.what[i][0] for i in self.main]; W = self.W; top = max(W.sum(), .5) if len(W) else 1.0; size = math.sqrt(self.big)
-        def seen(q): d = q[:, :2] - e[:2]; a = d @ f.T; return (d @ side.T) / np.maximum(a, 1e-3), (q[:, 2:] - e[2]) / np.maximum(a, 1e-3), a > .05
+        if back: H_, air = self.gate(p, z, yaws)
+        def seen(q): d = q[:, :2] - e[:2]; a = d @ f.T + back; return (d @ side.T) / np.maximum(a, 1e-3), (q[:, 2:] - e[2]) / np.maximum(a, 1e-3), a > .05
         proj = [seen(q) for q in self.P]; win = [seen(np.array([[*q.a, q.z0], [*q.b, q.z0], [*q.a, q.z1], [*q.b, q.z1]])) for q in self.windows]; long = np.array([n.startswith(("counter", "tall units", "wardrobe", "bookcase")) for n in names]); need = np.array([.16 if self.S.what[i][1] == "stair" else .035 if w > 1.5 else .02 for i, w in zip(self.main, W)])[:, None]; blank = np.array([n.startswith(("wardrobe", "tall units")) for n in names]); sq = np.abs(((yaws - self.turn) + math.pi / 4) % (math.pi / 2) - math.pi / 4)          # how far from square to a wall
         for lens in lenses:
             tan, h = WIDE / 2 / lens, WIDE * RATIO / lens; c = np.nonzero(np.abs(u) <= tan)[0]; c0, c1 = c[0], c[-1] + 1
@@ -183,24 +188,28 @@ class Room:
                 whole = np.array([(ok & (np.abs(a) < tan) & (b < hi)).all(0) for a, b, ok in win]).reshape(len(win), len(yaws)).any(0) if win else np.zeros(len(yaws))
                 bath = self.kind == "bath"; way = .7 * (self.kind in ("hall", "stairs")); low = .10 if self.big < 6 else .14; M = (4.2 if self.big < 3.5 else 2.6) * min(1, .3 + top / 3) * mark + (.8 + way) * np.minimum(1, deep / max(1.2, .75 * size)) + .45 * np.minimum(1, gl / .05) + .30 * whole - 5.0 * np.maximum(0, near_ - .02) * (.6 if self.big < 6 else 1) - 4.0 * np.maximum(0, before - .015) - 2.2 * np.maximum(0, tall - .04) - 1.3 * np.maximum(0, dr - .06) - (.4 if bath else 1.2) * np.maximum(0, wa - .42) - (3.6 if self.big < 6 else 2.2) * np.maximum(0, low - fl) - 2.0 * np.maximum(0, fl - .34) - (.8 if self.big < 6 else 2.6) * np.maximum(0, .06 - ce) - 1.8 * np.maximum(0, ce - .24)
                 M += (.35 if self.big < 6 else .10) * (sq < .018) * np.clip(mark / .4, 0, 1) - (0 if bath else 1.1) * np.maximum(0, bare - .60) - .18 * ((sq >= .018) & (sq < .14)) + .08 * (lens - 20) / 4 - .4 * abs(shift + .08) - 1.4 * max(0, -shift - (.27 if self.big < 5 else .17))
-                out += [(float(M[k]), float(yaws[k]), lens, shift, dict(pieces=round(float(mark[k]), 2), deep=round(float(deep[k]), 1), glass=round(float(gl[k]), 3), near=round(float(near_[k]), 3), before=round(float(before[k]), 3), door=round(float(dr[k]), 2), wall=round(float(wa[k]), 2), floor=round(float(fl[k]), 2), ceil=round(float(ce[k]), 2)), G[:, k], C[:, k]) for k in range(len(yaws))]
+                for at, to in self.beds: M = M - .9 * np.clip((f @ to - .35) / .4, 0, 1) * ((at - e[:2]) @ f.T > 0)          # over the pillows from behind nobody takes a picture of a bed
+                if back: q = (H_ > e[2] + back * lo - .06) & (H_ < e[2] + back * hi + .06); M = np.where((air[:, q].min(1) > back * tan + .01) & (e[2] + back * lo > r.z0 + .02) & (e[2] + back * hi < r.z1 - .02), M - .10 - .12 * back, -9.0)
+                out += [(float(M[k]), float(yaws[k]), lens, shift, dict(back=back, pieces=round(float(mark[k]), 2), deep=round(float(deep[k]), 1), glass=round(float(gl[k]), 3), near=round(float(near_[k]), 3), before=round(float(before[k]), 3), door=round(float(dr[k]), 2), wall=round(float(wa[k]), 2), floor=round(float(fl[k]), 2), ceil=round(float(ce[k]), 2)), G[:, k], C[:, k]) for k in range(len(yaws))]
         return out
 
     def about(self, G, C):
         """which main pieces are in the picture and how much of each"""
         return {f"{self.S.what[i][0]}": round(float(g), 2) for i, g, c in sorted(zip(self.main, G, C), key=lambda q: -self.worth(self.id[q[0]])) if c > .0015}
 
-    def others(self, p, z, yaw, lens, shift):
+    def others(self, p, z, yaw, lens, shift, back=0.0):
         """rooms one looks into through an opening"""
-        D, u, v = self.grid(np.array([yaw])); h = WIDE * RATIO / lens; D = D[0][(v <= h * (.5 + shift)) & (v >= h * (shift - .5))][:, np.abs(u) <= WIDE / 2 / lens].reshape(-1, 3); w, s = self.S.hit((*p, self.r.z0 + z), D); ok = np.isfinite(s) & (s < 40); q = np.array(p) + D[ok, :2] * (s[ok, None] - .03); inside = ~np.isin(self.kinds[w[ok]], ("glass",))
+        D, u, v = self.grid(np.array([yaw])); h = WIDE * RATIO / lens; D = D[0][(v <= h * (.5 + shift)) & (v >= h * (shift - .5))][:, np.abs(u) <= WIDE / 2 / lens].reshape(-1, 3); e = np.array([*p, self.r.z0 + z]) - np.array([math.cos(yaw), math.sin(yaw), 0]) * back; w, s = self.S.hit(e + D * back, D); s = s + back; ok = np.isfinite(s) & (s < 40); q = e[:2] + D[ok, :2] * (s[ok, None] - .03); inside = ~np.isin(self.kinds[w[ok]], ("glass",))
         import shapely
         return [k for k, r in self.F.rooms.items() if k != self.r.key and abs(r.z0 - self.r.z0) < 1.0 and (shapely.contains_xy(r.area, *q.T) & inside).sum() > .02 * len(D)]
 
     def best(self, keep=6):
         """the best pictures of the room, from different places"""
-        z = 1.30 if self.big < 3.5 else 1.40 if self.big < 5 else 1.52; yaws = self.turn + np.arange(0, 360, 6 if self.big < 6 else 7.5) * math.pi / 180; L = []; P = self.places()
+        z = 1.30 if self.big < 3.5 else 1.40 if self.big < 5 else 1.52; up = z; yaws = self.turn + np.arange(0, 360, 6 if self.big < 6 else 7.5) * math.pi / 180; L = []; P = self.places()
         if len(P) > 70: g = np.random.default_rng(1); P = [P[i] for i in np.sort(g.permutation(len(P))[:70])]
-        for p in P: L += [(m[0], p, z, *m[1:]) for m in sorted(self.look(p, z, yaws, (20, 24), self.shifts), key=lambda q: -q[0])[:3]]
+        for p, z in P:
+            z = min(z - .02, up) if z < 1.5 else up
+            for k in BACK if self.big < 11 and self.kind not in ("hall", "stairs") else BACK[:1]: L += [(m[0], p, z, *m[1:]) for m in sorted(self.look(p, z, yaws, (20, 24), self.shifts, back=k), key=lambda q: -q[0])[:3]]
         L.sort(key=lambda q: -q[0]); top = []
         for q in L:
             if every(np.linalg.norm(q[1] - t[1]) > .5 or abs((q[3] - t[3] + math.pi) % (2 * math.pi) - math.pi) > .5 for t in top): top.append(q)
@@ -215,13 +224,17 @@ class Room:
                 T = []
                 for dx, dy in ((0, 0), (step, 0), (-step, 0), (0, step), (0, -step)):
                     p = q[1] + np.array([dx, dy])
-                    if (dx or dy) and (at_door or not ok.contains(Point(p)) or self.stand.contains(Point(p)) or not self.free(p, q[2], .15)): continue
-                    for z in ((q[2],) if dx or dy else (1.22, 1.30, 1.40) if self.big < 3.5 else (1.30, 1.40, 1.50) if self.big < 5 else (1.46, 1.52, 1.60)): T += [(m[0], p, z, *m[1:]) for m in self.look(p, z, np.array([q[3] + t * math.pi / 180 for t in (0, turn, -turn)]), LENS, tuple(k for k in self.shifts if abs(k - q[5]) < .08), 56, 42)]
+                    if (dx or dy) and (at_door or not ok.contains(Point(p)) or self.stand.contains(Point(p)) or not self.free(p, q[2], .15 if q[2] >= 1.2 else .08)): continue
+                    k = q[6]["back"]
+                    if k and not (dx or dy): T += [(m[0], p, q[2], *m[1:]) for j in (k - step, k + step) if j > .1 for m in self.look(p, q[2], np.array([q[3]]), (q[4],), (q[5],), 56, 42, j)]
+                    for z in ((q[2],) if dx or dy else (1.22, 1.30, 1.40) if self.big < 3.5 else (1.30, 1.40, 1.50) if self.big < 5 else (1.46, 1.52, 1.60)):
+                        if q[2] < 1.2: z = q[2]          # under a low roof
+                        T += [(m[0], p, z, *m[1:]) for m in self.look(p, z, np.array([q[3] + t * math.pi / 180 for t in (0, turn, -turn)]), LENS, tuple(j for j in self.shifts if abs(j - q[5]) < .08), 56, 42, k)]
                 b = max(T, key=lambda m: m[0])
                 if b[0] <= q[0] + .004 and _: break
                 q = b
         near = round((q[3] - self.turn) / (math.pi / 2)) * math.pi / 2 + self.turn          # almost square to a wall: square
-        if abs(q[3] - near) < .03: q = max(((m[0], q[1], q[2], *m[1:]) for m in self.look(q[1], q[2], np.array([near]), (q[4],), (q[5],), 56, 42)), key=lambda m: m[0])
+        if abs(q[3] - near) < .03: q = max(((m[0], q[1], q[2], *m[1:]) for m in self.look(q[1], q[2], np.array([near]), (q[4],), (q[5],), 56, 42, q[6]["back"])), key=lambda m: m[0])
         return q
 
 
@@ -252,17 +265,18 @@ def rooms(S, site, items, uniq, made=None, tell=print, sheet=None):
         if q.open(): tell(f"  ! {field(u, 'name')} ({r.key}) has no ceiling: outside, no picture"); continue
         L = q.best()
         if not L: tell(f"  ! {field(u, 'name')}: no place for a camera"); continue
-        m, p, z, yaw, lens, shift, note, G, C = L[0]; d = np.array([math.cos(yaw), math.sin(yaw)]); e = f.out([p, p + d]); out[field(u, "name")] = room_view(S, F, q, L[0], tuple(e[0]), tuple(e[1]), r.z0 + z + f.dz); sheet is None or sheet.append((field(u, "name"), glance(q.S, out[field(u, "name")], f, f.dz)))
+        m, p, z, yaw, lens, shift, note, G, C = L[0]; d = np.array([math.cos(yaw), math.sin(yaw)]); e = f.out([p - d * note["back"], p - d * note["back"] + d]); out[field(u, "name")] = room_view(S, F, q, L[0], tuple(e[0]), tuple(e[1]), r.z0 + z + f.dz); sheet is None or sheet.append((field(u, "name"), glance(q.S, out[field(u, "name")], f, f.dz)))
         tell(f"  {field(u, 'name'):22s} {m:5.2f}  at ({p[0]:.2f}, {p[1]:.2f}) {math.degrees(yaw) % 360:5.0f} deg, {lens} mm, {shift:+.2f}, {note} {q.about(G, C)}  {time.time() - t:.0f} s")
     return out
 
 
 def room_view(S, F, q, b, e, to, z):
-    m, p, up, yaw, lens, shift, *_ = b; r = q.r; light = sum(g.w * (g.z1 - g.z0) for g in q.windows); d = to[0] - e[0], to[1] - e[1]; more = q.others(p, up, yaw, lens, shift)
+    m, p, up, yaw, lens, shift, note, *_ = b; back = round(note["back"], 3); r = q.r; light = sum(g.w * (g.z1 - g.z0) for g in q.windows); d = to[0] - e[0], to[1] - e[1]; more = q.others(p, up, yaw, lens, shift, back)
     v = dict(eye=(round(float(e[0]), 3), round(float(e[1]), 3), round(float(z), 3)), to=(round(float(e[0] + 3 * d[0]), 3), round(float(e[1] + 3 * d[1]), 3), round(float(z), 3)), lens=lens, shift=shift, hour=sun_in(S, F, r, yaw, lens) if light else 12.0, ev=4.4 if light > 1 else 6.0, white=4900 if light > 1 else 4500, lamps=True, room=",".join([r.key, *more]), looks=compass(d, S.NORTH), mark=round(float(m), 2))
     if light > .06 * q.big: v["dim"] = .45                       # daylight leads, the lamps only warm it
     elif light > .02 * q.big: v["dim"] = .8
     if light < .06 * q.big: v["more"] = 2
+    if back: v["clip"] = back          # a small room: the camera stands behind the wall and sees only what lies beyond this distance
     return v
 
 
@@ -270,7 +284,7 @@ def glance(scene, view, frame, dz=0.0, px=480):
     """a quick picture of what a camera sees, without Blender: light grey building, blue panes, brown doors, coloured furniture"""
     from PIL import Image
     n, m = px, round(px * view.get("ratio", RATIO)); e, to = (np.asarray(view[k], float) for k in ("eye", "to")); (p, q) = frame.into([e[:2], to[:2]]); E = np.array([*p, e[2] - dz]); d = np.array([*(q - p), 0.0 if view.get("level", True) else to[2] - e[2]]); d /= np.linalg.norm(d); s = np.cross(d, (0, 0, 1)); s /= np.linalg.norm(s); up = np.cross(s, d); t = WIDE / 2 / view.get("lens", 24)
-    u = np.linspace(-t, t, n); v = np.linspace(t * m / n, -t * m / n, m) + view.get("shift", 0) * 2 * t * m / n; D = (d + s * u[None, :, None] + up * v[:, None, None]).reshape(-1, 3); w, z = scene.hit(E, D); f, _ = scene.rays.hit(np.broadcast_to(E, D.shape), D); N = scene.rays.normals[f]; shade = .45 + .55 * np.abs(N @ np.array([.45, .35, .82])); names = [k for _, k in scene.what] + ["none"]; g = np.random.default_rng(4); pal = np.array([dict(glass=(150, 190, 225), none=(205, 222, 240), door=(170, 130, 90), ground=(120, 150, 90), frame=(150, 120, 90)).get(k, tuple(g.integers(90, 235, 3)) if k == "thing" else (232, 230, 226)) for k in names]); return Image.fromarray(np.clip(pal[w] * shade[:, None], 0, 255).astype(np.uint8).reshape(m, n, 3))
+    u = np.linspace(-t, t, n); v = np.linspace(t * m / n, -t * m / n, m) + view.get("shift", 0) * 2 * t * m / n; D = (d + s * u[None, :, None] + up * v[:, None, None]).reshape(-1, 3); E = E + D * view.get("clip", 0); w, z = scene.hit(E, D); f, _ = scene.rays.hit(E, D); N = scene.rays.normals[f]; shade = .45 + .55 * np.abs(N @ np.array([.45, .35, .82])); names = [k for _, k in scene.what] + ["none"]; g = np.random.default_rng(4); pal = np.array([dict(glass=(150, 190, 225), none=(205, 222, 240), door=(170, 130, 90), ground=(120, 150, 90), frame=(150, 120, 90)).get(k, tuple(g.integers(90, 235, 3)) if k == "thing" else (232, 230, 226)) for k in names]); return Image.fromarray(np.clip(pal[w] * shade[:, None], 0, 255).astype(np.uint8).reshape(m, n, 3))
 
 
 # ------------------------------------------------------------------ outside
@@ -441,14 +455,14 @@ def layout(f):
 
 def all(p, again=False, tell=print):
     """{name: view} of a whole project in the order of its pictures: five outside, every different floor from above (floor_<name>, made by dress/floors.py), every different room. Found once and kept in <work>/cams.json (quick pictures of them: cams_outside.jpg, cams_rooms.jpg), so every style has the same cameras;
-    an entry of the same name in projects/<p>/views.py wins. again: True, or only "outside" or "rooms" """
+    an entry of the same name in projects/<p>/views.py wins. again: True, or only "outside" or "rooms", or a list of rooms by name"""
     hand = importlib.import_module(f"projects.{p}.views").VIEWS; hand = hand.hand if isinstance(hand, Views) else hand; f = file(p); old = json.load(open(f)) if os.path.exists(f) else None; V = old["views"] if old else {}; S = None
     if again or not old:
         from . import floors, whole
-        room_free(); S = importlib.import_module(f"projects.{p}.scene"); site = S.site(); U = whole.unique(site, S); part = again if old and again in ("outside", "rooms") else None; quick = []; land = old["land"] if old else {}; O = {n: v for n, v in V.items() if not v.get("room") and "eye" in v}; R = {n: v for n, v in V.items() if v.get("room")}
+        room_free(); S = importlib.import_module(f"projects.{p}.scene"); site = S.site(); U = whole.unique(site, S); part = again if old and again in ("outside", "rooms") else "rooms" if old and isinstance(again, (list, tuple)) else None; U = [u for u in U if field(u, "name") in again] if isinstance(again, (list, tuple)) else U; quick = []; land = old["land"] if old else {}; O = {n: v for n, v in V.items() if not v.get("room") and "eye" in v}; R = {n: v for n, v in V.items() if v.get("room")}
         if part != "rooms":
             import bpy; bpy.ops.wm.read_factory_settings(use_empty=True); g = S.garden(); O = outside(S, site, g, hand, tell, quick); contact(quick, f[:-5] + "_outside.jpg", 3); wkt = lambda k: g[k].wkt if g.get(k) is not None and hasattr(g[k], "wkt") else ""; land = dict(plot=wkt("plot"), streets=wkt("streets") or wkt("road"), houses=[list(map(float, q)) for q in g.get("houses", [])])
-        if part != "outside": quick = []; R = rooms(S, site, whole.items(S, site), U, tell=tell, sheet=quick); contact(quick, f[:-5] + "_rooms.jpg")
+        if part != "outside": quick = []; Q = rooms(S, site, whole.items(S, site), U, tell=tell, sheet=quick); contact(quick, f[:-5] + ("_some" if isinstance(again, (list, tuple)) else "_rooms") + ".jpg"); R = {n: Q.get(n, R.get(n)) for n in [field(u, "name") for u in whole.unique(site, S)] if n in Q or n in R} if isinstance(again, (list, tuple)) else Q
         V = {**O, **{q.view: dict(floor=q.name, same=list(q.same), looks="down") for q in floors.unique(site, S)}, **R}; tmp = f"{f}.{os.getpid()}"; json.dump(dict(views=V, land=land, layout=layout(f) if part != "outside" else old.get("layout", "")), open(tmp, "w"), indent=1); os.replace(tmp, f)
     elif old.get("layout", "") != layout(f): tell("  ! the furniture was laid out anew after the cameras were found: python3 -m dress.cams", p, "rooms")
     for n, v in V.items():
@@ -466,7 +480,14 @@ def knows(p, names):
 def keep_free(F, V):
     """no plant and no lamp of any style stands where a camera stands"""
     for v in V.values():
-        if v.get("room") and (r := F.rooms.get(v["room"].split(",")[0])): F.hold(r, *map(float, F.f.into([v["eye"][:2]])[0]), .35)
+        if v.get("room") and (r := F.rooms.get(v["room"].split(",")[0])):
+            if v.get("clip"): g = frame_at(F, v); [F.hold(r, *map(float, g.interpolate(t, True).coords[0]), .2) for t in np.linspace(0, 1, max(2, int(g.length / .2)))]
+            else: F.hold(r, *map(float, F.f.into([v["eye"][:2]])[0]), .35)
+
+
+def frame_at(F, v):
+    """a camera that has stepped back: the line on the floor from which on it sees"""
+    e, to = F.f.into([v["eye"][:2], v["to"][:2]]); d = (to - e) / np.linalg.norm(to - e); s = np.array([d[1], -d[0]]) * WIDE / 2 / v.get("lens", 24) * v["clip"]; m = e + d * v["clip"]; return LineString([m - s, m + s])
 
 
 def before(F, V, names, say=print):
@@ -477,6 +498,11 @@ def before(F, V, names, say=print):
         v = V[n]
         if not v.get("room"): continue
         e, to = F.f.into([v["eye"][:2], v["to"][:2]]); z = v["eye"][2] - F.f.dz; a = math.atan2(*(to - e)[::-1]); h = math.atan(WIDE / 2 / v.get("lens", 24)); near = Polygon([e] + [e + .75 * np.array([math.cos(t), math.sin(t)]) for t in np.linspace(a - h, a + h, 9)])
+        if v.get("clip"):                                       # nothing may be cut by the frame it looks through
+            g = frame_at(F, v); h = v["clip"] * WIDE * RATIO / v.get("lens", 24); lo, hi = z + h * (v.get("shift", 0) - .5), z + h * (v.get("shift", 0) + .5)
+            for name, foot, z0, z1 in L:
+                if z0 < hi - .01 and z1 > lo + .01 and foot.intersection(g).length > .02: n_ += 1; say(f"  ! camera {n}: {name} is cut by the frame")
+            continue
         for name, foot, z0, z1 in L:
             part = foot.intersection(near).area
             if z0 - .1 < z < z1 + .1 and (foot.distance(Point(e)) < .12 or part > .05): n_ += 1; say(f"  ! camera {n}: {name} {foot.distance(Point(e)) * 100:.0f} cm before the lens")
@@ -531,7 +557,7 @@ class Sheet:
         if cone:
             P = [e]
             for t in np.linspace(a - half, a + half, 61):
-                l = LineString([e, e + np.array([math.cos(t), math.sin(t)]) * far]); k = l.intersection(reach) if reach is not None else None; hit = Point(e).distance(k) if k is not None and not k.is_empty else far; P.append(e + np.array([math.cos(t), math.sin(t)]) * min(far, hit))
+                g = v.get("clip", 0) / math.cos(t - a); l = LineString([e + np.array([math.cos(t), math.sin(t)]) * g, e + np.array([math.cos(t), math.sin(t)]) * max(far, g + .3)]); k = l.intersection(reach) if reach is not None else None; hit = Point(e).distance(k) if k is not None and not k.is_empty else far; P.append(e + np.array([math.cos(t), math.sin(t)]) * min(far, hit))
             C = Polygon(P).buffer(0); self.cones.append(C); self.c.poly(C, RED, None, 1, .20); [(self.c.line([P[0], P[i]], RED, 1 * K), self.full.append(LineString([P[0], P[i]]).buffer(3 * K / s))) for i in (1, -1)]
         if at is not None: self.c.line([e, q], RED, K)
         o = q + d * r; t = q + d * (r + 30 * K / s); self.c.line([o, t], RED, 3 * K); u = np.array([-d[1], d[0]]); self.c.fill([[t + d * 13 * K / s, t + u * 8 * K / s, t - u * 8 * K / s]], RED); self.c.dot(q, RED, 13 * K); self.c.text(tuple(q), str(n), (255, 255, 255), (15 if n < 10 else 13) * K, anchor="mm"); self.full.append(Point(q).buffer(r + 3 * K / s)); self.full.append(LineString([o, t + d * 13 * K / s]).buffer(8 * K / s))
@@ -592,7 +618,7 @@ def where(p, names, folder, tell=print):
                 if H.K[r.key] not in ("shaft",): s.word(out(r.area), whole.word(H, r).replace("_", " ").capitalize().replace("Wc", "WC"), F, 15)
         solid = lambda s: s.g(out(unary_union([wall, door, glass, frame]).buffer(.07, join_style=2).buffer(-.06, join_style=2)))
         for n in mine:
-            v = V[n]; r = H.rooms[v["room"].split(",")[0]]; s = paper(f"{nr[n]}  {T[n]}", f"{far(v)}   ·   eye height {low(v, r):.2f} m   ·   lens {v['lens']:g} mm", v["room"].split(",")); s.camera(v, nr[n], solid(s), 30); labels(s); done.append(s.save(f"{folder}/{names[n]}.png"))
+            v = V[n]; r = H.rooms[v["room"].split(",")[0]]; s = paper(f"{nr[n]}  {T[n]}", f"{far(v)}   ·   eye height {low(v, r):.2f} m   ·   lens {v['lens']:g} mm" + ("   ·   from behind the wall" if v.get("clip") else ""), v["room"].split(",")); s.camera(v, nr[n], solid(s), 30); labels(s); done.append(s.save(f"{folder}/{names[n]}.png"))
         s = paper("All cameras: " + ", ".join(title("floor_" + k)[:-11] for k in sorted(q.storeys, key=H.storeys.index)).replace(" floor,", ","), "the numbers are those of the pictures"); crowd(s, [(V[n], nr[n]) for n in mine], solid(s)); labels(s); done.append(s.save(f"{folder}/all_cameras_{q.name}.png"))
         if view: s = paper(f"{nr[view]}  {T[view]}", "seen from straight above, as the plan lies here"); crowd(s, [(V[n], nr[n]) for n in mine], solid(s)); labels(s); done.append(s.save(f"{folder}/{names[view]}.png"))
     done += ground(p, S, site, V, names, nr, T, land, folder, far)
@@ -641,5 +667,5 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if len(a) > 1 and a[1] == "where": from .package import number; where(a[0], number(a[0]), a[2])
     else:
-        V = all(a[0], again=next((k for k in ("outside", "rooms") if k in a), "again" in a))
+        V = all(a[0], again=a[2].split(",") if len(a) > 2 and a[1] == "rooms" else next((k for k in ("outside", "rooms") if k in a), "again" in a))
         for n, v in V.items(): print(f"  {n:24s} looks {v['looks']:11s} " + (f"{v['lens']} mm  shift {v['shift']:+.2f}  {v['hour']} h  mark {v.get('mark', 0)}" if "eye" in v else ", ".join(v["same"])))

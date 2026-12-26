@@ -177,8 +177,8 @@ def _roofs(site, group, f, dz):
 
 
 # ------------------------------------------------------------------ the camera
-def place(site, group, f, points=None, turn=None):
-    """the camera straight over a floor (turn: one for the whole building, see turned) -> dict(eye, turn, lens, wide, high). turn: degrees, against the clock, from the x axis of the world to the right-hand side of the picture; up in the picture is turn + 90. wide, high: metres of the floor the picture holds"""
+def place(site, group, f, points=None, turn=None, ratio=RATIO):
+    """the camera straight over a floor (turn: one for the whole building, see turned) -> dict(eye, turn, lens, wide, high). turn: degrees, against the clock, from the x axis of the world to the right-hand side of the picture; up in the picture is turn + 90. wide, high: metres of the floor the picture holds; ratio: height of the picture / its width (see shaped)"""
     fr = site["frames"][group]; dz = fr.dz if fr is not None else 0.0; out = (lambda q: fr.out(q)) if fr is not None else np.asarray
     if points is None: q = np.vstack([np.asarray(g.exterior.coords) for g in getattr(f.hull, "geoms", [f.hull])]); q = out(q); points = np.vstack([np.c_[q, np.full(len(q), z + dz)] for z in (f.z0, f.z0 + f.cut)])
     W = []; R = [r for r in site["rooms"][group] if r.key in f.keys]
@@ -186,14 +186,19 @@ def place(site, group, f, points=None, turn=None):
         c = out(np.asarray(r.area.simplify(.02).exterior.coords)); d = np.diff(c, axis=0); W += zip(np.degrees(np.arctan2(d[:, 1], d[:, 0])) % 90, np.hypot(*d.T))
     A, L = np.array(W).T; off = lambda b: (A - b + 45) % 90 - 45; base = max(np.arange(0, 90, .5), key=lambda b: (L * (np.abs(off(b)) < 1)).sum()); k = np.abs(off(base)) < 1.2; base = float(base + (off(base)[k] * L[k]).sum() / L[k].sum()); t = 18 / LENS * (1 - 2 * MARGIN); best = None; P = np.asarray(points, float)
     for a in [base + 90 * k for k in range(4)] if turn is None else [turn]:
-        a = (a + 180) % 360 - 180; c, s = math.cos(math.radians(a)), math.sin(math.radians(a)); X, Y, Z = P[:, 0] * c + P[:, 1] * s, P[:, 1] * c - P[:, 0] * s, P[:, 2]; lx, hx, ly, hy = (-X + t * Z).max(), (X + t * Z).max(), (-Y + t * RATIO * Z).max(), (Y + t * RATIO * Z).max(); d = max((lx + hx) / (2 * t), (ly + hy) / (2 * t * RATIO)); cx, cy = (hx - lx) / 2, (hy - ly) / 2
+        a = (a + 180) % 360 - 180; c, s = math.cos(math.radians(a)), math.sin(math.radians(a)); X, Y, Z = P[:, 0] * c + P[:, 1] * s, P[:, 1] * c - P[:, 0] * s, P[:, 2]; lx, hx, ly, hy = (-X + t * Z).max(), (X + t * Z).max(), (-Y + t * ratio * Z).max(), (Y + t * ratio * Z).max(); d = max((lx + hx) / (2 * t), (ly + hy) / (2 * t * ratio)); cx, cy = (hx - lx) / 2, (hy - ly) / 2
         if best is None or d < best[0] * .985 or d < best[0] * 1.015 and abs(a) < abs(best[1]) - 1: best = (d, a, cx * c - cy * s, cx * s + cy * c)          # as large as it can be; of two that are equal the one that stands as it is drawn
-    d, a, x, y = best; h = d - (f.z0 + f.cut + dz); return dict(eye=(float(x), float(y), float(d)), turn=round(float(a), 2), lens=LENS, wide=36 / LENS * h, high=36 / LENS * h * RATIO)
+    d, a, x, y = best; h = d - (f.z0 + f.cut + dz); return dict(eye=(float(x), float(y), float(d)), turn=round(float(a), 2), lens=LENS, wide=36 / LENS * h, high=36 / LENS * h * ratio)
 
 
 def turned(site, group, floors):
     """one turn for all floors of a building: the one of its biggest floor"""
     return max((place(site, group, f) for f in floors), key=lambda q: q["wide"])["turn"]
+
+
+def shaped(site, group, floors, turn):
+    """the format of the pictures, one for all floors of a building: a floor that is almost square would fill only half of a wide one"""
+    w = lambda r: max(place(site, group, f, turn=turn, ratio=r)["wide"] for f in floors); full = w(1.0); return next((r for r in (9 / 16, 2 / 3, 3 / 4, .88) if w(r) < 1.05 * full), 1.0)
 
 
 def camera(f, q):
@@ -324,10 +329,10 @@ def pack(project, sty, out=None, names=None):
     made = build.Lock(dict(site, **open_corners(site, g, floors), world=w, cache=None, zone=zone, rules=[(glob.escape(p.full), "cut", "stair/floor") for p in w.parts if p.kind == "stair"] + [("*", "cut", "out/cut")] + list(site.get("rules", ()))), st).add(); mark("building")
     for o in made: o["only"] = who[o["part"]][0].view
     if held(site, g, w, who, made, floors): raise SystemExit("the cut building is not the clay: no picture")
-    mark("test"); render.settings(sc); F = furnish.Furnish(site, g, its, st); mark("windows and doors"); fill(F, [k for f in floors for k in f.keys if site["kinds"][k] not in ("lift", "shaft")]); mark("furniture"); check.clashes(F); mark("clashes"); clear(F, floors); lifts(F, floors); note = {}; turn = turned(site, g, floors)
+    mark("test"); render.settings(sc); F = furnish.Furnish(site, g, its, st); mark("windows and doors"); fill(F, [k for f in floors for k in f.keys if site["kinds"][k] not in ("lift", "shaft")]); mark("furniture"); check.clashes(F); mark("clashes"); clear(F, floors); lifts(F, floors); note = {}; turn = turned(site, g, unique(site, S)); ratio = shaped(site, g, unique(site, S), turn)
     for f in floors:
-        P = np.vstack([_points(o) for o in made if o["only"] == f.view]); q = place(site, g, f, P[P[:, 2] > f.z0 - UNDER + dz - .01], turn); camera(f, q); light(f, q); base(site, g, f, dz)
-        note[f.view] = dict(world="sky floors", ev=0.0, white=None, look="AgX - Medium High Contrast", lamps=False, ratio=RATIO, nd=1.0, held=True, inside=False, more=1, meter=True, above=PAPER, bright=0, dim=0.0, inner=1.0, sun=1.0, floor=dict(name=f.name, same=f.same, cut=f.cut, **q))
+        P = np.vstack([_points(o) for o in made if o["only"] == f.view]); q = place(site, g, f, P[P[:, 2] > f.z0 - UNDER + dz - .01], turn, ratio); camera(f, q); light(f, q); base(site, g, f, dz)
+        note[f.view] = dict(world="sky floors", ev=0.0, white=None, look="AgX - Medium High Contrast", lamps=False, ratio=ratio, nd=1.0, held=True, inside=False, more=1, meter=True, above=PAPER, bright=0, dim=0.0, inner=1.0, sun=1.0, floor=dict(name=f.name, same=f.same, cut=f.cut, **q))
     bpy.data.texts.new("views").write(json.dumps(note)); mark("light"); out = out or f"{site['out']}/render/{sty}_floors.blend"; os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True); del F, made, w, who, its; gc.collect(); bpy.data.orphans_purge(do_recursive=True)
     for m in bpy.data.images: m.buffers_free()          # the pictures were opened to read their middle colour: five floors would need 8 GB
     bpy.ops.file.pack_all(); bpy.context.preferences.filepaths.save_version = 0; bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(out), compress=True); mark("saved")

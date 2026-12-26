@@ -1,6 +1,6 @@
 """Everything of one project in one go, from its finished clay to one zip.
     python3 -m dress.package <project> [style,style | all] [--again] [--width 2560] [--samples 120]      all steps
-    python3 -m dress.package <project> [styles] plans | pictures | models | sheets | zip                 one step
+    python3 -m dress.package <project> [styles] plans | scenes | pictures | models | sheets | zip        one step; "scenes" builds them before a pod is rented
 What comes out, in <work>/<project>/package/<project>/:
     1_outside/<style>/   five views round the building        2_clay/     the same five without any finish
     3_floors/<style>/    every different floor from above     4_rooms/<style>/   one picture of every different room
@@ -37,17 +37,9 @@ def number(p):
     return {n: f"{k + 1:02d}_{n.split('_', 1)[1] if n[:1].isdigit() else n}" + ("" if n.startswith("floor_") else f"_looking_{V[n]['looks']}") for k, n in enumerate(L)}
 
 
-def bundles(names, V, most=9):
-    """rooms that go into one scene: those of one floor together, no more than the memory of the card and of this machine takes"""
-    F = {}
-    for n in names: F.setdefault(V[n]["room"].split(",")[0].split("/")[0], []).append(n)
-    out_, last = [], []
-    for L in F.values():
-        for i in range(0, len(L), most):
-            q = L[i:i + most]
-            if len(last) + len(q) <= most: last += q
-            else: out_.append(last); last = q
-    return out_ + ([last] if last else [])
+def bundles(names, most=10):
+    """rooms that go into one scene: neighbours in the list, no more than the memory of the card and of this machine takes, all scenes about as full"""
+    n = -(-len(names) // most); return [names[len(names) * i // n:len(names) * (i + 1) // n] for i in range(n)]
 
 
 def jobs(p, styles, again=False):
@@ -60,13 +52,13 @@ def jobs(p, styles, again=False):
         if q:
             from . import floors
             for b in floors.bundles(p, q): J.append((s, "floors", b))          # five furnished floors at once would take 8 GB
-        for b in bundles([n for n in R["rooms"] if not have("rooms", s, n)], V): J.append((s, "rooms", b))
+        for b in bundles([n for n in R["rooms"] if not have("rooms", s, n)]): J.append((s, "rooms", b))
     return J
 
 
-def pack(p, k, job, tries=3):
+def pack(p, job, tries=3):
     """the scene of one job in one file. It waits for memory; one that was killed for lack of it is tried again"""
-    s, part, names = job; d = f"{out(p)}/package/scenes"; os.makedirs(d, exist_ok=True); f = f"{d}/{k:02d}_{s}_{part}.blend"; log = f[:-6] + ".log"; mod = "dress.floors" if part == "floors" else "dress.render"; todo = ",".join(dict.fromkeys(n.split("+")[0] for n in names))
+    s, part, names = job; d = f"{out(p)}/package/scenes"; os.makedirs(d, exist_ok=True); f = f"{d}/{s}_{part}_{names[0].split('+')[0]}.blend"; log = f[:-6] + ".log"; mod = "dress.floors" if part == "floors" else "dress.render"; todo = ",".join(dict.fromkeys(n.split("+")[0] for n in names))
     if os.path.exists(f) and os.path.exists(f + ".ok") and open(f + ".ok").read() == todo and os.path.getmtime(f) > max(os.path.getmtime(q) for q in [f"{ROOT}/styles/{s}.yaml", *glob.glob(f"{ROOT}/projects/{p}/*.py"), *glob.glob(f"{ROOT}/dress/*.py")] if os.path.basename(q) not in ("package.py", "pod.py", "finals.py", "finish.py", "export.py")): return f
     for _ in range(tries):
         with LOCK:                                              # one after the other looks at the memory, or all of them start at once
@@ -101,8 +93,8 @@ def pictures(p, styles, width=2560, samples=120, again=False, rows=2):
     from . import pod
     J = jobs(p, styles, again); say(f"{p}: {sum(len(j[2]) for j in J)} pictures in {len(J)} scenes"); Q = queue.Queue(maxsize=3); bad = []; cards = pod.here().get("cards", 1) if os.path.exists(pod.KEEP) else 1
     if J and not os.path.exists(pod.KEEP): raise SystemExit("no pod is running: python3 -m dress.pod start --minutes 240 --cards 2 --why ..")
-    def make(k):
-        f = pack(p, k, J[k]); Q.put((f, J[k])) if f else bad.append(J[k])
+    def make(j):
+        f = pack(p, j); Q.put((f, j)) if f else bad.append(j)
     def take():
         while (q := Q.get()) is not None:
             for last in (False, True):
@@ -111,10 +103,16 @@ def pictures(p, styles, width=2560, samples=120, again=False, rows=2):
                     say(f"  {q[1][0]} {q[1][1]}: {type(e).__name__} {str(e)[:160]}")
                     if last: bad.append(q[1])
     T = [threading.Thread(target=take, daemon=True) for _ in range(cards)]; [t.start() for t in T]
-    with ThreadPoolExecutor(rows) as ex: list(ex.map(make, range(len(J))))
+    with ThreadPoolExecutor(rows) as ex: list(ex.map(make, J))
     [Q.put(None) for _ in T]; [t.join() for t in T]
     if bad: say("STILL MISSING:", *[f"{s} {part}" for s, part, _ in bad])
     return not bad
+
+
+def scenes(p, styles, again=False, rows=2):
+    """all scenes before a pod runs: it costs money while it waits. They stay on the disk (about 3 GB a style) until their pictures are there"""
+    J = jobs(p, styles, again); say(f"{p}: {sum(len(j[2]) for j in J)} pictures in {len(J)} scenes")
+    with ThreadPoolExecutor(rows) as ex: return all(list(ex.map(lambda j: pack(p, j), J)))
 
 
 def plans(p):
@@ -141,7 +139,7 @@ def sheets(p, styles, w=1280):
         for n in R[part]:
             I = [(label(s), f"{H}/{PARTS[part]}/{s}/{N[n]}.jpg") for s in styles] + ([("Clay", f"{H}/{PARTS['clay']}/{N[n]}.jpg")] if part == "outside" else []); I = [q for q in I if os.path.exists(q[1])]
             if not I: continue
-            cols = 1 if len(I) == 1 else 2; h = round(w * 9 / 16); g, b, top = 24, 54, 92; q = f"{H}/5_directions/{N[n]}.png"; P = Image.open(q).convert("RGB") if os.path.exists(q) else None; cell = I + ([("", P)] if P else []); rows = -(-len(cell) // cols); im = Image.new("RGB", (cols * w + (cols + 1) * g, top + rows * (h + b) + g), "white"); D = ImageDraw.Draw(im); D.text((g, 24), N[n][3:].replace("_", " ").capitalize(), font=font(42), fill="#222222")
+            cols = 1 if len(I) == 1 else 2; q = Image.open(I[0][1]).size; h = round(w * q[1] / q[0]); g, b, top = 24, 54, 92; q = f"{H}/5_directions/{N[n]}.png"; P = Image.open(q).convert("RGB") if os.path.exists(q) else None; cell = I + ([("", P)] if P else []); rows = -(-len(cell) // cols); im = Image.new("RGB", (cols * w + (cols + 1) * g, top + rows * (h + b) + g), "white"); D = ImageDraw.Draw(im); D.text((g, 24), N[n][3:].replace("_", " ").capitalize(), font=font(42), fill="#222222")
             for k, (t, f) in enumerate(cell):
                 x, y = g + k % cols * (w + g), top + k // cols * (h + b)
                 if t: im.paste(Image.open(f).convert("RGB").resize((w, h), Image.LANCZOS), (x, y)); D.text((x + 2, y + h + 8), t, font=font(28), fill="#333333")
@@ -171,8 +169,9 @@ def pack_zip(p, styles):
 if __name__ == "__main__":
     a = sys.argv[1:]; o = {}; r = []
     while a: q = a.pop(0); o.update({q[2:]: True if q == "--again" else a.pop(0)}) if q.startswith("--") else r.append(q)
-    STEP = ("plans", "pictures", "models", "sheets", "zip"); p = r[0]; steps = [q for q in r[1:] if q in STEP] or STEP; st = [q for q in r[1:] if q not in STEP]; styles = STYLES if not st or st[0] == "all" else st[0].split(","); again = "again" in o
+    STEP = ("plans", "scenes", "pictures", "models", "sheets", "zip"); p = r[0]; steps = [q for q in r[1:] if q in STEP] or STEP; st = [q for q in r[1:] if q not in STEP]; styles = STYLES if not st or st[0] == "all" else st[0].split(","); again = "again" in o
     if "plans" in steps: plans(p)
+    if "scenes" in steps: scenes(p, styles, again)
     ok = pictures(p, styles, int(o.get("width", 2560)), int(o.get("samples", 120)), again) if "pictures" in steps else True
     if "models" in steps: models(p, styles, again)
     if "sheets" in steps: sheets(p, styles)

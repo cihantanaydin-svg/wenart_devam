@@ -33,11 +33,12 @@ FAR = "streets", "street", "land beside", "land behind", "far land"
 
 
 def clay(on, inside=False):
-    """the same camera on the bare building: everything that is not a part of the clay is hidden, one grey on all"""
+    """the same camera on the bare building: everything that is not a part of the clay is hidden, all in plaster: the building light, the land a shade darker so that it stands out, panes dark enough to read the windows"""
     vl = bpy.context.view_layer; m = bpy.data.materials.get("clay") or bpy.data.materials.new("clay")
-    if on: m.use_nodes = True; b = m.node_tree.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value = (.62, .60, .57, 1); b.inputs["Roughness"].default_value = .9
+    if on: m.use_nodes = True; b = m.node_tree.nodes["Principled BSDF"]; i = m.node_tree.nodes.get("shade") or m.node_tree.nodes.new("ShaderNodeObjectInfo"); i.name = "shade"; m.node_tree.links.new(i.outputs["Color"], b.inputs["Base Color"]); b.inputs["Roughness"].default_value = .9
     vl.material_override = m if on else None
     for o in bpy.data.objects:
+        if on and o.type == "MESH": w = o.name if o.get("part") is None else o.get("kind", ""); o.color = (.62, .60, .57, 1) if inside else (.17, .20, .23, 1) if w == "glass" else (.40, .385, .36, 1) if w in ("frame", "door", "guard") else (.27, .265, .255, 1) if w in ("ground", "water") or w.startswith(FAR) else (.36, .35, .335, 1) if w == "paving" else (.66, .64, .605, 1)
         if on and not inside and o.type == "MESH" and o.name.startswith(FAR): continue          # the ground goes on where the clay ends, grey as everything
         if on and o.type in ("MESH", "EMPTY") and (o.get("part") is None or inside and "glass" in o.get("full", "")): o["was"] = int(o.hide_render); o.hide_render = True
         elif not on and "was" in o: o.hide_render = bool(o["was"]); del o["was"]
@@ -119,13 +120,16 @@ for name in views:
             g = meter(sc, q, out, (g[2], g[3], g[5]))
         if g:
             if g[3] > 3000: sc.cycles.samples = int(sc.cycles.samples * 1.8)          # leaves behind a pane are the last thing to come out of the noise
-            if q.get("inside"):                                  # a lamp beside a wall in green garden light turns the wall pink: its colour is set so that after the white balance it is a soft warm white; where no daylight stands beside it, almost white, or the whole room turns beige
-                t = [a * b for a, b in zip(g[1], (1.0, .93, .74) if g[3] > 300 else (1.0, .965, .89))]; t = [v / (.2126 * t[0] + .7152 * t[1] + .0722 * t[2]) for v in t]
-                for o in bpy.data.objects:
-                    if o.type == "LIGHT" and "lamp" in o and not o.get("out"): o.data.use_temperature = False; o.data.color = t
-                for m in bpy.data.materials:                     # and the glass and the fabric that glow
-                    if m.get("glow") is None or m.get("out"): continue
-                    for l in [l for n in m.node_tree.nodes if n.type == "BLACKBODY" for l in n.outputs[0].links]: gel.append((m.node_tree, l.from_socket, l.to_socket)); s_ = l.to_socket; m.node_tree.links.remove(l); s_.default_value = (*t, 1)
+            if q.get("inside"):                                  # a lamp beside a wall in green garden light turns the wall pink: its colour is set so that after the white balance it is a soft warm white
+                def tint(t):
+                    t = [v / (.2126 * t[0] + .7152 * t[1] + .0722 * t[2]) for v in t]
+                    for o in bpy.data.objects:
+                        if o.type == "LIGHT" and "lamp" in o and not o.get("out"): o.data.use_temperature = False; o.data.color = t
+                    for m in bpy.data.materials:                     # and the glass and the fabric that glow
+                        if m.get("glow") is None or m.get("out"): continue
+                        for l in [l for n in m.node_tree.nodes if n.type == "BLACKBODY" for l in n.outputs[0].links]: gel.append((m.node_tree, l.from_socket, l.to_socket)); s_ = l.to_socket; m.node_tree.links.remove(l); s_.default_value = (*t, 1)
+                if g[3] > 300: tint([a * b for a, b in zip(g[1], (1.0, .93, .74))])
+                else: tint((1, 1, 1)); g = meter(sc, q, out, (g[2], g[3], g[5]) if g[3] else None) or g          # only lamps shine here: they are white and the light is measured with them. A lamp in the colour of the walls it lights would warm them twice: white tiles turn beige, white fronts pink
             vs.exposure = g[0]; vs.use_white_balance = True; vs.white_balance_whitepoint = g[1]
             for m in bpy.data.materials:
                 if m.node_tree and "view" in m.node_tree.nodes: m.node_tree.nodes["view"].outputs[0].default_value = g[2]
