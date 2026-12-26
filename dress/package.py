@@ -1,5 +1,5 @@
 """Everything of one project in one go, from its finished clay to one zip.
-    python3 -m dress.package <project> [style,style | all] [--again] [--width 2560] [--samples 120]      all steps
+    python3 -m dress.package <project> [style,style | all] [--again] [--width 2560] [--samples 100]      all steps
     python3 -m dress.package <project> [styles] plans | scenes | pictures | models | sheets | zip        one step; "scenes" builds them before a pod is rented
 What comes out, in <work>/<project>/package/<project>/:
     1_outside/<style>/   five views round the building        2_clay/     the same five without any finish
@@ -59,7 +59,7 @@ def jobs(p, styles, again=False):
 def pack(p, job, tries=3):
     """the scene of one job in one file. It waits for memory; one that was killed for lack of it is tried again"""
     s, part, names = job; d = f"{out(p)}/package/scenes"; os.makedirs(d, exist_ok=True); f = f"{d}/{s}_{part}_{names[0].split('+')[0]}.blend"; log = f[:-6] + ".log"; mod = "dress.floors" if part == "floors" else "dress.render"; todo = ",".join(dict.fromkeys(n.split("+")[0] for n in names))
-    if os.path.exists(f) and os.path.exists(f + ".ok") and open(f + ".ok").read() == todo and os.path.getmtime(f) > max(os.path.getmtime(q) for q in [f"{ROOT}/styles/{s}.yaml", *glob.glob(f"{ROOT}/projects/{p}/*.py"), *glob.glob(f"{ROOT}/dress/*.py")] if os.path.basename(q) not in ("package.py", "pod.py", "finals.py", "finish.py", "export.py")): return f
+    if os.path.exists(f) and os.path.exists(f + ".ok") and open(f + ".ok").read() == todo and os.path.getmtime(f) > max(os.path.getmtime(q) for q in [f"{ROOT}/styles/{s}.yaml", f"{out(p)}/cams.json", *glob.glob(f"{ROOT}/projects/{p}/*.py"), *glob.glob(f"{ROOT}/dress/*.py")] if os.path.basename(q) not in ("package.py", "pod.py", "finals.py", "finish.py", "export.py", "shot.py", "cams.py", "pages.py")): return f
     for _ in range(tries):
         with LOCK:                                              # one after the other looks at the memory, or all of them start at once
             while free() < 6.5: time.sleep(5)
@@ -88,7 +88,7 @@ def shoot(p, f, job, width, samples):
     say(f"{s} {part}: {len(names)} pictures in {time.time() - t:.0f} s")
 
 
-def pictures(p, styles, width=2560, samples=120, again=False, rows=2):
+def pictures(p, styles, width=2560, samples=100, again=False, rows=2):
     """scenes are packed here, `rows` at a time, while the pod renders those that are ready"""
     from . import pod
     J = jobs(p, styles, again); say(f"{p}: {sum(len(j[2]) for j in J)} pictures in {len(J)} scenes"); Q = queue.Queue(maxsize=3); bad = []; cards = pod.here().get("cards", 1) if os.path.exists(pod.KEEP) else 1
@@ -172,7 +172,7 @@ if __name__ == "__main__":
     STEP = ("plans", "scenes", "pictures", "models", "sheets", "zip"); p = r[0]; steps = [q for q in r[1:] if q in STEP] or STEP; st = [q for q in r[1:] if q not in STEP]; styles = STYLES if not st or st[0] == "all" else st[0].split(","); again = "again" in o
     if "plans" in steps: plans(p)
     if "scenes" in steps: scenes(p, styles, again)
-    ok = pictures(p, styles, int(o.get("width", 2560)), int(o.get("samples", 120)), again) if "pictures" in steps else True
+    ok = pictures(p, styles, int(o.get("width", 2560)), int(o.get("samples", 100)), again) if "pictures" in steps else True
     if "models" in steps: models(p, styles, again)
     if "sheets" in steps: sheets(p, styles)
     if "zip" in steps: pack_zip(p, styles)

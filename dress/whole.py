@@ -818,6 +818,14 @@ def room_stairs(F, r, its):
         for y in np.arange(y0 + .4, y1, .3):
             if inner.contains(Point(x, y)) and all(math.dist((x, y), p) > 1.5 for p in put) and all(h and abs(h[0] - .5) < .05 for a, b in ((0, 0), (.13, 0), (-.13, 0), (0, .13), (0, -.13)) for h in [F.ray((x + a, y + b, r.z1 - .5), (0, 0, 1), 1.2)]): put.append((x, y))
     if put: F.spots(r, put, 3300)
+    else:                                                       # no flat ceiling, as under a roof: two lamps on the walls
+        from .shapes import Group
+        from . import ware
+        n = 0
+        for e, t0, t1 in F.free_walls(r, .5):
+            p = e[0] + (e[1] - e[0]) / np.linalg.norm(e[1] - e[0]) * (t0 + t1) / 2; z = next((z for z in (1.95, 1.75, 1.55) if (s := F.flat(p, e[2], r.z0 + z, .25, .5)) and (h := F.ray((*(p + e[2] * .15), r.z0 + z), (0, 0, 1), 9)) and h[0] > .25 and F.ray((*(p + e[2] * .05), r.z0 + z), (*e[2], 0), .7) is None), None)
+            if z: g = Group("wall lamp"); ware.sconce(g, F.S, F.D.get("sconce", "tube"), watt=16); F.stick(g, s, r.z0 + z); n += 1
+            if n == 2: break
 
 
 def room_store(F, r, its):

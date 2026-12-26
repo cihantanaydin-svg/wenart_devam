@@ -1,8 +1,8 @@
 # WenArt: from the finished clay of a site to photorealistic pictures, in several styles
 
-**Goal now.** Input: the accurate clay of a building (`projects/<p>/`, eight finished projects). Output: photorealistic pictures of it, outside and inside, with
-all the details, in six styles (Scandinavian, Japandi, Modern minimal, Mediterranean, Classic, Industrial). Between two styles only furniture, decor and
-materials change. **The building never changes.** The user reads short, simple English and wants pictures first.
+**Goal now.** Input: a drawing (DWG), or the finished clay of a building (`projects/<p>/`). Output: one zip with photorealistic pictures of it: one of every different room, five outside, five of the clay, every different floor from straight above,
+all in six styles (Scandinavian, Japandi, Modern minimal, Mediterranean, Classic, Industrial) unless the user names one; for every picture a plan that shows where it was taken from and which way it looks; the finished building per style as .blend and .glb.
+Between two styles only furniture, decor and materials change. **The building never changes.** The user reads short, simple English and wants pictures first. Command: `/wenart <p> [style]` (`.claude/commands/wenart.md`, all steps in order).
 
 **Rules of the render stage** (code in `dress/`, one file per style in `styles/`, per project only `scene.py` and `views.py`, command `/render <p> <style>`)
 1. *The building is locked.* `clay/` and the model programs stay as they are. A fault found in a clay goes into the project's `page.md` under "found while rendering"; the picture shows the building as it is. Before
@@ -15,7 +15,11 @@ materials change. **The building never changes.** The user reads short, simple E
 6. *RunPod:* the pod gets only the packed scene, one pod at a time, stops itself, 5 USD per GPU hour, 30 USD a day, 4 h per pod, 100 USD for this task; ask before passing one. Never delete on the volume, never print a key.
 7. Drawings, renders and models of this stage never go into git. Every set of pictures says: safe for commercial use, yes or no, and because of which assets.
 
-**How a set is made.** `python3 -m dress.finals <p> <style | all>`: scene, lock test, pod, lens finish, one sheet per view (`sheets`). It uses finished scenes again when only the light changed. Styles were set against free reference photos (`styles/references.md`);
+**How a package is made.** `python3 -m dress.package <p> [styles | all] [plans | scenes | pictures | models | sheets | zip]`; without a step all of them; it goes on where it broke off. Its parts: `dress/whole.py` (different rooms and floors, a use and furniture for every room: drawn furniture first, then rules),
+`dress/cams.py` (finds all cameras with rays, kept in `<work>/cams.json`, the same in every style; draws the direction plans; an entry of the same name in `views.py` wins), `dress/floors.py` (floors cut open, from above), `dress/export.py` (.blend, .glb). `scenes` first, then the pod: it costs money while it waits.
+Order matters: `whole` before `cams` before `plans`; pictures before `models` (they carry the light the meter found). Tested end to end on real17 only.
+
+**How a set for chosen views is made.** `python3 -m dress.finals <p> <style | all>`: scene, lock test, pod, lens finish, one sheet per view (`sheets`). It uses finished scenes again when only the light changed. Styles were set against free reference photos (`styles/references.md`);
 models come from BlenderKit (`dress.assets find "<words>" sheet.jpg`), Amazon Berkeley Objects and Poly Haven; no brands. Rounds of the judges: `dress/scores.md`.
 
 **Traps of the render stage**

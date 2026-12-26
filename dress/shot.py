@@ -128,8 +128,8 @@ for name in views:
                     for m in bpy.data.materials:                     # and the glass and the fabric that glow
                         if m.get("glow") is None or m.get("out"): continue
                         for l in [l for n in m.node_tree.nodes if n.type == "BLACKBODY" for l in n.outputs[0].links]: gel.append((m.node_tree, l.from_socket, l.to_socket)); s_ = l.to_socket; m.node_tree.links.remove(l); s_.default_value = (*t, 1)
-                if g[3] > 300: tint([a * b for a, b in zip(g[1], (1.0, .93, .74))])
-                else: tint((1, 1, 1)); g = meter(sc, q, out, (g[2], g[3], g[5]) if g[3] else None) or g          # only lamps shine here: they are white and the light is measured with them. A lamp in the colour of the walls it lights would warm them twice: white tiles turn beige, white fronts pink
+                if g[3] > 300 and min(g[1]) > .6: tint([a * b for a, b in zip(g[1], (1.0, .93, .74))])
+                else: tint((1, 1, 1)); g = meter(sc, q, out, (g[2], g[3], g[5]) if g[3] else None) or g          # only lamps shine here (a jar of glass is no window: the colour of the light tells it): they are white and the light is measured with them. A lamp in the colour of the walls it lights would warm them twice: white tiles turn beige, white fronts pink
             vs.exposure = g[0]; vs.use_white_balance = True; vs.white_balance_whitepoint = g[1]
             for m in bpy.data.materials:
                 if m.node_tree and "view" in m.node_tree.nodes: m.node_tree.nodes["view"].outputs[0].default_value = g[2]

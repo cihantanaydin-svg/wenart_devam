@@ -114,7 +114,8 @@ class Room:
             if t.room == r.key and not t.name.startswith(SKIP): self.id[i] = t
         S.ready(); self.kinds = np.array([k for _, k in S.what] + ["none"]); self.windows = [q for q in F.gap[r.key] if q.glass]; self.doors = [q for q in F.gap[r.key] if not q.glass]
         self.dry = not any(t.name.startswith(("basin", "vanity", "tub")) for t in self.id.values()); self.main = [i for i in self.id if self.worth(self.id[i]) >= .3]; self.W = np.array([self.worth(self.id[i]) for i in self.main]); self.P = [self.corners(self.id[i]) for i in self.main]
-        self.big = r.area.area; self.high = r.z1 - r.z0; self.shifts = SHIFT if self.big < 3.5 else SHIFT[1:] if self.big < 6 else SHIFT[3:]; e = max(self.edges(), key=lambda e: np.linalg.norm(e[1] - e[0])); d = e[1] - e[0]; self.turn = math.atan2(d[1], d[0]); self.stand = unary_union([t.foot.buffer(.12) for t in self.t if t.z0 < r.z0 + 1.7 and t.z1 > r.z0 + .25 and not t.name.startswith(SKIP)])
+        self.big = r.area.area; self.high = r.z1 - r.z0; self.shifts = SHIFT if self.big < 3.5 else SHIFT[1:] if self.big < 6 else SHIFT[3:]; e = max(self.edges(), key=lambda e: np.linalg.norm(e[1] - e[0])); d = e[1] - e[0]; self.turn = math.atan2(d[1], d[0]); self.stand = unary_union([t.foot.buffer(.12) for t in self.t if t.z0 < r.z0 + 1.7 and t.z1 > r.z0 + .25 and not t.name.startswith(SKIP)]); self.high_ = unary_union([t.foot.buffer(.05) for t in self.t if t.z0 < r.z0 + 1.7 and t.z1 > r.z0 + 1.0 and not t.name.startswith(SKIP)])          # over a desk or a bed one cannot stand, but a camera behind the wall looks over it
+        if kind == "bath": self.high_ = self.stand
 
     def edges(self):
         from .furnish import _edges
@@ -150,7 +151,7 @@ class Room:
             for k in {round(max(deep - .07, -.12), 3), -.12}: out += [q.mid - q.n * k + u * t for t in (0, -.22 * q.w, .22 * q.w)]
         G = {}
         for p in out: G.setdefault((round(p[0] / .11), round(p[1] / .11)), p)
-        out = [(p, z) for p in G.values() if not self.stand.contains(Point(p)) and (z := next((z for z in (1.5, 1.2, .95) if self.free(p, z)), None))]; low = np.mean([z < 1.5 for _, z in out]) if out else 0; return [(p, z) for p, z in out if z == 1.5 or low > .3]          # under a roof the camera goes down with the ceiling
+        out = [(p, z) for p in G.values() if not self.high_.contains(Point(p)) and (z := next((z for z in (1.5, 1.2, .95) if self.free(p, z)), None))]; low = np.mean([z < 1.5 for _, z in out]) if out else 0; return [(p, z) for p, z in out if z == 1.5 or low > .3]          # under a roof the camera goes down with the ceiling
 
     def free(self, p, z=1.5, near=.055):
         """is there air round the lens, and a ceiling over it"""
@@ -188,6 +189,7 @@ class Room:
                 whole = np.array([(ok & (np.abs(a) < tan) & (b < hi)).all(0) for a, b, ok in win]).reshape(len(win), len(yaws)).any(0) if win else np.zeros(len(yaws))
                 bath = self.kind == "bath"; way = .7 * (self.kind in ("hall", "stairs")); low = .10 if self.big < 6 else .14; M = (4.2 if self.big < 3.5 else 2.6) * min(1, .3 + top / 3) * mark + (.8 + way) * np.minimum(1, deep / max(1.2, .75 * size)) + .45 * np.minimum(1, gl / .05) + .30 * whole - 5.0 * np.maximum(0, near_ - .02) * (.6 if self.big < 6 else 1) - 4.0 * np.maximum(0, before - .015) - 2.2 * np.maximum(0, tall - .04) - 1.3 * np.maximum(0, dr - .06) - (.4 if bath else 1.2) * np.maximum(0, wa - .42) - (3.6 if self.big < 6 else 2.2) * np.maximum(0, low - fl) - 2.0 * np.maximum(0, fl - .34) - (.8 if self.big < 6 else 2.6) * np.maximum(0, .06 - ce) - 1.8 * np.maximum(0, ce - .24)
                 M += (.35 if self.big < 6 else .10) * (sq < .018) * np.clip(mark / .4, 0, 1) - (0 if bath else 1.1) * np.maximum(0, bare - .60) - .18 * ((sq >= .018) & (sq < .14)) + .08 * (lens - 20) / 4 - .4 * abs(shift + .08) - 1.4 * max(0, -shift - (.27 if self.big < 5 else .17))
+                if not bath and not way: M = M - 2.5 * np.maximum(0, (C * blank[:, None]).sum(0) + dr - .20)          # the end of a wardrobe and a door leaf are no room
                 for at, to in self.beds: M = M - .9 * np.clip((f @ to - .35) / .4, 0, 1) * ((at - e[:2]) @ f.T > 0)          # over the pillows from behind nobody takes a picture of a bed
                 if back: q = (H_ > e[2] + back * lo - .06) & (H_ < e[2] + back * hi + .06); M = np.where((air[:, q].min(1) > back * tan + .01) & (e[2] + back * lo > r.z0 + .02) & (e[2] + back * hi < r.z1 - .02), M - .10 - .12 * back, -9.0)
                 out += [(float(M[k]), float(yaws[k]), lens, shift, dict(back=back, pieces=round(float(mark[k]), 2), deep=round(float(deep[k]), 1), glass=round(float(gl[k]), 3), near=round(float(near_[k]), 3), before=round(float(before[k]), 3), door=round(float(dr[k]), 2), wall=round(float(wa[k]), 2), floor=round(float(fl[k]), 2), ceil=round(float(ce[k]), 2)), G[:, k], C[:, k]) for k in range(len(yaws))]
@@ -209,7 +211,8 @@ class Room:
         if len(P) > 70: g = np.random.default_rng(1); P = [P[i] for i in np.sort(g.permutation(len(P))[:70])]
         for p, z in P:
             z = min(z - .02, up) if z < 1.5 else up
-            for k in BACK if self.big < 11 and self.kind not in ("hall", "stairs") else BACK[:1]: L += [(m[0], p, z, *m[1:]) for m in sorted(self.look(p, z, yaws, (20, 24), self.shifts, back=k), key=lambda q: -q[0])[:3]]
+            K = BACK if self.big < 11 and self.kind not in ("hall", "stairs") else BACK[:1]
+            for k in K[1:] if self.stand.contains(Point(p)) else K: L += [(m[0], p, z, *m[1:]) for m in sorted(self.look(p, z, yaws, (20, 24), self.shifts, back=k), key=lambda q: -q[0])[:3]]
         L.sort(key=lambda q: -q[0]); top = []
         for q in L:
             if every(np.linalg.norm(q[1] - t[1]) > .5 or abs((q[3] - t[3] + math.pi) % (2 * math.pi) - math.pi) > .5 for t in top): top.append(q)
@@ -224,7 +227,7 @@ class Room:
                 T = []
                 for dx, dy in ((0, 0), (step, 0), (-step, 0), (0, step), (0, -step)):
                     p = q[1] + np.array([dx, dy])
-                    if (dx or dy) and (at_door or not ok.contains(Point(p)) or self.stand.contains(Point(p)) or not self.free(p, q[2], .15 if q[2] >= 1.2 else .08)): continue
+                    if (dx or dy) and (at_door or not ok.contains(Point(p)) or (self.high_ if q[6]["back"] else self.stand).contains(Point(p)) or not self.free(p, q[2], .15 if q[2] >= 1.2 else .08)): continue
                     k = q[6]["back"]
                     if k and not (dx or dy): T += [(m[0], p, q[2], *m[1:]) for j in (k - step, k + step) if j > .1 for m in self.look(p, q[2], np.array([q[3]]), (q[4],), (q[5],), 56, 42, j)]
                     for z in ((q[2],) if dx or dy else (1.22, 1.30, 1.40) if self.big < 3.5 else (1.30, 1.40, 1.50) if self.big < 5 else (1.46, 1.52, 1.60)):
@@ -602,7 +605,7 @@ def where(p, names, folder, tell=print):
     out = f.geom; low = lambda v, r: v["eye"][2] - f.dz - r.z0
     for q in whole.floors(site, S):
         L = [r for r in H.rooms.values() if r.storey == q.storey]; mine = [n for n in names if V[n].get("room") and H.rooms[V[n]["room"].split(",")[0]].storey in q.storeys]; view = next((n for n in names if V[n].get("floor") in q.storeys), None); z = q.z0 + 1.15; cut = lambda *k: tags.cut_at([w for w in parts if w.kind in k], z); wall, glass, frame, door = cut("wall", "column", "beam"), cut("glass"), cut("frame"), cut("door"); wall |= unary_union([wall, tags.cut_at([w for w in parts if w.kind in ("wall", "column")], q.z0 + .35) - unary_union([r.area for r in L]).buffer(-.03)]) if q.z1 - q.z0 < 2.3 or sum(1 for r in L if r.area.exterior.difference(wall.buffer(.2)).difference(glass.buffer(.2)).difference(door.buffer(.2)).length > 1.5) else wall;          # under a roof the outer walls are low
-        step = treads(parts, q.z0, q.z1); body = unary_union([wall, glass, frame, door, *(r.area for r in L)]); I = [i for i in items if i.room in {r.key for r in L}]
+        step = treads(parts, q.z0, q.z1); body = unary_union([wall, glass, frame, door, *(r.area for r in L), *(Point(f.into([V[n]["eye"][:2]])[0]).buffer(.45) for n in mine)]); I = [i for i in items if i.room in {r.key for r in L}]
         def paper(title, line, light=None):
             b = np.array(MultiPoint(Sheet((0, 0, 1, 1), turn, 0, "", "").f.into(np.vstack([np.asarray(out(g).exterior.coords) for g in polys(body)]))).bounds); s = Sheet(b, turn, S.NORTH, title, line)
             for r in L: s.poly(out(r.area), (255, 246, 240) if light and r.key in light else (250, 250, 249), (205, 205, 205), 1)
