@@ -573,6 +573,9 @@ class Furnish:
         return self.put(g, x, y, r.z1, 0)
 
     def spots(self, r, P, kelvin=2900):
+        """flush spots; only where the ceiling really is: not in the opening of a stair, not on its steps"""
+        flat = lambda x, y: all(h and abs(h[0] - .5) < .05 for h in (self.ray((x + a, y + b, r.z1 - .5), (0, 0, 1), 1.2) for a, b in ((0, 0), (.12, 0), (-.12, 0), (0, .12), (0, -.12))))
+        Q = [p for p in P if flat(*p)]; len(Q) < len(P) and print(f"  {r.key}: {len(P) - len(Q)} of {len(P)} ceiling spots left out, no ceiling there"); P = Q or P
         for x, y in P: g = Group("spot"); T.downlight(g, self.S, on=self.lamps, kelvin=kelvin); self.put(g, x, y, r.z1, 0)
 
     def pot(self, r, x, y, name="plant", seed=0):
