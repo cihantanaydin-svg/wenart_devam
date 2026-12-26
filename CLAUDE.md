@@ -29,6 +29,11 @@ models come from BlenderKit (`dress.assets find "<words>" sheet.jpg`), Amazon Be
 - Several agents in one tree: only small exact replacements, each its own lock for builds, a build waits for 6 GB of free memory. Final pictures start when the kit rests.
 - Objects cost more than triangles: rings, hooks and blades go into one object (`Group.one`), equal models share one mesh. No update of the whole scene inside a loop.
 - A scene needs 4 to 9 GB to build: two at once are the limit of this machine; the originals of library models fill the disk, only slim copies stay.
+- What the kit adds outside (pavement, kerb, gravel, wheel tracks) lies at the level of the clay, at most 1 cm over it: a pavement 5 cm too high swallowed the lowest step of a stair and the foot of a wall. `slope.covered` prints every such place at each pack.
+- A small windowless room: its white balance goes to the lamps almost completely, or white tiles look orange. A glass railing counts as glass only once, or it turns into a dark mirror behind the window.
+- Glass down to the floor is not always a door: a pull only where a floor or a railing stands outside (`Furnish.leads`). A clay door with its own knob gets no second handle.
+- Old paintings come from the open collection of The Metropolitan Museum of Art (`met:<number>` in a style file, CC0): filtered photos in a gold frame look false.
+- A change in `dress/` while the finals run can stop a row. A repaired kit is tried on one whole scene (`dress.render <p> <style> pack`) first, not only on the new function.
 - Terms of use are read before a data set is used: the Unsplash data set may only train models, single photos are free.
 
 # How the clays were made (this method stays as it is)
