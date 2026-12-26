@@ -774,7 +774,7 @@ def seen_from(v, p):
 
 
 def life(axes, eyes, at, plot, keep=None, seed=11, every=27.0, parked=()):
-    """the same in every style: street lamps along the kerbs, 27 m apart, none before a building of the picture and none close before a camera; and two cars farther off on the streets. axes: [(axis, width)]; keep: ground that stays free (gates, drives, crossings); parked: the cars that stand there already"""
+    """the same in every style: street lamps along the kerbs, 27 m apart, none before a building of the picture, none close before a camera and none in the mouth of another street; and two cars farther off on the streets. axes: [(axis, width)]; keep: ground that stays free (gates, drives, crossings); parked: the cars that stand there already"""
     g = np.random.default_rng(seed); col = collection("land"); B = mass() or plot; c = np.asarray(plot.centroid.coords[0]); roads = unary_union([a.buffer(w / 2 + .15, cap_style=2, join_style=2) for a, w in axes]); P, C = [], []
     def before(v, p):
         """where a place lies across the buildings, seen from a camera: 0 and 1 are their two ends, .5 the middle; and is it in front of them?"""
@@ -785,7 +785,7 @@ def life(axes, eyes, at, plot, keep=None, seed=11, every=27.0, parked=()):
             for s in np.arange(s0 + every * (.5 if side == left else 0) - 6 * every, s0 + 6.4 * every, every):
                 if not 0 < s < a.length: continue
                 p, d = n(s); q = p + side * np.array([-d[1], d[0]]) * (w / 2 + .50); f = [seen_from(v, q) for v in eyes]
-                if roads.contains(Point(q)) or (keep is not None and keep.distance(Point(q)) < .6) or any(e < 9 or e < 13 and o < .05 for e, o in f) or any((lambda t, f: f and -.04 < t < 1.04 and not (e > 25 and not .09 < t < .91))(*before(v, q)) for v, (e, _) in zip(eyes, f)) or any(np.hypot(*(q - k[:2])) < 9 for k in P): continue
+                if roads.contains(Point(q)) or (keep is not None and keep.distance(Point(q)) < .6) or any(e < 9 or e < 20 and o < .05 for e, o in f) or any(b is not a and b.distance(Point(q)) < k / 2 + 5 for b, k in axes) or any((lambda t, f: f and -.04 < t < 1.04 and not (e > 25 and not .09 < t < .91))(*before(v, q)) for v, (e, _) in zip(eyes, f)) or any(np.hypot(*(q - k[:2])) < 9 for k in P): continue
                 i = -side * np.array([-d[1], d[0]]); P.append((*q, at(*q), math.atan2(i[1], i[0]), 1.0))
         if w < 5: continue
         for s in np.arange(max(6, s0 - 120), min(a.length - 6, s0 + 120), 6.5):

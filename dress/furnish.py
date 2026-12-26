@@ -379,7 +379,7 @@ class Furnish:
         self.put(g, i.x, i.y, r.z0, i.face)
 
     def reception(self, r, i):
-        g = Group("reception"); X, d = i.w / 2, i.d; s = self.S; W.fronts(g, -X, X, .08, 1.06, -d / 2 + .02, s, n=max(2, round(i.w / .5)), how="flute", mat="wood", pull="none"); g.block((-X, -d / 2 + .02, .0), (X, -d / 2 + .06, 1.06), s["wood"], 0); [g.block((x, -d / 2 + .02, 0), (x + .04, d / 2, 1.06), s["wood"], .002) for x in (-X, X - .04)]; g.block((-X - .02, -d / 2 - .01, 1.06), (X + .02, -d / 2 + .30, 1.10), s["stone"], .003); g.block((-X + .04, -d / 2 + .06, .72), (X - .04, d / 2, .75), s["wood"], .002); T.laptop(g, (.3, .10, .75), math.pi); C.bunch(self, g, (-X + .35, -d / 2 + .14, 1.10), "round", s["pot"], .8, .42, 9, seed=3); self.put(g, i.x, i.y, r.z0, i.face)
+        g = Group("reception"); X, d = i.w / 2, i.d; s = self.S; W.fronts(g, -X, X, .08, 1.06, -d / 2 + .02, s, n=max(2, round(i.w / .5)), how="flute", mat="wood", pull="none"); g.block((-X, -d / 2 + .02, .0), (X, -d / 2 + .06, 1.06), s["wood"], 0); [g.block((x, -d / 2 + .02, 0), (x + .04, d / 2, 1.06), s["wood"], .002) for x in (-X, X - .04)]; g.block((-X - .02, -d / 2 - .01, 1.06), (X + .02, -d / 2 + .30, 1.10), s["stone"], .003); g.block((-X + .04, -d / 2 + .06, .72), (X - .04, d / 2, .75), s["wood"], .002); T.laptop(g, (.3, .10, .75), math.pi); i.w > 2 and C.monitor(g, (X * .45, .02, .80), math.pi, None); C.bunch(self, g, (-X + .35, -d / 2 + .14, 1.10), "round", s["pot"], .8, .42, 9, seed=3); self.put(g, i.x, i.y, r.z0, i.face)
 
     def curtains_only(self, skip=(), outside=()):
         """rooms nobody looks into still have curtains and a lamp: no house has black holes for windows. outside: the views from outside; only they see such a cloth in a furnished room"""
@@ -503,7 +503,7 @@ class Furnish:
                     def hit(t):
                         """from where to where the door is solid across, t metres from its middle"""
                         k = g.intersection(LineString([m + u * t - n * th, m + u * t + n * th])); return min(([(np.asarray(e) - m) @ n for e in (h.coords[0], h.coords[-1])] for h in getattr(k, "geoms", [k]) if h.length > .01), key=lambda e: abs(sum(e)), default=None)
-                    mid = hit(0.0) or hit(.08)
+                    mid = hit(0.0) or hit(.08) or not any(e.glass and np.linalg.norm(e.mid - m) < .5 for r in R for e in self.gap[r.key]) and hit(.22)          # a leaf with a narrow light in its middle
                     if not mid or abs(mid[1] - mid[0]) > .105: continue          # a glazed door, or no leaf at this height
                     s0, s1 = sorted(mid); thin = lambda t: (lambda e: e and abs(max(e) - min(e) - (s1 - s0)) < .012)(hit(t)); lo = next((k for k in np.arange(0, .16, .01) if thin(-L / 2 + k + .002)), .05); hi = next((k for k in np.arange(0, .16, .01) if thin(L / 2 - k - .002)), .05); face = (-s0, s1)
                 ends = [m + u * (L / 2 - hi), m - u * (L / 2 - lo)]
@@ -547,8 +547,9 @@ class Furnish:
         while lo < -1e-6 and proud(lo) > .25: lo = min(0.0, lo + .04); L = L if L > ra + .01 else min(L, -lo) if -lo >= .20 else 0.0          # a column beside the window: the rail ends before it, it does not hang half a metre in the room
         while hi > q.w + 1e-6 and proud(hi) > .25: hi = max(q.w, hi - .04); R = R if R > rb + .01 else min(R, hi - q.w) if hi - q.w >= .20 else 0.0
         if not L and not R and not thin: return
+        lo, hi, joint = C.corners(self, r, q, lo, hi)
         self.hung[r.key] += [LineString([p, p + v * k]).buffer(.18, cap_style=2) for p, v, k in ((q.a + u * lo, u, max(L, .05)), (q.b + u * (hi - q.w), -u, max(R, .05)))]
-        g = Group("curtains"); C.drapes(self, g, hi - lo, top - r.z0, seed, thin, c.get("rail", "metal"), L, R, (-(hi + lo) / 2, q.w - (hi + lo) / 2), c.get("part", 0.0)); far = [0.0]; high = [0.0]
+        g = Group("curtains"); C.drapes(self, g, hi - lo, top - r.z0, seed, thin, c.get("rail", "metal"), L, R, (-(hi + lo) / 2, q.w - (hi + lo) / 2), c.get("part", 0.0), joint); far = [0.0]; high = [0.0]
         for x in np.arange(lo, hi + .01, .06):
             if not inside.contains(Point(q.a + u * x + q.n * .6)) and not inside.contains(Point(q.a + u * x + q.n * .3)): continue          # past the corner of the room: the look would start in the next wall and push the whole rail into the room
             for z in np.r_[np.linspace(r.z0 + .15, q.z1, 7), np.arange(q.z1 + .04, top + .06, .03)]:
@@ -777,7 +778,7 @@ class Furnish:
         name = "worktop" if office and "worktop" in self.P else "desk"
         if office and C.size(self, name, max(i.w, .9))[1] < .62 * i.d or not C.knees(self, name, max(i.w, .9)): g = Group("desk"); C.top_table(g, i.w - .01, i.d - .01, self.S, self.D); self.put(g, i.x, i.y, i.z, i.face)          # a writing table is no desk for an office, a console with a board where the feet go is none at all
         else: g = self.piece("desk", i, w=max(i.w, .9), **({"key": "worktop"} if office and "worktop" in self.P else {}))
-        z = i.z + min(g.size[2], .78); rng = np.random.default_rng(int(abs(i.x) * 40) * 7 + int(abs(i.y) * 40) * 13 + 5); dx, dy, a = (rng.uniform(-.14, .14), rng.uniform(0, .10), rng.uniform(-30, 30)) if office else (.05, 0, 12); x, y = self.off(i, dx, -i.d / 2 - (.12 if office else .02) - dy); self.piece("officechair" if office and "officechair" in self.P else "deskchair" if "deskchair" in self.P else "chair", x=x, y=y, z=i.z, face=i.face + 180 + a, w=None); h = Group("work")
+        z = i.z + C.desk_height(g); rng = np.random.default_rng(int(abs(i.x) * 40) * 7 + int(abs(i.y) * 40) * 13 + 5); dx, dy, a = (rng.uniform(-.14, .14), rng.uniform(0, .10), rng.uniform(-30, 30)) if office else (.05, 0, 12); x, y = self.off(i, dx, -i.d / 2 - (.12 if office else .02) - dy); self.piece("officechair" if office and "officechair" in self.P else "deskchair" if "deskchair" in self.P else "chair", x=x, y=y, z=i.z, face=i.face + 180 + a, w=None); h = Group("work")
         if office: self.desks = getattr(self, "desks", 0) + 1; C.desk_top(self, h, i.w, i.d, self.desks, rng)
         else: T.laptop(h, (.02, -.02, 0), .08); T.books(h, (-.36, .05, 0), 3, seed=31, tones=self.D.get("books", ("#d8cfc0",)), big=.8); cup(h, (.27, .02, 0), self.S["pot2"])
         if h.obs: self.put(h, i.x, i.y, z, i.face)

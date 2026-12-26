@@ -15,7 +15,7 @@ NEAR = G.LIMIT.buffer(24, join_style=2); FAR = -.8           # how far the groun
 
 RULES = [  # (part, side or space, finish)
     ("site/land/entrance yard", None, "out/drive"), ("site/land/forecourt of the shop", None, "out/terrace"), ("site/land/roads", None, "out/road"), ("site/garden/garden wall*", None, "out/gardenwall"), ("site/garden/retaining wall*", None, "out/gardenwall"), ("site/garden/wall between*", None, "out/gardenwall"), ("site/garden/side walls*", None, "out/gardenwall"),
-    ("site/garden/light well*", None, "out/gardenwall"), ("site/garden/cover*", None, "out/terrace"),          # the cover of the septic tank lies in the forecourt: the same slabs, a black plate looks like something forgotten
+    ("site/garden/light well*", "grate", "out/rail"), ("site/garden/light well*", None, "out/gardenwall"), ("site/garden/cover*", None, "out/terrace"),          # the cover of the septic tank lies in the forecourt: the same slabs, a black plate looks like something forgotten
    
     ("*/window bands", None, "out/trim"), ("*/pointed arch frame*", None, "out/trim"), ("*/window strip*", None, "out/trim"), ("*/tall round arched frames", None, "out/trim"), ("*/arch band*", None, "out/trim"), ("*/field over the south arch", None, "out/trim"), ("*/entrance canopy", "out/wall", "out/trim"), ("*/entrance canopy", "out/floor", "out/fascia"),
     ("*/* slab", "out/floor", "out/terrace"), ("*/* slab", "out/wall", "out/wall"), ("*/vaulted roof", "in/slope", "bed/ceiling"), ("*/vaulted roof", "in/ceiling", "bed/ceiling"), ("*/vaulted roof", None, "out/fascia"), ("*/dormer *", "out/wall", "out/wall"), ("*/dormer *", None, "out/fascia"),          # a vault carries no tiles: sheet metal
@@ -50,6 +50,8 @@ def site():
                 p = replace(p, solid=union([p.solid ^ prism(box(x - 1, cut(z + 1.2)[1], x + 1, cut(z + 1.2)[3]), z, z + 2.4) for z in (2.5, 5.2, 7.9, 10.6)]))
             out.append(p)
         return out
+    W_ = [(p.solid.bounding_box(), max(z for z in p.solid.bounding_box()[2::3])) for p in w.parts if p.full.startswith("site/garden/light well")]          # the bars of the gratings are steel, the walls under them are walls
+    s["zone"] = lambda c, g: "grate" if g == "site" and any(b[0] + .19 < c[0] < b[3] - .19 and b[1] - .01 < c[1] < b[4] + .01 and t - .052 < c[2] < t - .003 for b, t in W_) else None
     w.home = parts; return s
 
 

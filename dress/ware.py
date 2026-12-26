@@ -61,11 +61,11 @@ def vanity(g, w, d, s, bowls=(0.0,), top=.80, front="front", how="drawers", tap_
         a = -X + e + i * L
         for k, (p, q) in enumerate(((z0, (z0 + z1) / 2 - .0015), ((z0 + z1) / 2 + .0015, z1 - .012)) if how == "drawers" else ((z0, z1 - .012),)):
             if fluted:
-                m = int((L - .003) / .022); [g.lathe([(.0095, 0), (.0095, q - p)], s[front], at=(a + .0015 + (j + .5) * (L - .003) / m, -d + .024, p), n=14) for j in range(m)]; g.block((a + .0015, -d + .018, p), (a + L - .0015, -d + .026, q), s[front], .001)
+                m = int((L - .003) / .022); [g.lathe([(.0095, 0), (.0095, q - p)], s[front], at=(a + .0015 + (j + .5) * (L - .003) / m, -d + .024, p), n=14, along=True) for j in range(m)]; g.block((a + .0015, -d + .018, p), (a + L - .0015, -d + .026, q), s[front], .001)
             elif style != "slab": k == 0 and fronts(g, a, a + L, z0, z1 - .012, -d + .024, s, how=style, mat=front, pull=pull, row=2 if how == "drawers" else 1)          # a drawer has its knob in the middle
             else: g.block((a + .0015, -d + .004, p), (a + L - .0015, -d + .024, q), s[front], .0015, grain=0)
-    for b in bowls:
-        basin(g, (b, -d * .54, top), mat=bowl_mat)
+    for b in bowls:                                            # the bowl fits the top: 25 mm clear of the strip behind it, 4 cm at both sides
+        bw, bd = min(.44, w - .08), min(.36, d - .05); basin(g, (b, max(-d * .54, -d + .012 + bd / 2) if d < .42 else -d * .54, top), bw, bd, mat=bowl_mat)
         if tap_ == "wall": tap(g, (b - .055, -.016 if up else 0, top + .235), s, "wall", reach=.19)
         else: tap(g, (b, -.075, top), s, tap_, .27, .15)
 
@@ -187,7 +187,7 @@ def fronts(g, x0, x1, z0, z1, y, s, n=1, how="slab", mat="front", pull="bar", ro
         for j in range(row):
             a, b, c, d = x0 + i * L + .0015, x0 + (i + 1) * L - .0015, z0 + j * H + .0015, z0 + (j + 1) * H - .0015; m = s[mat]
             if how == "frame" and b - a > .16 and d - c > .16: f = .058; [g.block(p, q, m, .0012) for p, q in (((a, y - .021, c), (a + f, y, d)), ((b - f, y - .021, c), (b, y, d)), ((a + f, y - .021, c), (b - f, y, c + f)), ((a + f, y - .021, d - f), (b - f, y, d)))]; g.block((a + f - .002, y - .012, c + f - .002), (b - f + .002, y - .001, d - f + .002), m, 0)
-            elif how == "flute": k = max(2, int((b - a) / .024)); g.block((a, y - .010, c), (b, y, d), m, .001); [g.lathe([(.0105, 0), (.0105, d - c)], m, at=(a + (q + .5) * (b - a) / k, y - .010, c), n=12) for q in range(k)]
+            elif how == "flute": k = max(2, int((b - a) / .024)); g.block((a, y - .010, c), (b, y, d), m, .001); [g.lathe([(.0105, 0), (.0105, d - c)], m, at=(a + (q + .5) * (b - a) / k, y - .010, c), n=12, along=True) for q in range(k)]
             else: g.block((a, y - .020, c), (b, y, d), m, .0015, grain=2)
             if pull == "bar":
                 if row > 1 or d - c < .4: g.tube([((a + b) / 2 - min(.09, (b - a) * .3), y - .052, d - .045), ((a + b) / 2 + min(.09, (b - a) * .3), y - .052, d - .045)], .005, s["metal"], n=12); [g.tube([((a + b) / 2 + e * min(.07, (b - a) * .24), y - .052, d - .045), ((a + b) / 2 + e * min(.07, (b - a) * .24), y - .018, d - .045)], .004, s["metal"], n=10) for e in (-1, 1)]

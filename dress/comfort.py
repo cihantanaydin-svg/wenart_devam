@@ -349,6 +349,19 @@ def monitor(g, at, turn, k, dark=dict(kind="lacquer", colour="#17181a", gloss=.4
     g.obs += q.obs
 
 
+def desk_height(g, want=.745):
+    """how high the writing surface of a desk lies. Library desks grow with their width: one that became too high or too low is brought to the height one works at"""
+    import bpy, mathutils
+    bpy.context.view_layer.update(); Q = g.root.matrix_world.inverted(); w, d, h = g.size; T_ = []
+    for o in g.obs:
+        if o.type != "MESH" or not len(o.data.polygons): continue
+        M = Q @ o.matrix_world; T_.append(mathutils.bvhtree.BVHTree.FromPolygons([M @ v.co for v in o.data.vertices], [p.vertices for p in o.data.polygons]))
+    Z = [max((k[0].z for t in T_ for k in [t.ray_cast(mathutils.Vector((x * w, y * d, h + 1)), mathutils.Vector((0, 0, -1)))] if k[0] is not None), default=0) for x in (-.36, -.2, 0, .2, .36) for y in (-.3, -.1, .1)]; z = float(np.median(Z))
+    if not .55 < z < 1.05: return min(h, .78)
+    if abs(z - want) > .02: g.root.scale.z *= want / z; bpy.context.view_layer.update(); z = want
+    return z + .0005
+
+
 def desk_top(F, h, w, d, k, rng):
     """what lies on the desks of an office: every one is another person's. k: the how manieth desk it is"""
     from .furnish import cup
@@ -429,18 +442,30 @@ def beside(F, r, q, most=.60, seats=True):
     return side(q.a, -u), side(q.b, u)
 
 
-def drapes(F, g, W_, h, seed, sheer, rail, left, right, glass, part=0.0):
+def corners(F, r, q, lo, hi, off=.148):
+    """where the rod of a window ends beside a corner of the room: clear of the other wall; and when a window stands on that wall too, the two rods meet in the corner and make one"""
+    u = (q.b - q.a) / q.w; joint = [False, False]; z = q.z1 - .1
+    for e, p in ((0, q.a), (1, q.b)):
+        v = u if e else -u; s = F.ray((*(p + q.n * .20 - v * .02), z), (*v, 0), .75)
+        if s is None: continue
+        d = s[0] - .02; c = p + v * d; near = any(g is not q and g.glass and abs(g.n @ q.n) < .3 and min(np.linalg.norm(k - c) for k in (g.a, g.b)) < .55 for g in F.gap[r.key]); joint[e] = near; most = d - off if near else d - .10
+        if e: hi = q.w + most if near else min(hi, q.w + most)
+        else: lo = -most if near else max(lo, -most)
+    return lo, hi, tuple(joint)
+
+
+def drapes(F, g, W_, h, seed, sheer, rail, left, right, glass, part=0.0, joint=(False, False)):
     """rod or slim track of the length W_, a gathered curtain at one or both ends, close to the wall a fine sheer over the glass that glides in its own white track. glass: (from, to) along the rod, measured from its middle"""
     m = F.S[rail]; s = F.S; y = -.148 if sheer else -.095; slim = rail == "trim"; z = h + (.011 if slim else .042); X = W_ / 2
     if slim: g.block((-X - .01, y - .011, h + .003), (X + .01, y + .011, h + .019), m, .002)
-    else: g.tube([(-X - .04, y, z), (X + .04, y, z)], .011, m); [g.lathe([(.0, -.005), (.018, 0), (.022, .014), (.018, .03), (0, .034)], m, at=(x, y, z - .015), n=24) for x in (-X - .045, X + .045)]
+    else: g.tube([(-X - .04 * (not joint[0]), y, z), (X + .04 * (not joint[1]), y, z)], .011, m); [g.lathe([(.0, -.005), (.018, 0), (.022, .014), (.018, .03), (0, .034)] if not j else [(.0005, -.0135), (.009, -.0105), (.0135, 0), (.009, .0105), (.0005, .0135)], m, at=(x, y, z - .015 * (not j)), n=24) for x, j in ((-X - .045 * (not joint[0]), joint[0]), (X + .045 * (not joint[1]), joint[1]))]
     [g.tube([(x, y, z), (x, -.004, z)], .007, m) for x in np.linspace(-X + .05, X - .05, max(2, math.ceil(W_ / 1.6) + (W_ > 1.6)))]
     def put(q, x, y): [setattr(o, "location", (o.location.x + x, o.location.y + y, o.location.z)) for o in q.obs]; g.obs.extend(q.obs)
     for k, (c, x) in enumerate(((left, -X + left / 2), (right, X - right / 2))):
         if c: q = Group(g.name, g.col); T.curtain(q, round(c, 2), h, s, "curtain", seed * 7 + k, 2.0 + .15 * (seed + k & 1), wall=-y - .085 * sheer, track=slim); put(q, x, y)
     if sheer:
         a, b = max(-X + .02, glass[0] - .06), min(X - .02, glass[1] + .06); ws = (b - a) * (1 - (part if b - a > 1.5 else 0)); c = (a + b) / 2 + (b - a - ws) / 2 * (1 if seed % 2 else -1); q = Group(g.name, g.col); T.curtain(q, round(ws, 2), h - .01, s if "sheer" in s else dict(s, sheer=s["curtain"]), "sheer", seed * 7 + 5, 1.45 + .5 * part, wall=.046, track=True); put(q, c, -.046); [o.__setitem__("sheer", 1) for o in q.obs]; t = s.get("trim", T.WHITE)          # marked: on the copies of a floor every window gets its own (life)
-        g.block((a - .02, -.054, h + .003), (b + .02, -.038, h + .015), t, .002); [g.tube([(x, -.046, h + .009), (x, -.004, h + .009)], .004, t, n=10) for x in np.linspace(a + .10, b - .10, max(2, round((b - a) / .8)))]
+        slim and g.block((a - .02, -.054, h + .003), (b + .02, -.038, h + .015), t, .002); slim or g.tube([(a - .02, -.046, h + .008), (b + .02, -.046, h + .008)], .0065, m, n=20); [g.tube([(x, -.046, h + .009), (x, -.004, h + .009)], .004, t if slim else m, n=10) for x in np.linspace(a + .10, b - .10, max(2, round((b - a) / .8)))]
 
 
 def life(F, rooms, places=(None,), seed=0, kind=None):
@@ -521,12 +546,12 @@ def shower_side(F, r, i, g):
 
 def hand_towel(F, r, places, near=None):
     """a bath too small for a heated rail has a short bar with one towel, or at least a hook. near: a basin: a hook with the hand towel on the wall within reach of it"""
-    for w, how in ((.42, "bar"), (.16, "hook"))[near is not None:]:
+    for w, how in ((.42, "bar"), (.26, "holder"))[near is not None:]:
         at = lambda q: q[0][0] + (q[0][1] - q[0][0]) / np.linalg.norm(q[0][1] - q[0][0]) * q[1]; P = places(w, .10, .85, 1.45); P = P if near is None else sorted((q for q in P if .45 < math.dist(at(q), near) < 1.5), key=lambda q: math.dist(at(q), near))
         if not P: continue
         e, t = P[len(P) // 2 if near is None else 0]; g = Group("towel rail"); m = F.S["tap"]
         if how == "bar": g.tube([(-.19, 0, 1.30), (-.19, -.06, 1.30), (.19, -.06, 1.30), (.19, 0, 1.30)], .0075, m, soft=1); W.towel(g, (0, -.06, 1.30), s=F.S, w=.32, drop=.40, back=.30, seed=3)
-        else: g.lathe([(.024, -.008), (.024, 0)], m, at=(0, -.001, 1.45)).rotation_euler = (math.pi / 2, 0, 0); g.tube([(0, 0, 1.45), (0, -.035, 1.445), (0, -.045, 1.47)], .006, m, soft=1); W.towel(g, (0, -.030, 1.44), s=F.S, w=.13, drop=.46, back=.40, seed=3, folds=3, bar=.004)
+        else: g.tube([(-.115, 0, 1.45), (-.115, -.045, 1.45), (.115, -.045, 1.45), (.115, 0, 1.45)], .006, m, soft=1); [g.lathe([(.017, -.006), (.017, 0)], m, at=(x, -.001, 1.45), n=32).__setattr__("rotation_euler", (math.pi / 2, 0, 0)) for x in (-.115, .115)]; W.towel(g, (0, -.045, 1.45), s=F.S, w=.15, drop=.46, back=.40, seed=3, folds=3, bar=.006)          # a holder one sees beside the towel
         return F.wall(g, e, t, r.z0)
 
 

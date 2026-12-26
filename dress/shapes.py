@@ -63,8 +63,8 @@ class Group:
                 for z, s in ((z0, -1), (z1, 1)): K = len(V); V += [put(p, z) for p in ccw(c)[::s * e]]; F.append((K, K + 1, K + 2))
         o = self.add(V, F, mat, grain, smooth=k.pop("smooth", 40), **k); return o
 
-    def lathe(self, prof, mat, at=(0, 0, 0), n=64, smooth=40, caps=True, **k):
-        """a turned shape: prof = [(radius, height)] from below. caps=False: open at both ends (a paper lantern)"""
+    def lathe(self, prof, mat, at=(0, 0, 0), n=64, smooth=40, caps=True, along=False, **k):
+        """a turned shape: prof = [(radius, height)] from below. caps=False: open at both ends (a paper lantern). along: the grain of the wood runs up the rod, not round it"""
         V, F, uv = [], [], []; L = np.r_[0, np.cumsum([math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(prof, prof[1:])])]
         for r, z in prof: V += [(r * math.cos(2 * math.pi * i / n), r * math.sin(2 * math.pi * i / n), z) for i in range(n)]
         for j in range(len(prof) - 1):
@@ -72,6 +72,7 @@ class Group:
             for i in range(n): b = (i + 1) % n; F.append((j * n + i, j * n + b, j * n + n + b, j * n + n + i)); u0, u1 = 2 * math.pi * ra * i / n, 2 * math.pi * ra * (i + 1) / n; uv += [(u0, L[j]), (u1, L[j]), (u1, L[j + 1]), (u0, L[j + 1])]
         for j, up in ((0, False), (len(prof) - 1, True)):
             if caps and tuple(prof[0]) != tuple(prof[-1]) and prof[j][0] > 1e-4: c = [j * n + i for i in range(n)]; F.append(c if up else c[::-1]); uv += [(V[i][0], V[i][1]) for i in F[-1]]
+        if along: uv = [(b, a) for a, b in uv]
         return self.add(V, F, mat, smooth=smooth, uv=uv, at=at, **k)
 
     def tube(self, path, r, mat, n=16, closed=False, smooth=50, soft=0, **k):

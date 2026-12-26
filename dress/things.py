@@ -441,15 +441,35 @@ def pendant(g, drop, s, shade="dome", size=.42, on=True, mat="shade", kelvin=290
         for x, y in ([(r * math.cos(a), r * math.sin(a)) for a in np.linspace(0, 6.283, 6, endpoint=False)] if shade == "ring" else [(q, 0) for q in np.linspace(-r * .8, r * .8, 5)]): l = bpy.data.lights.new(g.name + " light", "SPOT"); l.energy = (22 / 6 if shade == "ring" else 18 / 5) * LUX * 2; l.shadow_soft_size = .02; l.spot_size = 2.6; l.spot_blend = 1; l.use_temperature = True; l.temperature = kelvin; o = bpy.data.objects.new(l.name, l); g.col.objects.link(o); o.location = (x, y, z - .006); o["lamp"] = 4; g.obs.append(o)
 
 
+def loose(o, z, size=.05):
+    """takes the drops off a chandelier: every small part whose middle lies below z. Their glass cannot be seen, only the pins stay and hang in the air"""
+    import bmesh
+    b = bmesh.new(); b.from_mesh(o.data); b.verts.ensure_lookup_table(); at = {}; W_ = {}
+    for v in b.verts: k = tuple(round(c, 5) for c in v.co); at.setdefault(k, []).append(v)
+    done, gone = set(), []
+    for v in b.verts:
+        if v.index in done: continue
+        part, S = [], [v]; done.add(v.index)
+        while S:
+            q = S.pop(); part.append(q)
+            for w in [e.other_vert(q) for e in q.link_edges] + at[tuple(round(c, 5) for c in q.co)]:
+                if w.index not in done: done.add(w.index); S.append(w)
+        P = np.array([q.co for q in part])
+        if np.ptp(P, axis=0).max() < size and P[:, 2].mean() < z: gone += part
+    bmesh.ops.delete(b, geom=gone, context="VERTS"); b.to_mesh(o.data); b.free()
+
+
 def hung(g, p, room, s, on=True, kelvin=2700):
-    """a library lamp hung from the ceiling (z = 0): its rod or chain is made shorter or longer, never its shade. p: id, drop (ceiling to the underside), stem (where the rod starts, from below), bulbs [[x, y, z from below]], watt, own turn and dyes"""
+    """a library lamp hung from the ceiling (z = 0): its rod or chain is made shorter or longer, never its shade. p: id, drop (ceiling to the underside), stem (where the rod starts, from below), wide (its own width, to which the bulbs belong), bare (drops below this height are taken off), bulbs [[x, y, z from below]], watt, own turn and dyes"""
     keep = model(g, p["id"], w=p.get("w"), dyes=p.get("dye"), turn=math.radians(p.get("turn", 0)), most=p.get("most", .12), flip=p.get("flip", p["id"].startswith("bk:")))
     for o in keep: o.data = o.data.copy(); o.data["twin"] = ""          # its rod is cut below: a shape of its own
     H = g.size[2]; drop = min(p.get("drop", H), room - 2.10 if p.get("free", True) else 9); a = p.get("stem", H * .5); top = H - p.get("cup", .05); d = drop - H; f = (top + d - a) / (top - a)
     import mathutils
     for o in keep:
         m = np.array(o.matrix_world); v = np.empty(len(o.data.vertices) * 3); o.data.vertices.foreach_get("co", v); q = v.reshape(-1, 3) @ m[:3, :3].T + m[:3, 3]; z = q[:, 2]; z[:] = np.where(z > top, z + d, np.where(z > a, a + (z - a) * f, z)) - drop; o.data.vertices.foreach_set("co", q.ravel().astype(np.float32)); o.matrix_world = mathutils.Matrix.Identity(4); o.data.update()
-    for x, y, z in p.get("bulbs", [[0, 0, .10]]): bulb(g, (x, y, z - drop), p.get("watt", 8), kelvin, r=p.get("bulb", .024), on=on)
+    k = g.size[0] / p["wide"] if p.get("wide") else 1.0          # the bulbs are measured on the lamp as it comes; over a table it may be smaller
+    if p.get("bare"): [loose(o, p["bare"] * k - drop, .05 * k) for o in keep]
+    for x, y, z in p.get("bulbs", [[0, 0, .10]]): bulb(g, (x * k, y * k, z * k - drop), p.get("watt", 8), kelvin, r=p.get("bulb", .024), on=on)
 
 
 def downlight(g, s, on=True, watt=6, kelvin=2900):

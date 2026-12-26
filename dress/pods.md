@@ -15,5 +15,6 @@
 | 2026-12-25 18:34 | ai8x9s40le3jxi | 2 x GeForce RTX 4090 | 238 | 7.06 | repairs of round 5, final pictures of all eight projects in six styles |
 | 2026-12-25 22:32 | b0qhglfvxyu4g2 | 2 x GeForce RTX 4090 | 101 | 2.99 | repairs of round 6, final pictures again |
 | 2026-12-26 00:13 | hmmt8r2jkkwgi5 | 2 x GeForce RTX 4090 | 188 | 5.56 | final pictures after round 6, all eight projects |
+| 2026-12-26 03:29 | 30ellyi38gcj5i | 2 x GeForce RTX 4090 | 240 | 7.12 | repairs of round 7, indoor pictures again (running, worst case) |
 
-Together 29.77 USD of 100.
+Together 36.89 USD of 100.

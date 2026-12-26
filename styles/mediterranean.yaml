@@ -125,7 +125,7 @@ decor:
   curtains: {side: .30, over: .16, sheer: true, stack: .26}
   runner:   {how: flat, colour: "#bfa678", ink: "#8a4f2a", mark: kelim, wide: .80, long: 2.7}
   books:    ["#e3d3b6", "#a8714d", "#7f8c74", "#c9ac7c", "#f0e6d4"]
-  pictures: {size: [.56, .76], kinds: [leaf, "photo:spiaggia_di_mondello:120:oil", leaf, horizon], frame: wood}
+  pictures: {size: [.56, .76], kinds: [leaf, "photo:spiaggia_di_mondello:120:oil", shapes, horizon], frame: wood}
   stems:    olive
   vase:     jug
   loose:    7

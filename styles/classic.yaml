@@ -116,9 +116,9 @@ pieces:
   desk:     {id: B07MJL3LWD, most: .2, dye: [{colour: "#4a2c1a", cloth: false, depth: .4}]}
   deskchair: {id: B07B78LXZJ, dye: [{sat: .22, colour: "#55341f", depth: .6, cloth: false}, {colour: "#d2c6ac", depth: .8}]}
   officechair: {id: B01DN7NFRG}
-  pendant_table: {id: Chandelier_01, drop: .95, count: 1, stem: .55, bulbs: [[0, 0, .30]], watt: 16}
+  pendant_table: {id: Chandelier_01, drop: .95, count: 1, stem: .55, wide: .746, bare: .125, bulb: .016, bulbs: [[0, -0.307, .345], [.011, .296, .345], [.267, .135, .345], [-0.266, -0.147, .345], [.259, -0.159, .345], [-0.257, .153, .345]], watt: 2.8}          # a bulb under each of its six shades
   pendant:  {id: Chandelier_03, drop: .66, stem: .60, bulbs: [[0, 0, .30]], watt: 16}
-  pendant_bed: {id: Chandelier_01, drop: .60, stem: .55, bulbs: [[0, 0, .30]], watt: 14}
+  pendant_bed: {id: Chandelier_01, drop: .60, stem: .55, wide: .746, bare: .125, bulb: .016, bulbs: [[0, -0.307, .345], [.011, .296, .345], [.267, .135, .345], [-0.266, -0.147, .345], [.259, -0.159, .345], [-0.257, .153, .345]], watt: 2.4}
   pendant_hall: {id: lantern_chandelier_01, drop: .60, stem: .60, bulbs: [[0, 0, .25]], watt: 9}
 decor:
   evening: 7          # one soft lamp more per room in the evening pictures, watts for 10 m2
